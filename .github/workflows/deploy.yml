@@ -379,33 +379,6 @@ jobs:
             cd ..
             echo "  ✅ تفکیک شمارهٔ فعلی اعمال شد"
 
-      - name: Copy database backup off the server
-        env:
-          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
-        run: |
-          set -euo pipefail
-          mkdir -p ~/.ssh offsite-backup
-          printf '%s\n' "$SSH_KEY" > ~/.ssh/kaya_offsite
-          chmod 600 ~/.ssh/kaya_offsite
-          ssh-keyscan -H 92.205.58.83 >> ~/.ssh/known_hosts 2>/dev/null || true
-          REMOTE=$(ssh -i ~/.ssh/kaya_offsite -o BatchMode=yes -o StrictHostKeyChecking=accept-new fxguard@92.205.58.83 "ls -1t /var/www/kayaCRM-kaya/backups/db_*.sqlite 2>/dev/null | head -n 1")
-          if [ -z "$REMOTE" ]; then
-            echo "❌ هیچ فایل بکاپ دیتابیس روی سرور نیست"
-            exit 1
-          fi
-          echo "در حال کپی از سرور: $REMOTE"
-          scp -i ~/.ssh/kaya_offsite -o BatchMode=yes -o StrictHostKeyChecking=accept-new "fxguard@92.205.58.83:${REMOTE}" offsite-backup/kaya-db.sqlite
-          test -s offsite-backup/kaya-db.sqlite
-          echo "✅ بکاپ از دیسک سرور خارج شد ($(wc -c < offsite-backup/kaya-db.sqlite) bytes)"
-
-      - name: Store offsite database backup
-        uses: actions/upload-artifact@v4
-        with:
-          name: kaya-offsite-db
-          path: offsite-backup/kaya-db.sqlite
-          retention-days: 14
-          if-no-files-found: error
-
       - name: Summary (success)
         if: success()
         run: |
