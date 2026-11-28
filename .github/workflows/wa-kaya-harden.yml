@@ -36,6 +36,8 @@ jobs:
           timeout: 2m
           command_timeout: 8m
           script: |
+            # Do not trace secret reads or writes. Report status only.
+            set +x
             set -e
             cd /var/www/kayaCRM-kaya/backend
             ENVF=.env
@@ -46,11 +48,13 @@ jobs:
               CUR=$(grep '^WHATSAPP_CLOUD_VERIFY_TOKEN=' "$ENVF" 2>/dev/null | cut -d= -f2- || true)
               if [ -z "$CUR" ]; then
                 VT="kaya_verify_$(openssl rand -hex 12)"
-                node "$UPSERT" "$ENVF" WHATSAPP_CLOUD_VERIFY_TOKEN "$VT"
-                echo "VERIFY_TOKEN_CREATED=$VT"
+                if ! node "$UPSERT" "$ENVF" WHATSAPP_CLOUD_VERIFY_TOKEN "$VT" >/dev/null 2>&1; then
+                  echo "Could not save the webhook verification token." >&2
+                  exit 1
+                fi
+                echo "Webhook verification token created."
               else
-                echo "VERIFY_TOKEN_EXISTS=yes"
-                echo "VERIFY_TOKEN_VALUE=$CUR"
+                echo "Webhook verification token already exists."
               fi
               node "$UPSERT" "$ENVF" WHATSAPP_CLOUD_GRAPH_API_VERSION v26.0 || true
             fi
@@ -74,7 +78,7 @@ jobs:
                 if (!row.cloudPhoneNumberId) patch.cloudPhoneNumberId = '1007665702430638';
                 if (Object.keys(patch).length) {
                   Object.assign(row, patch);
-                  await row.save({ skipTenantScope: true });
+                  await row.save({ skipTenantScope: true, logging: false });
                 }
                 console.log(JSON.stringify({
                   mode: row.connectionMode,
@@ -87,7 +91,7 @@ jobs:
                 }));
                 try { require('./lib/whatsappConnectionLoader').invalidateCache(); } catch (_) {}
                 await sequelize.close();
-              })().catch(e => { console.error(e.message); process.exit(1); });
+              })().catch(() => { console.error('Could not update the webhook connection.'); process.exit(1); });
             "
 
             pm2 reload crm-backend-kaya --update-env
