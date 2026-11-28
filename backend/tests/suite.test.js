@@ -2439,11 +2439,14 @@ async function runTests() {
             .set('Authorization', `Bearer ${adminToken}`);
         assert.strictEqual(purge.status, 200, `purge failed: ${JSON.stringify(purge.body)}`);
         assert(
-            (purge.body.purged && purge.body.purged.deletedConversations) >= 1,
-            'expected archived rows deleted'
+            (purge.body.purged && purge.body.purged.softDeletedConversations) >= 1,
+            'expected archived rows soft-deleted'
         );
         const gone = await Conversation.findByPk(oldConv.id);
-        assert.strictEqual(gone, null);
+        assert.ok(gone, 'soft-purged conversation must stay in the database');
+        assert.ok(gone.metadata && gone.metadata.softPurgedAt, 'soft purge stamp');
+        const keptMsg = await Message.findOne({ where: { conversationId: oldConv.id } });
+        assert.ok(keptMsg && keptMsg.metadata && keptMsg.metadata.softPurgedAt, 'message row must remain');
         await keepConv.reload();
         await keepCust.reload();
         assert.strictEqual(keepConv.status, 'open');

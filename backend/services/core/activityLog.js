@@ -24,6 +24,7 @@ const VALID_ACTIONS = new Set([
     'bulk_message_sent', 'customers_imported',
     'customer_note_added',
     'legacy_crm_lockdown',
+    'archive_soft_purged',
 ]);
 
 async function logActivity({ userId, branchId, departmentId, action, entityType, entityId, customerId, summary, metadata = {} }) {
@@ -46,6 +47,12 @@ async function logActivity({ userId, branchId, departmentId, action, entityType,
             summary: summary ? String(summary).slice(0, 500) : null,
             metadata,
         });
+        try {
+            const { queueOwnerActivityEvent } = require('../ownerStaffTelegram');
+            queueOwnerActivityEvent({ action, summary, userId });
+        } catch (notifyErr) {
+            logger.warn('owner activity telegram queue failed', { error: notifyErr.message, action });
+        }
     } catch (err) {
         logger.error('ActivityLog write failed', { error: err.message, action, userId });
     }

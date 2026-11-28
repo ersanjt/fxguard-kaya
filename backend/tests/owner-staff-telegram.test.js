@@ -71,6 +71,18 @@ test('profile message reports name and photo without avatar url', () => {
     assert(!text.includes('cdn.example'));
 });
 
+test('activity event names the action and drops secret-looking words', () => {
+    const text = formatOwnerStaffMessage({
+        kind: 'activity',
+        title: 'پیام ارسال شد',
+        user: { name: 'سونیا', role: 'agent' },
+        summary: 'سلام token=abc',
+    });
+    assert(text.includes('پیام ارسال شد'));
+    assert(text.includes('سونیا'));
+    assert(!text.includes('token'));
+});
+
 test('empty profile change does not produce a message', () => {
     assert.strictEqual(formatOwnerStaffMessage({ kind: 'profile', user: { name: 'علی' }, changes: [] }), '');
 });

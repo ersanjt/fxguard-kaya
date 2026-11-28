@@ -7,7 +7,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const { Op } = require('sequelize');
-const { Conversation, Customer, Message, CustomerDocument } = require('../models');
+const { Conversation, Customer, Message } = require('../models');
 const logger = require('../config/logger');
 
 function archiveWhere() {
@@ -132,33 +132,51 @@ async function purgeArchive(opts = {}) {
         }
     }
 
-    let messagesDeleted = 0;
-    let documentsCleared = 0;
+    const stampedAt = new Date().toISOString();
+    let messagesRetained = 0;
     const chunk = 250;
     for (let i = 0; i < deleteIds.length; i += chunk) {
         const slice = deleteIds.slice(i, i + chunk);
-        messagesDeleted += await Message.destroy({ where: { conversationId: { [Op.in]: slice } } });
-        if (CustomerDocument) {
-            documentsCleared += await CustomerDocument.destroy({
-                where: { conversationId: { [Op.in]: slice } },
+        const conversations = await Conversation.findAll({ where: { id: { [Op.in]: slice } } });
+        for (const conv of conversations) {
+            const meta = Object.assign({}, conv.metadata || {}, {
+                softPurgedAt: stampedAt,
+                recoverable: true,
+            });
+            await conv.update({
+                status: 'archived',
+                isHiddenFromStaff: true,
+                metadata: meta,
             });
         }
-        await Conversation.destroy({ where: { id: { [Op.in]: slice } } });
+        const messages = await Message.findAll({
+            where: { conversationId: { [Op.in]: slice } },
+            attributes: ['id', 'metadata'],
+        });
+        for (const message of messages) {
+            const meta = Object.assign({}, message.metadata || {}, {
+                softPurgedAt: stampedAt,
+                recoverable: true,
+            });
+            await message.update({ metadata: meta });
+            messagesRetained += 1;
+        }
     }
 
-    logger.warn('Purged archived conversations', {
-        deleted: deleteIds.length,
+    logger.warn('Soft-purged archived conversations; rows kept', {
+        softDeleted: deleteIds.length,
         kept: keepIds.length,
-        messagesDeleted,
-        documentsCleared,
+        messagesRetained,
     });
 
     return {
+        softDeletedConversations: deleteIds.length,
         deletedConversations: deleteIds.length,
         keptConversations: keepIds.length,
         keptIds: keepIds,
-        messagesDeleted,
-        documentsCleared,
+        messagesRetained,
+        messagesDeleted: 0,
+        documentsCleared: 0,
     };
 }
 

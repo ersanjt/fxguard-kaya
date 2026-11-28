@@ -225,12 +225,27 @@ function checkBackups() {
         }
         const latest = files[0];
         const ageHours = (Date.now() - new Date(latest.mtime).getTime()) / 3600000;
+        let offsite = { status: 'missing' };
+        try {
+            const metas = fs
+                .readdirSync(backupDir)
+                .filter((f) => f.startsWith('backup_meta_') && f.endsWith('.json'))
+                .map((f) => ({ name: f, mtime: fs.statSync(path.join(backupDir, f)).mtime }))
+                .sort((a, b) => (a.mtime < b.mtime ? 1 : -1));
+            if (metas.length) {
+                const meta = JSON.parse(fs.readFileSync(path.join(backupDir, metas[0].name), 'utf8'));
+                if (meta.offsite && meta.offsite.ok) offsite = { status: 'ok', destination: meta.offsite.destination || '' };
+                else if (meta.offsite && meta.offsite.skipped) offsite = { status: 'not_configured' };
+                else if (meta.offsite) offsite = { status: 'error' };
+            }
+        } catch (_) {}
         return {
             status: ageHours <= 36 ? 'ok' : ageHours <= 72 ? 'stale' : 'old',
             path: backupDir,
             latest,
             count: files.length,
             ageHours: Math.round(ageHours * 10) / 10,
+            offsite,
         };
     } catch (e) {
         return { status: 'error', error: e.message };

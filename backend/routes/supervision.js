@@ -127,20 +127,6 @@ router.get('/staff-index', canViewStaffActivity, async (req, res, next) => {
     }
 });
 
-const ACCOUNT_EVENT_ACTIONS = [
-    'user_login',
-    'user_logout',
-    'login_failed',
-    'user_updated',
-    'user_created',
-    'user_deactivated',
-    'password_reset',
-    'totp_setup',
-    'totp_disabled',
-    'staff_telegram_linked',
-    'staff_telegram_unlinked',
-];
-
 function readActivityMeta(metadata) {
     if (!metadata) return {};
     if (typeof metadata === 'string') {
@@ -244,7 +230,7 @@ router.get('/account-events', canViewStaffActivity, async (req, res, next) => {
     try {
         const { page, limit, offset } = parsePagination(req.query.page, req.query.limit, 80);
         const visibleIds = await getVisibleStaffUserIds(req.user, User);
-        const logWhere = applyVisibleUserIdFilter({ action: { [Op.in]: ACCOUNT_EVENT_ACTIONS } }, visibleIds);
+        const logWhere = applyVisibleUserIdFilter({}, visibleIds);
         const { rows, count } = await ActivityLog.findAndCountAll({
             where: logWhere,
             include: [{ model: User, as: 'user', attributes: ['id', 'name', 'username', 'role'], required: false }],

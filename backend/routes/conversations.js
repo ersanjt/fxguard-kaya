@@ -640,6 +640,12 @@ router.post('/archive-purge', async (req, res, next) => {
         const { exportArchiveToFile, purgeArchive } = require('../services/archiveExport');
         const exported = await exportArchiveToFile();
         const purged = await purgeArchive({ keepCurrentGroups: true });
+        await logActivity({
+            userId: req.userId,
+            action: 'archive_soft_purged',
+            entityType: 'conversation',
+            summary: `${purged.softDeletedConversations || 0} مکالمه آرشیو کنار گذاشته شد؛ پیام‌ها در دیتابیس ماند`,
+        });
         res.json({
             ok: true,
             backup: {
@@ -649,7 +655,7 @@ router.post('/archive-purge', async (req, res, next) => {
                 bytes: exported.bytes,
             },
             purged,
-            message: `${exported.conversationCount} مکالمه آرشیو بکاپ شد؛ ${purged.deletedConversations} مکالمه پاک شد؛ ${purged.keptConversations} گروه فعلی در لیست فعال ماند.`,
+            message: `${exported.conversationCount} مکالمه آرشیو بکاپ شد؛ ${purged.softDeletedConversations} مکالمه از لیست کنار گذاشته شد و پیام‌هایش در دیتابیس ماند؛ ${purged.keptConversations} گروه فعلی در لیست فعال ماند.`,
         });
     } catch (err) {
         next(err);

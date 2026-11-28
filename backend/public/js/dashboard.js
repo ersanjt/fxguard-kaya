@@ -5481,6 +5481,13 @@
                     setReplyTo(waId, prev != null ? prev : '');
                     return;
                 }
+                const msgSaveBtn = target.closest('.msg-save-btn[data-msg-id]');
+                if (msgSaveBtn && typeof saveStaffMessageToDevice === 'function') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    saveStaffMessageToDevice(msgSaveBtn);
+                    return;
+                }
                 const msgForwardBtn = target.closest('.msg-forward-btn[data-msg-id]');
                 if (msgForwardBtn && typeof openForwardMsgModal === 'function') {
                     e.preventDefault();
@@ -6925,7 +6932,8 @@
                 }
                 return;
             }
-            if (!appendMode) setLoading('convList', 4);
+            // لیست پر را با اسکلت عوض نکن؛ وگرنه با هر جابه‌جایی چت سایدبار می‌پرد و برمی‌گردد
+            if (!appendMode && !list.querySelector('.conv-list-item')) setLoading('convList', 4);
             _loadConversationsInFlight = true;
             let q = '?limit=' + convPageSize + '&page=' + convCurrentPage;
             const statusEl = document.getElementById('convFilterStatus');
@@ -7109,7 +7117,9 @@
                 if (lmBtn) lmBtn.insertAdjacentHTML('beforebegin', newItems);
                 else list.insertAdjacentHTML('beforeend', newItems);
             } else {
+                var keepScroll = list.scrollTop;
                 list.innerHTML = newItems;
+                if (keepScroll) list.scrollTop = keepScroll;
                 maybeResumeInboxThread(visibleRows);
             }
             // نمایش/مخفی کردن دکمه load more
@@ -7350,8 +7360,39 @@
                 items[next].scrollIntoView({ block: 'nearest' });
             });
         }
+        function syncConvListSelection(id) {
+            var list = document.getElementById('convList');
+            if (!list || !id) return;
+            var wanted = String(id);
+            list.querySelectorAll('.conv-list-item').forEach(function(el) {
+                var on = el.getAttribute('data-id') === wanted;
+                el.classList.toggle('active', on);
+                if (on) el.querySelectorAll('.conv-unread-pill').forEach(function(pill) { pill.remove(); });
+            });
+        }
+        function saveStaffMessageToDevice(btn) {
+            var msg = btn && btn.closest ? btn.closest('.msg') : null;
+            if (!msg) return;
+            var id = msg.getAttribute('data-msg-id') || 'message';
+            var header = document.getElementById('chatHeader');
+            var who = header ? String(header.textContent || '').trim() : '';
+            var clone = msg.cloneNode(true);
+            clone.querySelectorAll('button, .msg-status, .msg-footer').forEach(function(node) { node.remove(); });
+            var body = String(clone.innerText || '').replace(/\n{3,}/g, '\n\n').trim();
+            var text = (who ? who + '\n' : '') + body + '\n';
+            var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+            var url = URL.createObjectURL(blob);
+            var link = document.createElement('a');
+            link.href = url;
+            link.download = 'kaya-message-' + String(id).replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 12) + '.txt';
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            setTimeout(function() { URL.revokeObjectURL(url); }, 1500);
+        }
         function openChat(id, name, phone, profilePic, isGroup, customerId) {
             currentConvId = id;
+            syncConvListSelection(id);
             persistLastConv(id, name, phone, profilePic, isGroup, customerId);
             currentConvDetail = null;
             currentConvIsGroup = !!isGroup;
@@ -7420,7 +7461,7 @@
                 barEl.style.display = 'none';
                 barEl.setAttribute('hidden', '');
             }
-            apiFetch('/api/conversations/' + id + '/read', { method: 'POST' }).then(function() { loadConversations(); fetchDashboardStats({ force: true }).then(function(r) { if (r.ok && r.data && typeof updateNavBadges === 'function') updateNavBadges(r.data); }).catch(function(){}); });
+            apiFetch('/api/conversations/' + id + '/read', { method: 'POST' }).then(function() { fetchDashboardStats({ force: true }).then(function(r) { if (r.ok && r.data && typeof updateNavBadges === 'function') updateNavBadges(r.data); }).catch(function(){}); });
             updateWaCallButtonsState();
             loadMessages(id);
             const canViewSupervision = currentUser && ['owner', 'admin', 'manager', 'supervisor'].indexOf(currentUser.role) !== -1;
@@ -7462,10 +7503,7 @@
                         avatarEl.innerHTML = '<span class="avatar-fallback">' + escapeHtml(initialH) + '</span>';
                     }
                 }
-                if (!barEl || !badgesEl) {
-                    try { loadConversations(); } catch (_) {}
-                    return;
-                }
+                if (!barEl || !badgesEl) return;
                 renderConvDetailBadges(d);
                 barEl.style.display = '';
                 barEl.removeAttribute('hidden');
@@ -7557,7 +7595,6 @@
                         };
                     }
                 }
-                try { loadConversations(); } catch (_) {}
             });
         }
         async function loadConvAssignees() {
@@ -8906,15 +8943,17 @@
                 }
                 const replyTitle = escapeAttr((typeof t === 'function' && t('msg_reply_short')) || (LANG === 'fa' ? 'پاسخ' : LANG === 'tr' ? 'Yanıtla' : 'Reply'));
                 const forwardTitle = escapeAttr((typeof t === 'function' && t('msg_forward_short')) || (LANG === 'fa' ? 'فوروارد' : LANG === 'tr' ? 'İlet' : 'Forward'));
+                const saveTitle = escapeAttr((typeof t === 'function' && t('msg_save_device')) || (LANG === 'fa' ? 'ذخیره روی دستگاه من' : 'Save to my device'));
                 const replyBtn = m.whatsappId ? '<button type="button" class="msg-reply-btn" data-wa-id="' + escapeAttr(m.whatsappId) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + replyTitle + '">↩</button>' : '';
                 const voiceTgHideFooterTime = (resolvedMediaType === 'audio' && !displayContent);
                 // فوروارد ویس روی خود حباب است؛ در فوتر تکرار نشود
+                const saveBtn = m.id ? '<button type="button" class="msg-save-btn" data-msg-id="' + escapeAttr(m.id) + '" title="' + saveTitle + '" aria-label="' + saveTitle + '">⤓</button>' : '';
                 const forwardBtn = (m.id && !voiceTgHideFooterTime) ? '<button type="button" class="msg-forward-btn" data-msg-id="' + escapeAttr(m.id) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + forwardTitle + '">➦</button>' : '';
                 const statusHtml = (!voiceTgHideFooterTime && isOut && m.status && m.status !== 'pending') ? '<span class="msg-status msg-status-' + m.status + '" title="' + (m.status === 'read' ? (LANG === 'fa' ? 'خوانده شده' : 'Read') : m.status === 'delivered' ? (LANG === 'fa' ? 'تحویل' : 'Delivered') : m.status === 'sent' ? (LANG === 'fa' ? 'ارسال' : 'Sent') : m.status === 'failed' ? (LANG === 'fa' ? 'ارسال نشد' : 'Failed to send') : '') + '">' + waMsgStatusTicks(m.status) + '</span>' : '';
                 const msgWaExtra = voiceTgHideFooterTime ? ' msg-voice-footer-hide-time msg-voice-wa-msg' : '';
                 var contextBanner = buildMessageContextBanner(m, isOut);
                 var linkCard = m.hasMedia ? '' : buildLinkPreviewCard(m);
-                return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + forwardBtn + replyBtn + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
+                return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + saveBtn + forwardBtn + replyBtn + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
             }).join('');
             if (loadOlder) {
                 // اضافه کردن پیام‌های قدیمی‌تر به ابتدای لیست با حفظ scroll position

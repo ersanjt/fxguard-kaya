@@ -1,0 +1,60 @@
+name: Offsite backup
+
+on:
+  schedule:
+    # ۰۳:۱۵ استانبول (UTC+3)
+    - cron: '15 0 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: pull-only copies the newest backup; full also runs a new backup on the server
+        type: choice
+        options:
+          - pull-only
+          - full
+        default: pull-only
+
+jobs:
+  offsite:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Refresh backup on the server
+        if: github.event_name == 'schedule' || github.event.inputs.mode == 'full'
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: 92.205.58.83
+          username: fxguard
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          timeout: 20m
+          script: |
+            set -e
+            cd /var/www/kayaCRM-kaya
+            node backend/scripts/backup-all.js
+            echo "backup-all finished; WhatsApp process was not restarted"
+
+      - name: Copy database backup off the server
+        env:
+          SSH_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p ~/.ssh offsite-backup
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/kaya_offsite
+          chmod 600 ~/.ssh/kaya_offsite
+          ssh-keyscan -H 92.205.58.83 >> ~/.ssh/known_hosts 2>/dev/null || true
+          REMOTE=$(ssh -i ~/.ssh/kaya_offsite -o BatchMode=yes -o StrictHostKeyChecking=accept-new fxguard@92.205.58.83 "ls -1t /var/www/kayaCRM-kaya/backups/db_*.sqlite 2>/dev/null | head -n 1")
+          if [ -z "$REMOTE" ]; then
+            echo "❌ هیچ فایل بکاپ دیتابیس روی سرور نیست"
+            exit 1
+          fi
+          scp -i ~/.ssh/kaya_offsite -o BatchMode=yes -o StrictHostKeyChecking=accept-new "fxguard@92.205.58.83:${REMOTE}" offsite-backup/kaya-db.sqlite
+          test -s offsite-backup/kaya-db.sqlite
+          echo "✅ بکاپ خارج از سرور ذخیره می‌شود ($(wc -c < offsite-backup/kaya-db.sqlite) bytes)"
+
+      - name: Store offsite database backup
+        uses: actions/upload-artifact@v4
+        with:
+          name: kaya-offsite-db-${{ github.run_id }}
+          path: offsite-backup/kaya-db.sqlite
+          retention-days: 14
+          if-no-files-found: error

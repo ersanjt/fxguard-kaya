@@ -133,6 +133,16 @@ function run() {
         if (db) result.files.push(db);
         const uploads = backupFolder('uploads', uploadsPath, 'uploads', ts);
         if (uploads) result.files.push(uploads);
+        const { publishOffsite } = require('../lib/offsiteBackup');
+        result.offsite = publishOffsite(result.files);
+        if (result.offsite && result.offsite.ok) {
+            console.log('Offsite backup:', result.offsite.destination);
+        } else if (result.offsite && result.offsite.skipped) {
+            console.warn('Offsite backup is not configured. Set BACKUP_OFFSITE_DIR or BACKUP_OFFSITE_SCP. Daily GitHub offsite copy still runs from Actions.');
+        } else if (result.offsite && !result.offsite.ok) {
+            console.error('Offsite backup failed:', result.offsite.error);
+            result.ok = false;
+        }
         if (process.env.BACKUP_SKIP_WA_SESSION === '1') {
             console.log('WA session backup skipped (BACKUP_SKIP_WA_SESSION=1)');
         } else {

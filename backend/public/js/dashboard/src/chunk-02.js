@@ -3071,6 +3071,13 @@
                     setReplyTo(waId, prev != null ? prev : '');
                     return;
                 }
+                const msgSaveBtn = target.closest('.msg-save-btn[data-msg-id]');
+                if (msgSaveBtn && typeof saveStaffMessageToDevice === 'function') {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    saveStaffMessageToDevice(msgSaveBtn);
+                    return;
+                }
                 const msgForwardBtn = target.closest('.msg-forward-btn[data-msg-id]');
                 if (msgForwardBtn && typeof openForwardMsgModal === 'function') {
                     e.preventDefault();
