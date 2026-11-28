@@ -13,6 +13,7 @@ const emailService = require('../services/emailService');
 const { getPanelSettings, getPanelEmailConfig } = require('../services/panelSettingsLoader');
 const telegramBotService = require('../services/telegramBotService');
 const { sendAdminSecurityAlert } = require('../services/adminAlertService');
+const { queueOwnerStaffEvent } = require('../services/ownerStaffTelegram');
 const { getPermissions, canDeleteCustomer, canDeleteUser, canManageTickets, canViewCustomerPhone, canManageConversations } = require('../lib/permissions');
 const { validatePassword } = require('../lib/passwordValidation');
 const { setAuthCookie, clearAuthCookie } = require('../lib/authCookie');
@@ -23,23 +24,14 @@ const { isPlatformTenant } = require('../lib/tenantContext');
 const { authMiddleware, optionalAuthMiddleware, assertUserMatchesRequestTenant } = require('../middleware/auth');
 const { publicTenantPayload } = require('../lib/tenantTrial');
 const { isSelfServeEnabled, requestHostname } = require('../lib/tenantHost');
+const { clientIp } = require('../lib/clientIp');
 
 const TOTP_TEMP_EXPIRY = '5m';
 const TOTP_MAX_ATTEMPTS = 5;
 const TOTP_TTL_SECONDS = 5 * 60; // 5 minutes
 
-// استخراج IP واقعی کاربر — از X-Forwarded-For یا X-Real-IP (پشت Nginx)
 function getRealIp(req) {
-    const forwarded = req.headers['x-forwarded-for'];
-    if (forwarded) {
-        const firstIp = String(forwarded).split(',')[0].trim();
-        if (firstIp) return firstIp;
-    }
-    const realIp = req.headers['x-real-ip'];
-    if (realIp) return String(realIp).trim();
-    const ip = req.ip || req.connection?.remoteAddress || '';
-    // حذف پیشوند IPv6 mapped IPv4
-    return ip.replace(/^::ffff:/, '');
+    return clientIp(req);
 }
 
 // In-memory fallback for TOTP attempts (used when Redis is unavailable)
@@ -234,6 +226,11 @@ router.post('/login', async (req, res, _next) => {
                 email: user.email
             }
         });
+        queueOwnerStaffEvent({
+            kind: 'login',
+            user,
+            userAgent: (req.get && req.get('user-agent')) || ''
+        });
         const token = issueToken(user);
         const permissions = getPermissions(user);
         setAuthCookie(res, token);
@@ -357,6 +354,16 @@ router.post('/reset-password', async (req, res, next) => {
         user.password = newPassword;
         await user.save();
         await PasswordResetToken.destroy({ where: { userId: user.id } });
+        await logActivity({
+            userId: user.id,
+            branchId: user.branchId || null,
+            departmentId: user.departmentId || null,
+            action: 'password_reset',
+            entityType: 'user',
+            entityId: user.id,
+            summary: 'رمز از لینک بازیابی عوض شد'
+        });
+        queueOwnerStaffEvent({ kind: 'password', user, actorName: 'لینک بازیابی' });
         try {
             const io = req.app && req.app.get('io');
             await disconnectStaffSockets(io, user.id);
@@ -421,6 +428,11 @@ router.post('/totp/verify-login', async (req, res, next) => {
                 userAgent: (req.get && req.get('user-agent')) || null,
                 email: user.email
             }
+        });
+        queueOwnerStaffEvent({
+            kind: 'login',
+            user,
+            userAgent: (req.get && req.get('user-agent')) || ''
         });
         const token = issueToken(user);
         const permissions = getPermissions(user);
@@ -510,6 +522,14 @@ router.post('/totp/confirm-setup', authMiddleware, async (req, res, next) => {
         const verified = totpVerifier.verify({ token: code, secret: req.user.totpSecret });
         if (!verified) return res.status(400).json({ error: 'کد اشتباه یا منقضی است' });
         await req.user.update({ totpEnabled: true });
+        await logActivity({
+            userId: req.user.id,
+            action: 'totp_setup',
+            entityType: 'user',
+            entityId: req.user.id,
+            summary: 'گوگل اتنتیکیتور روشن شد'
+        });
+        queueOwnerStaffEvent({ kind: 'totp_on', user: req.user });
         res.json({ ok: true, message: 'احراز هویت دو مرحله‌ای فعال شد' });
     } catch (err) {
         next(err);
@@ -523,6 +543,14 @@ router.post('/totp/disable', authMiddleware, async (req, res, next) => {
         const ok = await req.user.comparePassword(password);
         if (!ok) return res.status(401).json({ error: 'رمز عبور اشتباه است' });
         await req.user.update({ totpSecret: null, totpEnabled: false });
+        await logActivity({
+            userId: req.user.id,
+            action: 'totp_disabled',
+            entityType: 'user',
+            entityId: req.user.id,
+            summary: 'گوگل اتنتیکیتور خاموش شد'
+        });
+        queueOwnerStaffEvent({ kind: 'totp_off', user: req.user });
         res.json({ ok: true, message: 'احراز هویت دو مرحله‌ای غیرفعال شد' });
     } catch (err) {
         next(err);
@@ -552,6 +580,7 @@ router.post('/logout', optionalAuthMiddleware, async (req, res, next) => {
             summary: 'خروج از پورتال',
             metadata: { email: user.email }
         });
+        queueOwnerStaffEvent({ kind: 'logout', user });
         setImmediate(async () => {
             try {
                 const clientIp = getRealIp(req);

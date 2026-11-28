@@ -30,9 +30,12 @@ const { assertCanAddStaff, planErrorPayload } = require('../lib/planLimits');
 const {
     snapshotUser,
     resolveNames,
+    computeLifecycleChanges,
     notifyAccountCreated,
     notifyAccountUpdated,
 } = require('../services/staffLifecycleNotifier');
+const { logActivity } = require('../services/activityLog');
+const { queueOwnerStaffEvent } = require('../services/ownerStaffTelegram');
 
 function normalizeOptionalStaffPhone(raw) {
     if (raw === undefined) return undefined;
@@ -116,6 +119,13 @@ function me(req, res) {
 async function patchMe(req, res, next) {
     try {
         const user = req.user;
+        const beforeProfile = {
+            name: user.name || '',
+            username: user.username || '',
+            email: user.email || '',
+            phone: user.phone || '',
+            avatar: user.avatar || '',
+        };
         const { username, firstName, lastName, dateOfBirth, name, phone, password, avatar, email, whatsappSenderName, settings: settingsPatch } = req.body;
         if (username !== undefined) {
             const trimmed = String(username).trim();
@@ -184,6 +194,44 @@ async function patchMe(req, res, next) {
             user.password = password;
         }
         await user.save();
+        const profileChanges = [];
+        if (beforeProfile.name !== (user.name || '')) {
+            profileChanges.push({ key: 'name', label: 'نام', from: beforeProfile.name || '—', to: user.name || '—' });
+        }
+        if (beforeProfile.username !== (user.username || '')) {
+            profileChanges.push({ key: 'username', label: 'نام کاربری', from: beforeProfile.username || '—', to: user.username || '—' });
+        }
+        if (beforeProfile.email !== (user.email || '')) {
+            profileChanges.push({ key: 'email', label: 'ایمیل ورود', from: beforeProfile.email || '—', to: user.email || '—' });
+        }
+        if (beforeProfile.phone !== (user.phone || '')) {
+            profileChanges.push({ key: 'phone', label: 'شماره', from: beforeProfile.phone || '—', to: user.phone || '—' });
+        }
+        if (beforeProfile.avatar !== (user.avatar || '')) {
+            profileChanges.push({ key: 'avatar', label: 'عکس پروفایل' });
+        }
+        if (password) {
+            profileChanges.push({ key: 'password', label: 'رمز عبور' });
+        }
+        if (profileChanges.length) {
+            const onlyPassword = profileChanges.length === 1 && profileChanges[0].key === 'password';
+            logActivity({
+                userId: user.id,
+                branchId: user.branchId || null,
+                departmentId: user.departmentId || null,
+                action: onlyPassword ? 'password_reset' : 'user_updated',
+                entityType: 'user',
+                entityId: user.id,
+                summary: profileChanges.map((c) => c.label).join('، '),
+                metadata: { self: true, keys: profileChanges.map((c) => c.key) },
+            }).catch(() => {});
+            queueOwnerStaffEvent({
+                kind: onlyPassword ? 'password' : 'profile',
+                user,
+                actor: user,
+                changes: profileChanges,
+            });
+        }
         const u = user.toJSON();
         delete u.password;
         delete u.totpSecret;
@@ -453,6 +501,30 @@ async function update(req, res, next) {
             } catch (_) {}
         }
         const actor = req.user;
+        const afterNames = await resolveNames(user.departmentId, user.branchId);
+        const ownerChanges = computeLifecycleChanges(beforeSnap, snapshotUser(user, afterNames), {
+            passwordChanged,
+            includePhone: true,
+        });
+        if (ownerChanges.length) {
+            const onlyPassword = ownerChanges.length === 1 && ownerChanges[0].key === 'password';
+            logActivity({
+                userId: actor ? actor.id : user.id,
+                branchId: user.branchId || null,
+                departmentId: user.departmentId || null,
+                action: onlyPassword ? 'password_reset' : 'user_updated',
+                entityType: 'user',
+                entityId: user.id,
+                summary: `${user.name || user.username || 'کارمند'}: ${ownerChanges.map((c) => c.label).join('، ')}`,
+                metadata: { keys: ownerChanges.map((c) => c.key) },
+            }).catch(() => {});
+            queueOwnerStaffEvent({
+                kind: onlyPassword ? 'password' : 'profile',
+                user,
+                actor,
+                changes: ownerChanges,
+            });
+        }
         setImmediate(async () => {
             try {
                 await notifyAccountUpdated(beforeSnap, user, { actor, passwordChanged });

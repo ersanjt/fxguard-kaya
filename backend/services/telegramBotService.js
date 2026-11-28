@@ -559,6 +559,20 @@ async function handleLink(chatId, token, _fromUser) {
         );
         await sendReply(chatId, `${esc(brand)} آماده است.`, { reply_markup: mainReplyKeyboard() });
         logger.info(`Telegram linked: user ${user.email} → chatId ${chatId}`);
+        try {
+            const { logActivity } = require('./activityLog');
+            const { queueOwnerStaffEvent } = require('./ownerStaffTelegram');
+            await logActivity({
+                userId: user.id,
+                action: 'staff_telegram_linked',
+                entityType: 'user',
+                entityId: user.id,
+                summary: 'تلگرام وصل شد',
+            });
+            queueOwnerStaffEvent({ kind: 'telegram_on', user });
+        } catch (notifyErr) {
+            logger.warn('owner notify telegram link failed', { error: notifyErr.message });
+        }
     } catch (err) {
         logger.error('Telegram link error', { error: err.message });
         await sendReply(chatId, 'خطا در اتصال حساب. دوباره امتحان کنید.');
@@ -574,6 +588,20 @@ async function handleUnlink(chatId) {
             return;
         }
         await user.update({ telegramChatId: null });
+        try {
+            const { logActivity } = require('./activityLog');
+            const { queueOwnerStaffEvent } = require('./ownerStaffTelegram');
+            await logActivity({
+                userId: user.id,
+                action: 'staff_telegram_unlinked',
+                entityType: 'user',
+                entityId: user.id,
+                summary: 'تلگرام قطع شد',
+            });
+            queueOwnerStaffEvent({ kind: 'telegram_off', user });
+        } catch (notifyErr) {
+            logger.warn('owner notify telegram unlink failed', { error: notifyErr.message });
+        }
         await sendReply(chatId, 'اتصال تلگرام قطع شد. برای اتصال دوباره: /start', {
             reply_markup: { remove_keyboard: true }
         });

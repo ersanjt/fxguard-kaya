@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { Sequelize, Conversation, Message, User, Branch, Department, Customer, ActivityLog, Ticket, TicketReply, Task, InternalThread, InternalMessage, InternalThreadParticipant } = require('../models');
+const { Sequelize, Conversation, Message, User, Branch, Department, Customer, ActivityLog, Ticket, TicketReply, Task, InternalThread, InternalMessage, InternalThreadParticipant, DevicePushToken } = require('../models');
 const { Op } = require('sequelize');
 const { isMainAdmin } = require('../lib/permissions');
 const { isValidUUID, parsePagination } = require('../lib/validation');
@@ -10,7 +10,8 @@ const {
     applyVisibleUserFilter,
     applyVisibleUserIdFilter,
 } = require('../lib/staffSupervision');
-const { mergeLivePresenceWhere, ACTIVE_PRESENCE_STATUSES } = require('../lib/staffPresence');
+const { mergeLivePresenceWhere, ACTIVE_PRESENCE_STATUSES, isPresenceFresh } = require('../lib/staffPresence');
+const { classifyUserAgent, istanbulDayStart } = require('../lib/staffDevice');
 const { redactCustomerPhone, redactConversationList } = require('../lib/customerPhoneVisibility');
 
 function ownerOnly(req, res, next) {
@@ -43,11 +44,14 @@ router.get('/logins', canViewStaffActivity, async (req, res, next) => {
             offset
         });
         const data = rows.map(r => {
-            const m = r.metadata || {};
+            const m = readActivityMeta(r.metadata);
+            const device = classifyUserAgent(m.userAgent);
             return {
                 ...r.toJSON(),
                 ip: m.ip || null,
-                country: m.country || null
+                country: m.country || null,
+                deviceKey: device.key,
+                deviceLabel: device.label
             };
         });
         res.json({ data, total: count, page });
@@ -118,6 +122,137 @@ router.get('/staff-index', canViewStaffActivity, async (req, res, next) => {
             order: [['name', 'ASC']],
         });
         res.json({ data: users });
+    } catch (err) {
+        next(err);
+    }
+});
+
+const ACCOUNT_EVENT_ACTIONS = [
+    'user_login',
+    'user_logout',
+    'login_failed',
+    'user_updated',
+    'user_created',
+    'user_deactivated',
+    'password_reset',
+    'totp_setup',
+    'totp_disabled',
+    'staff_telegram_linked',
+    'staff_telegram_unlinked',
+];
+
+function readActivityMeta(metadata) {
+    if (!metadata) return {};
+    if (typeof metadata === 'string') {
+        try { return JSON.parse(metadata) || {}; } catch (_) { return {}; }
+    }
+    return typeof metadata === 'object' ? metadata : {};
+}
+
+function publicAccountEvent(row) {
+    const meta = readActivityMeta(row.metadata);
+    const device = classifyUserAgent(meta.userAgent);
+    const user = row.user
+        ? { id: row.user.id, name: row.user.name, username: row.user.username, role: row.user.role }
+        : null;
+    return {
+        id: row.id,
+        createdAt: row.createdAt,
+        action: row.action,
+        summary: row.summary || '',
+        user,
+        deviceKey: device.key,
+        deviceLabel: device.key === 'unknown' ? '' : device.label,
+    };
+}
+
+// وضعیت حساب همهٔ کارکنان قابل‌مشاهده: حضور، اتنتیکیتور، تلگرام، دستگاه
+router.get('/roster', canViewStaffActivity, async (req, res, next) => {
+    try {
+        const visibleIds = await getVisibleStaffUserIds(req.user, User);
+        const where = applyVisibleUserFilter({}, visibleIds);
+        const users = await User.findAll({
+            where,
+            attributes: ['id', 'name', 'username', 'email', 'role', 'position', 'isActive', 'status', 'lastLoginAt', 'lastSeenAt', 'totpEnabled', 'telegramChatId'],
+            order: [['name', 'ASC']],
+        });
+        const ids = users.map((u) => u.id);
+        const dayStart = istanbulDayStart();
+        const latest = {};
+        const loggedToday = {};
+        if (ids.length) {
+            const loginRows = await ActivityLog.findAll({
+                where: { action: 'user_login', userId: { [Op.in]: ids } },
+                attributes: ['userId', 'metadata', 'createdAt'],
+                order: [['createdAt', 'DESC']],
+                limit: Math.min(800, Math.max(200, ids.length * 8)),
+                raw: true,
+            });
+            for (const row of loginRows) {
+                if (!latest[row.userId]) latest[row.userId] = row;
+                if (!loggedToday[row.userId] && row.createdAt && new Date(row.createdAt) >= dayStart) {
+                    loggedToday[row.userId] = true;
+                }
+            }
+        }
+        const pushByUser = {};
+        if (ids.length && DevicePushToken) {
+            const pushes = await DevicePushToken.findAll({
+                where: { userId: { [Op.in]: ids } },
+                attributes: ['userId', 'platform'],
+                raw: true,
+            });
+            for (const push of pushes) {
+                if (!pushByUser[push.userId]) pushByUser[push.userId] = push.platform;
+            }
+        }
+        const data = users.map((u) => {
+            const last = latest[u.id];
+            const meta = readActivityMeta(last && last.metadata);
+            let device = classifyUserAgent(meta.userAgent);
+            if (device.key === 'unknown' && pushByUser[u.id]) {
+                device = { key: 'app', label: pushByUser[u.id] === 'ios' ? 'اپ آیفون' : 'اپ اندروید' };
+            }
+            const live = u.isActive !== false && ACTIVE_PRESENCE_STATUSES.indexOf(u.status) !== -1 && isPresenceFresh(u.lastSeenAt);
+            return {
+                id: u.id,
+                name: u.name,
+                username: u.username,
+                email: u.email,
+                role: u.role,
+                position: u.position,
+                isActive: u.isActive !== false,
+                status: live ? u.status : 'offline',
+                live,
+                totpEnabled: !!u.totpEnabled,
+                telegramLinked: !!(u.telegramChatId && String(u.telegramChatId).trim()),
+                lastLoginAt: u.lastLoginAt,
+                lastSeenAt: u.lastSeenAt,
+                loggedInToday: !!loggedToday[u.id],
+                deviceKey: device.key,
+                deviceLabel: device.key === 'unknown' ? '' : device.label,
+            };
+        });
+        res.json({ data });
+    } catch (err) {
+        next(err);
+    }
+});
+
+// ورود، خروج، رمز، نام، عکس، اتنتیکیتور و تلگرام — بدون رمز و بدون شناسهٔ چت
+router.get('/account-events', canViewStaffActivity, async (req, res, next) => {
+    try {
+        const { page, limit, offset } = parsePagination(req.query.page, req.query.limit, 80);
+        const visibleIds = await getVisibleStaffUserIds(req.user, User);
+        const logWhere = applyVisibleUserIdFilter({ action: { [Op.in]: ACCOUNT_EVENT_ACTIONS } }, visibleIds);
+        const { rows, count } = await ActivityLog.findAndCountAll({
+            where: logWhere,
+            include: [{ model: User, as: 'user', attributes: ['id', 'name', 'username', 'role'], required: false }],
+            order: [['createdAt', 'DESC']],
+            limit,
+            offset,
+        });
+        res.json({ data: rows.map(publicAccountEvent), total: count, page });
     } catch (err) {
         next(err);
     }

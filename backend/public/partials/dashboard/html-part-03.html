@@ -166,7 +166,7 @@
                             <div class="staff-activity-header-badge" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#icon-sa-presence"/></svg></div>
                             <div class="staff-activity-header-text">
                                 <h2 data-i18n="page_staff_activity">ورودها و وضعیت آنلاین کارکنان</h2>
-                                <p class="staff-activity-intro text-muted" data-i18n="staff_intro">مشاهده کارکنان آنلاین، آخرین ورودها و جزئیات فعالیت هر نفر — برای مدیر و بالاتر</p>
+                                <p class="staff-activity-intro text-muted" data-i18n="staff_intro">آنلاین، ورود، اتنتیکیتور، تلگرام و تغییر حساب — برای مدیر و بالاتر. ورود، خروج، رمز، نام و عکس به تلگرام مالک هم می‌رود.</p>
                             </div>
                             <div class="staff-activity-header-actions">
                                 <button type="button" class="btn btn-sm btn-outline staff-activity-refresh" id="staffActivityRefresh" data-i18n-title="refresh" data-i18n-aria-label="refresh" title="به‌روزرسانی" aria-label="به‌روزرسانی">
@@ -210,6 +210,13 @@
                                 <div class="label" data-i18n="staff_logins_total_registered">کل ورودهای ثبت‌شده</div>
                             </div>
                         </button>
+                        <button type="button" class="stat-card staff-stat-accounts staff-stat-card-btn" data-staff-tab="accounts" data-i18n-aria-label="staff_accounts" aria-label="حساب‌ها">
+                            <span class="staff-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#icon-user"/></svg></span>
+                            <div class="stat-card-content">
+                                <div class="val" id="staffAccountCount">0</div>
+                                <div class="label" data-i18n="staff_accounts">حساب‌ها</div>
+                            </div>
+                        </button>
                         <button type="button" class="stat-card staff-stat-attendance staff-stat-card-btn" data-staff-tab="attendance" data-i18n-aria-label="attendance_report" aria-label="گزارش حضور">
                             <span class="staff-stat-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><use href="#icon-sa-shift"/></svg></span>
                             <div class="stat-card-content">
@@ -227,6 +234,14 @@
                             <button type="button" class="staff-activity-tab" role="tab" aria-selected="false" data-staff-tab="logins" id="staffTabLogins">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sa-signin"/></svg>
                                 <span data-i18n="staff_tab_logins">ورودها</span>
+                            </button>
+                            <button type="button" class="staff-activity-tab" role="tab" aria-selected="false" data-staff-tab="accounts" id="staffTabAccounts">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-user"/></svg>
+                                <span data-i18n="staff_tab_accounts">حساب‌ها</span>
+                            </button>
+                            <button type="button" class="staff-activity-tab" role="tab" aria-selected="false" data-staff-tab="events" id="staffTabEvents">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sa-ledger"/></svg>
+                                <span data-i18n="staff_tab_events">تغییرات</span>
                             </button>
                             <button type="button" class="staff-activity-tab" role="tab" aria-selected="false" data-staff-tab="attendance" id="staffTabAttendance">
                                 <svg viewBox="0 0 24 24" aria-hidden="true"><use href="#icon-sa-shift"/></svg>
@@ -265,6 +280,33 @@
                                 </div>
                             </div>
                             <div id="loginsList" class="staff-activity-list empty" data-i18n="loading">در حال بارگذاری...</div>
+                        </section>
+                        <section class="staff-activity-panel" id="staffPanelAccounts" data-staff-panel="accounts" role="tabpanel" aria-labelledby="staffTabAccounts" hidden>
+                            <div class="staff-panel-toolbar">
+                                <div class="staff-panel-toolbar-left">
+                                    <h3 class="staff-activity-section-title" data-i18n="staff_accounts">حساب‌ها</h3>
+                                    <span class="staff-section-hint" data-i18n="staff_accounts_hint">اتنتیکیتور، تلگرام، دستگاه و آخرین ورود</span>
+                                </div>
+                                <div class="staff-panel-filters">
+                                    <input type="search" id="staffRosterFilter" class="staff-panel-search" data-i18n-ph="staff_filter_ph" placeholder="فیلتر در لیست..." autocomplete="off">
+                                    <div class="staff-status-chips" id="staffRosterChips" role="group" aria-label="فیلتر حساب">
+                                        <button type="button" class="staff-status-chip active" data-roster="active"><span data-i18n="staff_roster_active">فعال</span></button>
+                                        <button type="button" class="staff-status-chip" data-roster="all"><span data-i18n="all">همه</span></button>
+                                        <button type="button" class="staff-status-chip" data-roster="no-totp"><span data-i18n="staff_roster_no_totp">بدون اتنتیکیتور</span></button>
+                                        <button type="button" class="staff-status-chip" data-roster="no-telegram"><span data-i18n="staff_roster_no_telegram">بدون تلگرام</span></button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="staffRosterList" class="staff-activity-list empty" data-i18n="loading">در حال بارگذاری...</div>
+                        </section>
+                        <section class="staff-activity-panel" id="staffPanelEvents" data-staff-panel="events" role="tabpanel" aria-labelledby="staffTabEvents" hidden>
+                            <div class="staff-panel-toolbar">
+                                <div class="staff-panel-toolbar-left">
+                                    <h3 class="staff-activity-section-title" data-i18n="staff_events">تغییرات حساب</h3>
+                                    <span class="staff-section-hint" data-i18n="staff_events_hint">ورود، خروج، رمز، نام، عکس، اتنتیکیتور و تلگرام</span>
+                                </div>
+                            </div>
+                            <div id="staffEventsList" class="staff-activity-list empty" data-i18n="loading">در حال بارگذاری...</div>
                         </section>
                         <section class="staff-activity-panel" id="staffPanelAttendance" data-staff-panel="attendance" role="tabpanel" aria-labelledby="staffTabAttendance" hidden>
                             <div class="staff-panel-toolbar">

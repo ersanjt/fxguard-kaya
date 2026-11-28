@@ -623,6 +623,22 @@
                     renderOnlineStaffList();
                 });
             });
+            document.querySelectorAll('#staffRosterChips .staff-status-chip').forEach(function(chip) {
+                if (chip._crmStaffRosterBound) return;
+                chip._crmStaffRosterBound = true;
+                chip.addEventListener('click', function() {
+                    staffRosterFilterMode = chip.getAttribute('data-roster') || 'active';
+                    document.querySelectorAll('#staffRosterChips .staff-status-chip').forEach(function(c) {
+                        c.classList.toggle('active', c === chip);
+                    });
+                    renderStaffRoster();
+                });
+            });
+            const rosterFilter = document.getElementById('staffRosterFilter');
+            if (rosterFilter && !rosterFilter._crmStaffRosterFilter) {
+                rosterFilter._crmStaffRosterFilter = true;
+                rosterFilter.addEventListener('input', renderStaffRoster);
+            }
             const onlineFilter = document.getElementById('staffOnlineFilter');
             if (onlineFilter && !onlineFilter._crmStaffOnlineFilter) {
                 onlineFilter._crmStaffOnlineFilter = true;

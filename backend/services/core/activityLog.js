@@ -16,6 +16,7 @@ const VALID_ACTIONS = new Set([
     'staff_lifecycle_notified',
     'announcement_created', 'announcement_deleted',
     'settings_updated', 'password_reset', 'totp_setup', 'totp_disabled',
+    'staff_telegram_linked', 'staff_telegram_unlinked',
     'transaction_created', 'transaction_updated', 'transaction_deleted',
     'transaction_approved', 'transaction_rejected',
     'process_created', 'process_updated', 'process_completed',

@@ -25,7 +25,9 @@ function snapshotUser(user, extras = {}) {
     return {
         id: j.id,
         name: j.name || '',
+        username: j.username || '',
         email: j.email || '',
+        avatar: j.avatar || '',
         phone: j.phone || null,
         role: j.role || '',
         position: j.position || null,
@@ -42,6 +44,38 @@ function snapshotUser(user, extras = {}) {
 function computeLifecycleChanges(before, after, opts = {}) {
     const changes = [];
     if (!before || !after) return changes;
+    if (String(before.name || '') !== String(after.name || '')) {
+        changes.push({
+            key: 'name',
+            label: 'نام',
+            from: before.name || '—',
+            to: after.name || '—',
+        });
+    }
+    if (String(before.username || '') !== String(after.username || '')) {
+        changes.push({
+            key: 'username',
+            label: 'نام کاربری',
+            from: before.username || '—',
+            to: after.username || '—',
+        });
+    }
+    if (String(before.email || '') !== String(after.email || '')) {
+        changes.push({
+            key: 'email',
+            label: 'ایمیل ورود',
+            from: before.email || '—',
+            to: after.email || '—',
+        });
+    }
+    if (String(before.avatar || '') !== String(after.avatar || '')) {
+        changes.push({
+            key: 'avatar',
+            label: 'عکس پروفایل',
+            from: before.avatar ? 'داشت' : 'نداشت',
+            to: after.avatar ? 'جدید' : 'حذف شد',
+        });
+    }
     if (before.role !== after.role) {
         changes.push({
             key: 'role',

@@ -6551,6 +6551,22 @@
                     renderOnlineStaffList();
                 });
             });
+            document.querySelectorAll('#staffRosterChips .staff-status-chip').forEach(function(chip) {
+                if (chip._crmStaffRosterBound) return;
+                chip._crmStaffRosterBound = true;
+                chip.addEventListener('click', function() {
+                    staffRosterFilterMode = chip.getAttribute('data-roster') || 'active';
+                    document.querySelectorAll('#staffRosterChips .staff-status-chip').forEach(function(c) {
+                        c.classList.toggle('active', c === chip);
+                    });
+                    renderStaffRoster();
+                });
+            });
+            const rosterFilter = document.getElementById('staffRosterFilter');
+            if (rosterFilter && !rosterFilter._crmStaffRosterFilter) {
+                rosterFilter._crmStaffRosterFilter = true;
+                rosterFilter.addEventListener('input', renderStaffRoster);
+            }
             const onlineFilter = document.getElementById('staffOnlineFilter');
             if (onlineFilter && !onlineFilter._crmStaffOnlineFilter) {
                 onlineFilter._crmStaffOnlineFilter = true;
@@ -17612,6 +17628,9 @@
         let staffActivityUserIndex = [];
         let staffActivityStatusFilter = 'all';
         let staffActivityCurrentTab = 'online';
+        let staffActivityRosterData = [];
+        let staffActivityEventsData = [];
+        let staffRosterFilterMode = 'active';
 
         function switchStaffActivityTab(tab) {
             staffActivityCurrentTab = tab || 'online';
@@ -17706,8 +17725,8 @@
             const time = r.createdAt ? fmtTZ(r.createdAt, 'datetime') : '';
             const uid = r.userId || (user && user.id) || '';
             const rowAttrs = uid ? ' class="staff-row" data-user-id="' + escapeHtml(uid) + '" style="cursor:pointer"' : '';
-            const ll = [t('th_user'), t('th_email'), t('th_branch'), t('th_login_time'), t('th_ip'), t('th_country'), t('th_summary')];
-            var html = '<tr' + rowAttrs + '><td data-label="' + ll[0] + '"><span class="staff-row-name"><span class="staff-avatar" aria-hidden="true">' + escapeHtml(staffAvatarLetter(user)) + '</span>' + escapeHtml(userDisplay(user)) + '</span></td><td data-label="' + ll[1] + '">' + staffEmptyOrText(user.email) + '</td><td data-label="' + ll[2] + '">' + staffEmptyOrText(branch) + '</td><td data-label="' + ll[3] + '">' + (time ? escapeHtml(time) : staffEmptyOrText('')) + '</td>';
+            const ll = [t('th_user'), t('th_email'), t('th_branch'), t('th_login_time'), t('staff_device'), t('th_ip'), t('th_country'), t('th_summary')];
+            var html = '<tr' + rowAttrs + '><td data-label="' + ll[0] + '"><span class="staff-row-name"><span class="staff-avatar" aria-hidden="true">' + escapeHtml(staffAvatarLetter(user)) + '</span>' + escapeHtml(userDisplay(user)) + '</span></td><td data-label="' + ll[1] + '">' + staffEmptyOrText(user.email) + '</td><td data-label="' + ll[2] + '">' + staffEmptyOrText(branch) + '</td><td data-label="' + ll[3] + '">' + (time ? escapeHtml(time) : staffEmptyOrText('')) + '</td><td data-label="' + ll[4] + '">' + staffEmptyOrText(staffDeviceLabel(r.deviceKey, r.deviceLabel)) + '</td>';
             if (opts.showNet) {
                 html += '<td data-label="' + ll[4] + '" dir="ltr">' + staffEmptyOrText(r.ip) + '</td><td data-label="' + ll[5] + '">' + staffEmptyOrText(r.country) + '</td>';
             }
@@ -17734,7 +17753,7 @@
             }
             loginsList.classList.remove('empty');
             const showNet = rows.some(function(r) { return staffHasValue(r.ip) || staffHasValue(r.country); });
-            const hdr = [t('th_user'), t('th_email'), t('th_branch'), t('th_login_time')];
+            const hdr = [t('th_user'), t('th_email'), t('th_branch'), t('th_login_time'), t('staff_device')];
             if (showNet) { hdr.push(t('th_ip'), t('th_country')); }
             hdr.push(t('th_summary'));
             loginsList.innerHTML = '<table class="sup-table staff-table"><thead><tr>' + hdr.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + rows.map(function(r) { return buildStaffLoginRow(r, { showNet: showNet }); }).join('') + '</tbody></table>';
@@ -17838,6 +17857,85 @@
         }
         window.exportStaffLoginsCsv = exportStaffLoginsCsv;
 
+        function staffDeviceLabel(key, fallback) {
+            var map = {
+                mobile: t('staff_device_mobile'),
+                tablet: t('staff_device_tablet'),
+                desktop: t('staff_device_desktop'),
+                app: t('staff_device_app'),
+                other: t('staff_device_other')
+            };
+            if (key && map[key]) return map[key];
+            return fallback || '';
+        }
+        function staffRoleLabel(role) {
+            var key = 'role_' + (role || '');
+            var label = t(key);
+            return label && label !== key ? label : (role || '');
+        }
+        function staffFlag(on, yesKey, noKey) {
+            return '<span class="staff-flag ' + (on ? 'on' : 'off') + '">' + escapeHtml(on ? t(yesKey) : t(noKey)) + '</span>';
+        }
+        function renderStaffRoster() {
+            var list = document.getElementById('staffRosterList');
+            var countEl = document.getElementById('staffAccountCount');
+            if (!list) return;
+            var activeCount = staffActivityRosterData.filter(function(u) { return u.isActive !== false; }).length;
+            if (countEl) countEl.textContent = activeCount;
+            var q = (document.getElementById('staffRosterFilter') && document.getElementById('staffRosterFilter').value || '').trim().toLowerCase();
+            var rows = staffActivityRosterData.filter(function(u) {
+                if (staffRosterFilterMode === 'active' && u.isActive === false) return false;
+                if (staffRosterFilterMode === 'no-totp' && u.totpEnabled) return false;
+                if (staffRosterFilterMode === 'no-telegram' && u.telegramLinked) return false;
+                if (q && staffActivityHaystack(u).indexOf(q) < 0) return false;
+                return true;
+            });
+            if (!rows.length) {
+                list.classList.add('empty');
+                list.innerHTML = staffEmptyState(staffActivityRosterData.length ? (t('staff_no_match') || 'موردی یافت نشد') : (t('no_data') || 'داده‌ای نیست'));
+                return;
+            }
+            list.classList.remove('empty');
+            var hdr = [t('label_name'), t('staff_col_role'), t('th_status'), t('staff_totp'), t('staff_telegram'), t('staff_logged_today'), t('staff_device'), t('th_last_login')];
+            var body = rows.map(function(u) {
+                var statusClass = u.live ? (u.status || 'online') : 'offline';
+                var statusLabel = { online: t('status_online'), away: t('status_away'), busy: t('status_busy'), offline: t('status_offline') }[statusClass] || statusClass;
+                var lastLogin = u.lastLoginAt ? fmtTZ(u.lastLoginAt, 'datetime') : '';
+                return '<tr class="staff-row" data-user-id="' + escapeHtml(u.id || '') + '" style="cursor:pointer">' +
+                    '<td data-label="' + hdr[0] + '"><span class="staff-row-name"><span class="staff-avatar" aria-hidden="true">' + escapeHtml(staffAvatarLetter(u)) + '</span><span class="status-dot ' + statusClass + '"></span>' + escapeHtml(userDisplay(u)) + '</span></td>' +
+                    '<td data-label="' + hdr[1] + '">' + escapeHtml(staffRoleLabel(u.role)) + '</td>' +
+                    '<td data-label="' + hdr[2] + '"><span class="staff-status-badge ' + statusClass + '">' + escapeHtml(u.isActive === false ? t('staff_account_inactive') : statusLabel) + '</span></td>' +
+                    '<td data-label="' + hdr[3] + '">' + staffFlag(!!u.totpEnabled, 'staff_flag_on', 'staff_flag_off') + '</td>' +
+                    '<td data-label="' + hdr[4] + '">' + staffFlag(!!u.telegramLinked, 'staff_flag_linked', 'staff_flag_missing') + '</td>' +
+                    '<td data-label="' + hdr[5] + '">' + staffFlag(!!u.loggedInToday, 'staff_flag_yes', 'staff_flag_no') + '</td>' +
+                    '<td data-label="' + hdr[6] + '">' + staffEmptyOrText(staffDeviceLabel(u.deviceKey, u.deviceLabel)) + '</td>' +
+                    '<td data-label="' + hdr[7] + '">' + (lastLogin ? escapeHtml(lastLogin) : staffEmptyOrText('')) + '</td></tr>';
+            }).join('');
+            list.innerHTML = '<table class="sup-table staff-table"><thead><tr>' + hdr.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
+        }
+        function renderStaffEvents() {
+            var list = document.getElementById('staffEventsList');
+            if (!list) return;
+            if (!staffActivityEventsData.length) {
+                list.classList.add('empty');
+                list.innerHTML = staffEmptyState(t('staff_events_empty') || (LANG === 'fa' ? 'رویدادی ثبت نشده' : 'No events'));
+                return;
+            }
+            list.classList.remove('empty');
+            var hdr = [t('th_time'), t('th_user'), t('staff_event'), t('staff_device')];
+            var body = staffActivityEventsData.map(function(r) {
+                var user = r.user || {};
+                var time = r.createdAt ? fmtTZ(r.createdAt, 'datetime') : '';
+                var uid = user.id || '';
+                return '<tr class="staff-row"' + (uid ? ' data-user-id="' + escapeHtml(uid) + '" style="cursor:pointer"' : '') + '>' +
+                    '<td data-label="' + hdr[0] + '">' + (time ? escapeHtml(time) : staffEmptyOrText('')) + '</td>' +
+                    '<td data-label="' + hdr[1] + '">' + escapeHtml(userDisplay(user) || (LANG === 'fa' ? 'نامشخص' : 'Unknown')) + '</td>' +
+                    '<td data-label="' + hdr[2] + '">' + staffEmptyOrText(r.summary) + '</td>' +
+                    '<td data-label="' + hdr[3] + '">' + staffEmptyOrText(staffDeviceLabel(r.deviceKey, r.deviceLabel)) + '</td></tr>';
+            }).join('');
+            list.innerHTML = '<table class="sup-table staff-table"><thead><tr>' + hdr.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
+        }
+
         async function loadStaffActivity(opts) {
             const refreshAttendance = !!(opts && opts.refreshAttendance);
             const onlineList = document.getElementById('onlineStaffList');
@@ -17851,6 +17949,10 @@
             if (onlineList) { onlineList.classList.remove('empty'); onlineList.innerHTML = '<div class="loading-skeleton loading-row"></div>'; }
             if (loginsList) { loginsList.classList.remove('empty'); loginsList.innerHTML = '<div class="loading-skeleton loading-row"></div>'; }
             if (!staffActivityUserIndex.length) loadStaffActivityUserIndex();
+            const rosterList = document.getElementById('staffRosterList');
+            const eventsList = document.getElementById('staffEventsList');
+            if (rosterList) { rosterList.classList.remove('empty'); rosterList.innerHTML = '<div class="loading-skeleton loading-row"></div>'; }
+            if (eventsList) { eventsList.classList.remove('empty'); eventsList.innerHTML = '<div class="loading-skeleton loading-row"></div>'; }
             const onlineRes = await apiFetch('/api/supervision/online');
             if (onlineRes.needLogin) return;
             if (onlineRes.ok && onlineRes.data && onlineRes.data.data) {
@@ -17880,6 +17982,22 @@
                 if (loginsList) loginsList.innerHTML = '<div class="empty">' + escapeHtml(loginsErr) + '</div>';
                 if (loginsTodayEl) loginsTodayEl.textContent = '0';
                 if (loginsTotalEl) loginsTotalEl.textContent = '0';
+            }
+            const rosterRes = await apiFetch('/api/supervision/roster');
+            if (rosterRes.ok && rosterRes.data && rosterRes.data.data) {
+                staffActivityRosterData = rosterRes.data.data;
+                renderStaffRoster();
+            } else if (rosterList) {
+                staffActivityRosterData = [];
+                rosterList.innerHTML = '<div class="empty">' + escapeHtml((rosterRes.data && rosterRes.data.error) || t('loading_err')) + '</div>';
+            }
+            const eventsRes = await apiFetch('/api/supervision/account-events?limit=80');
+            if (eventsRes.ok && eventsRes.data && eventsRes.data.data) {
+                staffActivityEventsData = eventsRes.data.data;
+                renderStaffEvents();
+            } else if (eventsList) {
+                staffActivityEventsData = [];
+                eventsList.innerHTML = '<div class="empty">' + escapeHtml((eventsRes.data && eventsRes.data.error) || t('loading_err')) + '</div>';
             }
             if (updatedEl) {
                 updatedEl.style.display = 'block';
