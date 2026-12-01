@@ -217,6 +217,9 @@ jobs:
                   print('::error file='+name+'::PHP syntax validation failed'); sys.exit(1)
           print('PHP syntax validation passed; this is not a runtime integration test.')
           PY
+      - name: Verify patched browser driver without WhatsApp accounts
+        working-directory: gateway
+        run: npm run test:browser
   gate:
     name: Engineering gate
     if: ${{ always() }}
