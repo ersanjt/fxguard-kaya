@@ -12,7 +12,9 @@ ENV NODE_ENV=production
 ENV PUPPETEER_CACHE_DIR=/app/.cache/puppeteer
 
 COPY --chown=node:node package.json package-lock.json ./
-RUN npm ci --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev \
+    && ./node_modules/.bin/puppeteer browsers install chrome \
+    && npm cache clean --force
 
 COPY --chown=node:node . .
 RUN chown -R node:node /app
