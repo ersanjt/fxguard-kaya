@@ -2,12 +2,12 @@ name: Deploy to Server
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [ CI ]
     types:
       - completed
   workflow_dispatch:
 
-# آخرین push برنده است تا همیشه نتیجهٔ نهایی روی سرور همان کامیت آخر باشد (صف طولانی = حس «بدون نتیجه»).
+    # آخرین push برنده است تا همیشه نتیجهٔ نهایی روی سرور همان کامیت آخر باشد (صف طولانی = حس «بدون نتیجه»).
 concurrency:
   group: deploy-kaya-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -15,8 +15,7 @@ concurrency:
 jobs:
   deploy:
     if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
@@ -387,3 +386,13 @@ jobs:
             echo "### نتیجه"
             echo "دیپلوی این کامیت تمام شد: بک‌اند ری‌لود شد، پروسهٔ واتساپ خاموش نشد، و \`/api/ping\` پاسخ داد."
           } >> "$GITHUB_STEP_SUMMARY"
+    needs:
+      - engineering-preflight
+  engineering-preflight:
+    name: Pre-deployment engineering checks
+    if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && (github.ref == 'refs/heads/main') && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/engineering-gates.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
