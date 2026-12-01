@@ -2,7 +2,7 @@ name: Deploy self-serve app
 
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [ CI ]
     types:
       - completed
   workflow_dispatch:
@@ -14,8 +14,7 @@ concurrency:
 jobs:
   deploy-app:
     if: >
-      github.event_name == 'workflow_dispatch' ||
-      (github.event.workflow_run.conclusion == 'success' &&
+      github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main')
     runs-on: ubuntu-latest
@@ -148,3 +147,13 @@ jobs:
             fi
             pm2 restart "$PM2_NAME" --update-env
             echo "✅ app self-serve deploy تمام شد"
+    needs:
+      - engineering-preflight
+  engineering-preflight:
+    name: Pre-deployment engineering checks
+    if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && (github.ref == 'refs/heads/main') && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/engineering-gates.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}

@@ -6,7 +6,7 @@ version: '3.8'
 
 services:
   backend:
-    image: node:20-alpine
+    image: node:22-bookworm-slim
     container_name: whatsapp-crm-backend
     working_dir: /app
     command: sh -c "npm install --omit=dev && node server.js"
@@ -34,7 +34,7 @@ services:
     restart: unless-stopped
 
   gateway:
-    image: node:20-alpine
+    image: node:22-bookworm-slim
     container_name: whatsapp-crm-gateway
     working_dir: /app
     command: sh -c "npm install --omit=dev && node src/index.js"

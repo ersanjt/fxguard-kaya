@@ -3,7 +3,7 @@ name: Deploy fxguard.io storefront
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [ main ]
     paths:
       - 'fxguard-io-landing/**'
       - '.github/workflows/deploy-storefront.yml'
@@ -126,3 +126,13 @@ jobs:
             https://api.indexnow.org/indexnow; then
             echo "::warning::IndexNow notification failed; deployment is still healthy"
           fi
+    needs:
+      - engineering-preflight
+  engineering-preflight:
+    name: Pre-deployment engineering checks
+    if: github.event_name != 'pull_request' && github.event_name != 'pull_request_target' && (github.ref == 'refs/heads/main') && (github.event_name != 'workflow_run' || (github.event.workflow_run.event == 'push' && github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion == 'success'))
+    permissions:
+      contents: read
+    uses: ./.github/workflows/engineering-gates.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
