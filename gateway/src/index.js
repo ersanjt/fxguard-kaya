@@ -1867,7 +1867,7 @@ async function sendToBackendWithRetry(messageData) {
                     headers: backendWebhookHeaders(),
                 }
             );
-            if (res.status >= 200 && res.status < 300) return;
+            if (res.status >= 200 && res.status < 300 && res.data && res.data.ok === true) return;
             logger.warn('Backend webhook rejected', {
                 attempt: i + 1,
                 status: res.status,
@@ -1878,9 +1878,7 @@ async function sendToBackendWithRetry(messageData) {
         }
         if (i < maxRetries - 1) await sleep(baseDelay * (i + 1));
     }
-    logger.error('Backend webhook failed after retries – message may be lost', {
-        from: messageData?.from,
-    });
+    logger.warn('Backend webhook delivery deferred; durable journal will retry');
     throw new Error('backend_webhook_failed');
 }
 
@@ -1890,6 +1888,11 @@ async function sendToBackendWithRetry(messageData) {
  * (health: rabbitmq disabled) پیام‌ها در صف گم می‌شوند. فقط با INCOMING_VIA=rabbit صف استفاده شود.
  */
 async function deliverIncomingMessage(messageData) {
+    if (process.env.DURABLE_INBOUND !== 'false') {
+        // Keep base64 media with its event until the backend itself persists both.
+        await durableInbox.enqueue(messageData);
+        return;
+    }
     if (messageData && messageData.media && messageData.media.data) {
         messageData.media = await persistInboundMediaFile(messageData.media, messageData.type);
         if (messageData.media && messageData.media.url) messageData.hasMedia = true;
@@ -1916,6 +1919,21 @@ async function deliverIncomingMessage(messageData) {
 
 function sleep(ms) {
     return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+const { DurableInbox } = require('./durableInbox');
+const durableInbox = new DurableInbox({
+    directory:
+        process.env.INBOUND_QUEUE_DIR ||
+        path.resolve(process.env.WHATSAPP_SESSION_PATH || '.wwebjs_auth', 'inbound-queue'),
+    deliver: sendToBackendWithRetry,
+    onError: (err) => logger.error('Durable inbound retry pending', { error: err.message }),
+});
+if (process.env.DURABLE_INBOUND !== 'false') {
+    durableInbox.start().catch((err) => {
+        logger.error('Cannot initialize durable inbound journal', { error: err.message });
+        process.exit(1);
+    });
 }
 
 /** اطلاع‌رسانی به بکند هنگام قطع/وصل شدن واتساپ */
@@ -2163,6 +2181,14 @@ async function stopWhatsApp() {
 // ==================== API Endpoints ====================
 // All /api/* (except /test) require secret when GATEWAY_API_SECRET is set
 app.use('/api/', requireGatewaySecret);
+
+app.get('/api/inbound-queue', async (_req, res) => {
+    try {
+        res.json(await durableInbox.status());
+    } catch (_) {
+        res.status(503).json({ error: 'Journal unavailable' });
+    }
+});
 
 // /api/status: بدون await Redis — همیشه سریع پاسخ بده؛ در صورت auth_failure پیام خطا برگردانده می‌شود
 app.get('/api/status', async (req, res) => {
@@ -3200,155 +3226,183 @@ async function pollUnreadIncomingMessages() {
     inboundPollBusy = true;
     beginWaOps();
     try {
+        let recoverySince = 0;
+        try {
+            const value = Number(
+                await fs.readFile(path.join(durableInbox.directory, 'RECOVERY_SINCE'), 'utf8')
+            );
+            if (
+                Number.isSafeInteger(value) &&
+                value > 0 &&
+                value <= Date.now() / 1000 &&
+                value >= Date.now() / 1000 - 86400
+            )
+                recoverySince = value;
+        } catch (err) {
+            if (err.code !== 'ENOENT') throw err;
+        }
         const rows = await Promise.race([
-            client.pupPage.evaluate(() => {
-                function collectModels(collection) {
-                    if (!collection) return [];
-                    try {
-                        if (typeof collection.getModelsArray === 'function') {
-                            return collection.getModelsArray() || [];
-                        }
-                    } catch (_) {}
-                    try {
-                        if (Array.isArray(collection.models)) return collection.models;
-                    } catch (_) {}
-                    return [];
-                }
-                function jidOf(v) {
-                    if (!v) return '';
-                    if (typeof v === 'string') return v;
-                    if (v._serialized) return String(v._serialized);
-                    if (v.$1) return String(v.$1);
-                    if (v.user && v.server) return `${v.user}@${v.server}`;
-                    return '';
-                }
-                function packLinkPreview(m) {
-                    const url = String(m.canonicalUrl || m.matchedText || '');
-                    if (!/^https?:\/\//i.test(url)) return null;
-                    return {
-                        url,
-                        title: typeof m.title === 'string' ? m.title : '',
-                        description: typeof m.description === 'string' ? m.description : '',
-                        thumbnail: typeof m.thumbnail === 'string' ? m.thumbnail : '',
-                    };
-                }
-                function packMsg(m) {
-                    if (!m) return null;
-                    const idObj = m.id || {};
-                    if (idObj.fromMe || m.fromMe) return null;
-                    const type = String(m.type || 'chat');
-                    if (m.isStatusV3 || m.broadcast) return null;
-                    if (
-                        type === 'e2e_notification' ||
-                        type === 'protocol' ||
-                        type === 'ciphertext' ||
-                        type === 'notification_template'
-                    ) {
-                        return null;
-                    }
-                    const from = jidOf(m.from) || jidOf(idObj.remote);
-                    const to = jidOf(m.to);
-                    const chatId = jidOf(idObj.remote) || from;
-                    const lid = /@lid$/i.test(from) ? from : /@lid$/i.test(chatId) ? chatId : '';
-                    let contactNumber = '';
-                    try {
-                        const c = m.senderObj || m.contact;
-                        const n = c && (c.number || c.phoneNumber);
-                        const d = n ? String(n).replace(/\D/g, '') : '';
-                        if (d.length >= 8 && d.length <= 15) contactNumber = d;
-                    } catch (_) {}
-                    const mediaData = m.mediaData || {};
-                    const mediaKeyRaw = m.mediaKey || mediaData.mediaKey;
-                    let mediaKey = '';
-                    if (typeof mediaKeyRaw === 'string') mediaKey = mediaKeyRaw;
-                    else if (mediaKeyRaw && mediaKeyRaw._b64) mediaKey = String(mediaKeyRaw._b64);
-                    else if (mediaKeyRaw && mediaKeyRaw.buffer) {
+            client.pupPage.evaluate(
+                ({ recoverySince }) => {
+                    function collectModels(collection) {
+                        if (!collection) return [];
                         try {
-                            const bytes = new Uint8Array(
-                                mediaKeyRaw.buffer,
-                                mediaKeyRaw.byteOffset || 0,
-                                mediaKeyRaw.byteLength || mediaKeyRaw.length
-                            );
-                            let bin = '';
-                            for (let i = 0; i < bytes.length; i++)
-                                bin += String.fromCharCode(bytes[i]);
-                            mediaKey = btoa(bin);
+                            if (typeof collection.getModelsArray === 'function') {
+                                return collection.getModelsArray() || [];
+                            }
                         } catch (_) {}
+                        try {
+                            if (Array.isArray(collection.models)) return collection.models;
+                        } catch (_) {}
+                        return [];
                     }
-                    const directPath = m.directPath || mediaData.directPath || '';
-                    const mediaUrl =
-                        m.deprecatedMms3Url ||
-                        mediaData.deprecatedMms3Url ||
-                        m.mediaUrl ||
-                        mediaData.mediaUrl ||
-                        '';
-                    return {
-                        id: idObj.id || '',
-                        serializedId: idObj._serialized || idObj.$1 || '',
-                        from,
-                        to,
-                        chatId,
-                        body: historyMessageBody(m),
-                        timestamp: m.t || 0,
-                        type,
-                        hasMedia: !!(
-                            m.hasMedia ||
-                            ['image', 'video', 'ptt', 'audio', 'document', 'sticker'].indexOf(
-                                type
-                            ) >= 0
-                        ),
-                        notifyName: m.notifyName || m.verifiedName || '',
-                        linkPreview: packLinkPreview(m),
-                        chatName: '',
-                        contactNumber,
-                        contactLid: lid,
-                        author: jidOf(m.author) || jidOf(idObj.participant) || '',
-                        fromMe: false,
-                        mediaMeta:
-                            mediaKey || directPath || mediaUrl
-                                ? {
-                                      type,
-                                      mediaKey,
-                                      directPath,
-                                      url: mediaUrl,
-                                      deprecatedMms3Url:
-                                          m.deprecatedMms3Url || mediaData.deprecatedMms3Url || '',
-                                      mimetype: m.mimetype || mediaData.mimetype || '',
-                                      filename: m.filename || mediaData.filename || null,
-                                  }
-                                : null,
-                    };
-                }
-                const now = Math.floor(Date.now() / 1000);
-                const out = [];
-                const seen = Object.create(null);
-                const store = window.Store || {};
-                const models = collectModels(store.Msg);
-                for (let i = 0; i < models.length; i++) {
-                    const packed = packMsg(models[i]);
-                    if (!packed || !packed.id || seen[packed.id]) continue;
-                    if (packed.timestamp && packed.timestamp < now - 180) continue;
-                    seen[packed.id] = true;
-                    out.push(packed);
-                    if (out.length >= 40) break;
-                }
-                const chats = collectModels(store.Chat);
-                for (let i = 0; i < chats.length; i++) {
-                    const chat = chats[i];
-                    if (!chat || !(Number(chat.unreadCount) > 0)) continue;
-                    const msgs = collectModels(chat.msgs);
-                    const start = Math.max(0, msgs.length - 8);
-                    for (let j = start; j < msgs.length; j++) {
-                        const packed = packMsg(msgs[j]);
+                    function jidOf(v) {
+                        if (!v) return '';
+                        if (typeof v === 'string') return v;
+                        if (v._serialized) return String(v._serialized);
+                        if (v.$1) return String(v.$1);
+                        if (v.user && v.server) return `${v.user}@${v.server}`;
+                        return '';
+                    }
+                    function packLinkPreview(m) {
+                        const url = String(m.canonicalUrl || m.matchedText || '');
+                        if (!/^https?:\/\//i.test(url)) return null;
+                        return {
+                            url,
+                            title: typeof m.title === 'string' ? m.title : '',
+                            description: typeof m.description === 'string' ? m.description : '',
+                            thumbnail: typeof m.thumbnail === 'string' ? m.thumbnail : '',
+                        };
+                    }
+                    function packMsg(m) {
+                        if (!m) return null;
+                        const idObj = m.id || {};
+                        if (idObj.fromMe || m.fromMe) return null;
+                        const type = String(m.type || 'chat');
+                        if (m.isStatusV3 || m.broadcast) return null;
+                        if (
+                            type === 'e2e_notification' ||
+                            type === 'protocol' ||
+                            type === 'ciphertext' ||
+                            type === 'notification_template'
+                        ) {
+                            return null;
+                        }
+                        const from = jidOf(m.from) || jidOf(idObj.remote);
+                        const to = jidOf(m.to);
+                        const chatId = jidOf(idObj.remote) || from;
+                        const lid = /@lid$/i.test(from)
+                            ? from
+                            : /@lid$/i.test(chatId)
+                              ? chatId
+                              : '';
+                        let contactNumber = '';
+                        try {
+                            const c = m.senderObj || m.contact;
+                            const n = c && (c.number || c.phoneNumber);
+                            const d = n ? String(n).replace(/\D/g, '') : '';
+                            if (d.length >= 8 && d.length <= 15) contactNumber = d;
+                        } catch (_) {}
+                        const mediaData = m.mediaData || {};
+                        const mediaKeyRaw = m.mediaKey || mediaData.mediaKey;
+                        let mediaKey = '';
+                        if (typeof mediaKeyRaw === 'string') mediaKey = mediaKeyRaw;
+                        else if (mediaKeyRaw && mediaKeyRaw._b64)
+                            mediaKey = String(mediaKeyRaw._b64);
+                        else if (mediaKeyRaw && mediaKeyRaw.buffer) {
+                            try {
+                                const bytes = new Uint8Array(
+                                    mediaKeyRaw.buffer,
+                                    mediaKeyRaw.byteOffset || 0,
+                                    mediaKeyRaw.byteLength || mediaKeyRaw.length
+                                );
+                                let bin = '';
+                                for (let i = 0; i < bytes.length; i++)
+                                    bin += String.fromCharCode(bytes[i]);
+                                mediaKey = btoa(bin);
+                            } catch (_) {}
+                        }
+                        const directPath = m.directPath || mediaData.directPath || '';
+                        const mediaUrl =
+                            m.deprecatedMms3Url ||
+                            mediaData.deprecatedMms3Url ||
+                            m.mediaUrl ||
+                            mediaData.mediaUrl ||
+                            '';
+                        return {
+                            id: idObj.id || '',
+                            serializedId: idObj._serialized || idObj.$1 || '',
+                            from,
+                            to,
+                            chatId,
+                            body: historyMessageBody(m),
+                            timestamp: m.t || 0,
+                            type,
+                            hasMedia: !!(
+                                m.hasMedia ||
+                                ['image', 'video', 'ptt', 'audio', 'document', 'sticker'].indexOf(
+                                    type
+                                ) >= 0
+                            ),
+                            notifyName: m.notifyName || m.verifiedName || '',
+                            linkPreview: packLinkPreview(m),
+                            chatName: '',
+                            contactNumber,
+                            contactLid: lid,
+                            author: jidOf(m.author) || jidOf(idObj.participant) || '',
+                            fromMe: false,
+                            mediaMeta:
+                                mediaKey || directPath || mediaUrl
+                                    ? {
+                                          type,
+                                          mediaKey,
+                                          directPath,
+                                          url: mediaUrl,
+                                          deprecatedMms3Url:
+                                              m.deprecatedMms3Url ||
+                                              mediaData.deprecatedMms3Url ||
+                                              '',
+                                          mimetype: m.mimetype || mediaData.mimetype || '',
+                                          filename: m.filename || mediaData.filename || null,
+                                      }
+                                    : null,
+                        };
+                    }
+                    const now = Math.floor(Date.now() / 1000);
+                    const out = [];
+                    const seen = Object.create(null);
+                    const store = window.Store || {};
+                    const models = collectModels(store.Msg);
+                    for (let i = 0; i < models.length; i++) {
+                        const packed = packMsg(models[i]);
                         if (!packed || !packed.id || seen[packed.id]) continue;
-                        if (packed.timestamp && packed.timestamp < now - 600) continue;
+                        if (packed.timestamp && packed.timestamp < (recoverySince || now - 180))
+                            continue;
                         seen[packed.id] = true;
-                        packed.chatName = chat.name || chat.formattedTitle || chat.subject || '';
                         out.push(packed);
+                        if (!recoverySince && out.length >= 40) break;
                     }
-                }
-                return out;
-            }),
+                    const chats = collectModels(store.Chat);
+                    for (let i = 0; i < chats.length; i++) {
+                        const chat = chats[i];
+                        if (!chat || (!recoverySince && !(Number(chat.unreadCount) > 0))) continue;
+                        const msgs = collectModels(chat.msgs);
+                        const start = recoverySince ? 0 : Math.max(0, msgs.length - 8);
+                        for (let j = start; j < msgs.length; j++) {
+                            const packed = packMsg(msgs[j]);
+                            if (!packed || !packed.id || seen[packed.id]) continue;
+                            if (packed.timestamp && packed.timestamp < (recoverySince || now - 600))
+                                continue;
+                            seen[packed.id] = true;
+                            packed.chatName =
+                                chat.name || chat.formattedTitle || chat.subject || '';
+                            out.push(packed);
+                        }
+                    }
+                    return out;
+                },
+                { recoverySince }
+            ),
             timeoutReject(5000, 'inbound_poll_timeout'),
         ]);
         if (!Array.isArray(rows) || !rows.length) return;
@@ -4901,6 +4955,8 @@ process.on('unhandledRejection', (reason) => {
 
 async function gracefulShutdown(signal) {
     logger.info('Shutting down gracefully...', { signal });
+    // Persisted pending events survive a forced shutdown as well.
+    await durableInbox.stop();
     // اول Chromium را بکش — PM2 معمولاً قبل از اتمام client.destroy سیگنال SIGKILL می‌دهد
     try {
         killOrphanChromeSync(getWhatsAppSessionPath());

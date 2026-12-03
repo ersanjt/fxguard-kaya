@@ -2,9 +2,17 @@ const models = require('../../models');
 const { sequelize, RateCurrency } = models;
 const { runPreSync, runPostSync } = require('./autoMigrate');
 
-async function connectDatabases(logger) {
+async function connectDatabases(logger, { readOnly = false } = {}) {
     try {
+        if (readOnly && sequelize.getDialect() === 'sqlite' &&
+            !require('fs').existsSync(sequelize.options.storage)) {
+            throw new Error('Standby database snapshot is missing');
+        }
         await sequelize.authenticate();
+        if (readOnly) {
+            logger.info('Standby database checked without migrations or seeds');
+            return;
+        }
         if (sequelize.getDialect() === 'sqlite') {
             await sequelize.query('PRAGMA journal_mode=WAL;');
             await sequelize.query('PRAGMA synchronous=NORMAL;');

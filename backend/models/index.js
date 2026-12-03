@@ -12,7 +12,8 @@ const sslRejectUnauthorized = process.env.DATABASE_SSL_REJECT_UNAUTHORIZED !== '
 const sslOptions = sslEnabled ? { ssl: { require: true, rejectUnauthorized: sslRejectUnauthorized } } : {};
 
 const sequelize = isSqlite
-    ? new Sequelize({ storage: cfg.storage, dialect: 'sqlite', logging: false })
+    ? new Sequelize({ storage: cfg.storage, dialect: 'sqlite', logging: false,
+        dialectOptions: process.env.KAYA_PASSIVE_START === '1' ? { mode: 1 } : undefined })
     : databaseUrl
         ? new Sequelize(databaseUrl, {
             dialect: 'postgres',

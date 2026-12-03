@@ -38,6 +38,14 @@ const { setMainAdminIncidentIo } = require('./services/mainAdminIncidentNotifier
 const { configureExpress } = require('./app/configureExpress');
 
 const app = express();
+const passiveStart = process.env.KAYA_PASSIVE_START === '1';
+if (passiveStart) {
+    app.use('/api', (req, res, next) => {
+        if (req.path === '/ping') return next();
+        res.set('Retry-After', '30');
+        return res.status(503).json({ error: 'Migration standby is not a writer' });
+    });
+}
 app.set('trust proxy', 1);
 const server = http.createServer(app);
 
@@ -56,6 +64,7 @@ const io = socketIo(server, {
     transports: ['websocket', 'polling'],
     allowUpgrades: true
 });
+if (passiveStart) io.use((_socket, next) => next(new Error('Migration standby is not active')));
 
 const { redisClient } = configureExpress({ app, io, getRabbitChannel, logger, sequelize });
 setMainAdminIncidentIo(io);
@@ -65,7 +74,8 @@ let isShuttingDown = false;
 
 async function startServer() {
     try {
-        await connectDatabases(logger);
+        await connectDatabases(logger, { readOnly: passiveStart });
+        if (!passiveStart) {
         const { ensureDefaultDepartments } = require('./services/defaultDepartments');
         await ensureDefaultDepartments();
         await ensureAdminUser(MAIN_ADMIN_EMAIL, MAIN_ADMIN_PASSWORD, logger);
@@ -112,13 +122,16 @@ async function startServer() {
         startStaffPresenceJob(io);
         startWhatsappTrialJob();
         startAppointmentRemindersJob();
+        }
 
         const PORT = process.env.PORT || 3002;
         await new Promise((resolve, reject) => {
-            server.listen(PORT, () => {
+            server.listen(PORT, process.env.BIND_HOST || undefined, () => {
                 logger.info(`🚀 CRM Backend running on port ${PORT}`);
-                notifySystemEvent('system', 'Backend Started', { port: PORT, pid: process.pid }).catch(() => {});
-                require('./services/tenantGatewaySupervisor').startTenantGatewayWatchdog(logger);
+                if (!passiveStart) {
+                    notifySystemEvent('system', 'Backend Started', { port: PORT, pid: process.pid }).catch(() => {});
+                    require('./services/tenantGatewaySupervisor').startTenantGatewayWatchdog(logger);
+                }
                 resolve();
             });
             server.on('error', (err) => {
@@ -145,7 +158,7 @@ async function gracefulShutdown(signal) {
     if (isShuttingDown) return;
     isShuttingDown = true;
     logger.info(`${signal} received — shutting down gracefully...`);
-    notifySystemEvent('system', 'Backend Shutdown', { signal }).catch(() => {});
+    if (!passiveStart) notifySystemEvent('system', 'Backend Shutdown', { signal }).catch(() => {});
 
     if (unansweredInterval) {
         clearInterval(unansweredInterval);
