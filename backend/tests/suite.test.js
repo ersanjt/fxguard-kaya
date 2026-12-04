@@ -65,6 +65,7 @@ let filterConversationId = null;
 // ─── Tests ───────────────────────────────────────────────────────────────────
 
 async function runTests() {
+    await require('./inbound-retry-regressions')({ test, req });
     // ── Health & Public ──────────────────────────────────────────────────────
     section('Health & Public Endpoints');
 

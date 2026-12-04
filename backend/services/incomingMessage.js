@@ -783,6 +783,7 @@ async function autoAssignment(conversation, messageContent, customerId, logger) 
  * پردازش پیام ورودی — باید io, rabbitChannel, redisClient, logger پاس داده شوند
  */
 async function processIncomingMessage(messageData, { io, rabbitChannel, redisClient, logger }) {
+    let acquiredDedupeKey = null;
     try {
         if (messageData.isStatus) return;
         const { contact, from, to, timestamp, hasMedia, media, chat } = messageData;
@@ -883,24 +884,32 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
 
         const waMsgId = messageData.id ? String(messageData.id).trim() : null;
         if (waMsgId) {
-            if (redisClient && !redisClient.isStub) {
-                try {
-                    const dedupeKey = `wa:incoming:${waMsgId}`;
-                    const acquired = await redisClient.set(dedupeKey, '1', {
-                        NX: true,
-                        EX: 172800,
-                    });
-                    if (!acquired) {
-                        logger.debug('Duplicate whatsapp message (redis)', { waMsgId });
-                        return;
-                    }
-                } catch (_) {}
-            }
             const existingEarly = await Message.findOne({
                 where: { whatsappId: waMsgId },
                 attributes: ['id'],
             });
             if (existingEarly) return;
+            if (redisClient && !redisClient.isStub) {
+                let acquired = null;
+                let dedupeAvailable = false;
+                try {
+                    const dedupeKey = `wa:incoming:${waMsgId}`;
+                    acquired = await redisClient.set(dedupeKey, '1', {
+                        NX: true,
+                        EX: 172800,
+                    });
+                    dedupeAvailable = true;
+                    if (acquired) acquiredDedupeKey = dedupeKey;
+                } catch (_) {}
+                if (!dedupeAvailable) {
+                    // A Redis failure is not evidence that a message was committed.
+                    logger.debug('Redis inbound dedupe unavailable');
+                } else if (!acquired) {
+                    const committed = await Message.findOne({ where: { whatsappId: waMsgId }, attributes: ['id'] });
+                    if (committed) return;
+                    throw new Error('Incoming message is still being persisted; retry required');
+                }
+            }
         }
 
         let resolvedMedia = media || null;
@@ -1575,6 +1584,9 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
 
         logger.info(`📩 Message processed: ${phone}`);
     } catch (error) {
+        if (acquiredDedupeKey && redisClient && typeof redisClient.del === 'function') {
+            await redisClient.del(acquiredDedupeKey).catch(() => {});
+        }
         logger.error('Error processing incoming message:', {
             error: error.message,
             stack: error.stack,
