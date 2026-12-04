@@ -114,7 +114,7 @@ class DurableInbox {
             const entry = JSON.parse(await fs.readFile(path.join(this.pending, name), 'utf8'));
             if (!entry.payload || typeof entry.receivedAt !== 'number')
                 throw new Error('Invalid durable inbox entry');
-            entries.push({ name, ...entry });
+            entries.push({ name, receivedAt: entry.receivedAt });
         }
         entries.sort((a, b) => a.receivedAt - b.receivedAt || a.name.localeCompare(b.name));
         for (const entry of entries) {
@@ -122,11 +122,31 @@ class DurableInbox {
             const source = path.join(this.pending, entry.name);
             const receipt = path.join(this.done, entry.name);
             if (!(await this.exists(receipt))) {
+                const record = JSON.parse(await fs.readFile(source, 'utf8'));
                 // deliver must reject unless the authoritative database confirmed persistence.
-                await this.deliver(entry.payload);
+                await this.deliver(record.payload);
                 await fs.rename(source, receipt);
                 await syncDirectory(this.done);
                 await syncDirectory(this.pending);
+                // Keep durable dedupe receipts without retaining a second copy of every attachment.
+                const temporary = path.join(this.done, '.' + crypto.randomUUID() + '.tmp');
+                let handle;
+                try {
+                    handle = await fs.open(temporary, 'wx', 0o600);
+                    await handle.writeFile(
+                        JSON.stringify({ receivedAt: entry.receivedAt, acknowledgedAt: Date.now() })
+                    );
+                    await handle.sync();
+                    await handle.close();
+                    handle = null;
+                    await fs.rename(temporary, receipt);
+                    await syncDirectory(this.done);
+                } finally {
+                    if (handle) await handle.close();
+                    await fs.unlink(temporary).catch((error) => {
+                        if (error.code !== 'ENOENT') throw error;
+                    });
+                }
             } else {
                 await fs.unlink(source);
                 await syncDirectory(this.pending);
@@ -167,4 +187,4 @@ class DurableInbox {
     }
 }
 
-module.exports = { DurableInbox };
+module.exports = { DurableInbox, syncDirectory };

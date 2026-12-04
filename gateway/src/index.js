@@ -1922,11 +1922,13 @@ function sleep(ms) {
 }
 
 const { DurableInbox } = require('./durableInbox');
+const { prepareInboundMedia } = require('./durableMedia');
 const durableInbox = new DurableInbox({
     directory:
         process.env.INBOUND_QUEUE_DIR ||
         path.resolve(process.env.WHATSAPP_SESSION_PATH || '.wwebjs_auth', 'inbound-queue'),
-    deliver: sendToBackendWithRetry,
+    deliver: async (payload) =>
+        sendToBackendWithRetry(await prepareInboundMedia(payload, BACKEND_UPLOADS_DIR)),
     onError: (err) => logger.error('Durable inbound retry pending', { error: err.message }),
 });
 if (process.env.DURABLE_INBOUND !== 'false') {

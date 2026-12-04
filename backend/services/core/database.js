@@ -15,7 +15,7 @@ async function connectDatabases(logger, { readOnly = false } = {}) {
         }
         if (sequelize.getDialect() === 'sqlite') {
             await sequelize.query('PRAGMA journal_mode=WAL;');
-            await sequelize.query('PRAGMA synchronous=NORMAL;');
+            await sequelize.query('PRAGMA synchronous=FULL;');
         }
 
         await runPreSync(sequelize, logger);
