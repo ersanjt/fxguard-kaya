@@ -2587,6 +2587,12 @@
     }
   };
 
+  var SALES = {"en":["Request a demo","Request an invoice","Sales are by demo and written quote. Online payments are currently paused."],"fa":["درخواست دمو","درخواست پیش‌فاکتور","فروش از طریق دمو و پیش‌فاکتور انجام می‌شود. پرداخت آنلاین فعلاً فعال نیست."],"tr":["Demo talep edin","Proforma fatura isteyin","Satış demo ve yazılı teklifle yapılır. Online ödeme şu anda kapalıdır."],"ar":["اطلب عرضاً توضيحياً","اطلب عرض سعر","المبيعات عبر العرض التوضيحي وعرض السعر المكتوب. الدفع الإلكتروني متوقف حالياً."],"ru":["Запросить демо","Запросить счёт","Продажа после демо и письменного предложения. Онлайн-оплата временно отключена."]};
+  Object.keys(SALES).forEach(function (lang) {
+    var c = SALES[lang];
+    Object.assign(GTM[lang], { sales_request_demo: c[0], sales_request_quote: c[1], sales_quote_notice: c[2], pkg1_cta: c[1], pricing_cloud_cta: c[1], footer_secure_pay: c[2] });
+  });
+
   var page = w.FXG_PAGE_I18N || {};
   ['en', 'fa', 'tr', 'ar', 'ru'].forEach(function (lang) {
     page[lang] = Object.assign({}, GTM.en || {}, page[lang] || {}, GTM[lang] || {});

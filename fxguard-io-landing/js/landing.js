@@ -1077,6 +1077,11 @@
             if (a.hasAttribute('data-no-lang')) return;
             try {
                 var url = new URL(href, location.origin);
+                if (url.origin === 'https://app.fxguard.io' && /^\/(signup|login)\/?$/.test(url.pathname)) {
+                    url.searchParams.set('lang', ['fa', 'en', 'tr'].indexOf(lang) >= 0 ? lang : 'en');
+                    a.setAttribute('href', url.href);
+                    return;
+                }
                 if (url.origin !== location.origin) return;
                 var loc = localizedPath(url.pathname, lang);
                 if (loc) {
@@ -1669,6 +1674,12 @@
     if (form) {
         var nextInput = form.querySelector('input[name="_next"]');
         var purposeEl = form.querySelector('#purpose');
+        try {
+            var requestedPurpose = new URLSearchParams(window.location.search).get('purpose');
+            if (purposeEl && Array.from(purposeEl.options).some(function (option) { return option.value === requestedPurpose; })) {
+                purposeEl.value = requestedPurpose;
+            }
+        } catch (ePurpose) {}
         var syncThanksNext = function () {
             if (!nextInput) return;
             var p = purposeEl && purposeEl.value ? purposeEl.value : '';

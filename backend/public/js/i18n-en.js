@@ -1547,6 +1547,8 @@ window.__I18N_EN = {
     tenant_pay_btn: 'Activate subscription',
     tenant_paywall_title: 'The trial has ended',
     tenant_paywall_body: 'Activate a subscription to continue. Your data is kept.',
+    tenant_paywall_quote: 'Request an invoice',
+    tenant_paywall_quote_body: 'Contact sales for an invoice to continue. Online payments are currently paused; your panel data is kept.',
     tenant_paywall_suspended: 'This panel is suspended. Contact sales on WhatsApp.',
     tenant_paywall_pay: 'Pay with crypto',
     tenant_paywall_wa: 'Talk on WhatsApp',

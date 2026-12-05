@@ -34,7 +34,7 @@ const {
 } = require('../lib/tenantSkills');
 const { invalidatePlanCache } = require('../lib/planLimits');
 const { publicTenantPayload, tenantAccessState, trialEndsAtFromNow } = require('../lib/tenantTrial');
-const { Tenant, User } = require('../models');
+const { Tenant, User, ContactLead } = require('../models');
 const { setAuthCookie } = require('../lib/authCookie');
 const { issueStaffToken } = require('../lib/staffSession');
 const { getPermissions } = require('../lib/permissions');
@@ -264,6 +264,21 @@ function createTenantsRouter(logger) {
         if (status >= 500 && logger && logger.warn) logger.warn(fallback, { error: err && err.message });
         return res.status(status).json({ error: (err && err.message) || fallback, code: (err && err.code) || null });
     }
+
+    router.get('/tenants/admin/leads', authMiddleware, requirePlatformAdmin, async (req, res) => {
+        res.set('Cache-Control', 'no-store');
+        try {
+            const page = Math.min(10000, Math.max(1, parseInt(req.query.page, 10) || 1));
+            const result = await ContactLead.findAndCountAll({
+                where: { source: { [Op.like]: 'landing%' } },
+                attributes: ['id', 'purpose', 'name', 'email', 'phone', 'message', 'source', 'createdAt'],
+                order: [['createdAt', 'DESC'], ['id', 'DESC']], limit: 50, offset: (page - 1) * 50,
+            });
+            return res.json({ ok: true, leads: result.rows, total: result.count, page, pageSize: 50 });
+        } catch (err) {
+            return sendAdminError(res, err, 'خواندن درخواست‌های فروش ناموفق بود');
+        }
+    });
 
     router.get('/tenants/admin/list', authMiddleware, requirePlatformAdmin, async (req, res) => {
         try {

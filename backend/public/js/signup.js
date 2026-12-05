@@ -267,6 +267,10 @@
         const stored = localStorage.getItem('crm_lang');
         if (SUPPORTED.indexOf(stored) >= 0) lang = stored;
     } catch (_) {}
+    try {
+        const requested = new URLSearchParams(window.location.search).get('lang');
+        if (SUPPORTED.indexOf(requested) >= 0) lang = requested;
+    } catch (_) {}
 
     function t(k) {
         return (I18N[lang] && I18N[lang][k]) || I18N.fa[k] || k;
@@ -695,6 +699,7 @@
                     password: password,
                     ownerName: ownerName || company,
                     industry: industry,
+                    language: lang,
                 }),
             })
                 .then(function (r) {
