@@ -293,6 +293,24 @@ async function main() {
             }
         });
 
+        await test('sales requests are visible only to the platform administrator', async () => {
+            const { User, ContactLead } = require('../models');
+            const { issueStaffToken } = require('../lib/staffSession');
+            await ContactLead.create({ purpose: 'quote', name: 'Example sales lead', email: 'lead@example.test', message: 'Invoice request', source: 'landing:en' });
+            const anon = await req.get('/api/tenants/admin/leads').set('Host', 'app.fxguard.io');
+            assert.strictEqual(anon.status, 401);
+            const customer = await User.findOne({ where: { email: 'owner@acme.test' }, skipTenantScope: true });
+            const denied = await req.get('/api/tenants/admin/leads?panel=acme').set('Host', 'app.fxguard.io')
+                .set('Authorization', 'Bearer ' + issueStaffToken(customer));
+            assert.strictEqual(denied.status, 404);
+            const admin = await User.findOne({ where: { email: process.env.MAIN_ADMIN_EMAIL }, skipTenantScope: true });
+            const leads = await req.get('/api/tenants/admin/leads').set('Host', 'app.fxguard.io')
+                .set('Authorization', 'Bearer ' + issueStaffToken(admin));
+            assert.strictEqual(leads.status, 200, JSON.stringify(leads.body));
+            assert.strictEqual(leads.headers['cache-control'], 'no-store');
+            assert.ok(leads.body.leads.some((lead) => lead.email === 'lead@example.test'));
+        });
+
         await test('expired trial returns 402 on CRM APIs', async () => {
             const { Tenant } = require('../models');
             const row = await Tenant.findOne({ where: { slug: 'acme' } });
