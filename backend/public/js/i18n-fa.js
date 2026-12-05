@@ -1491,6 +1491,8 @@ window.__I18N_FA = {
     tenant_pay_btn: 'فعال‌سازی اشتراک',
     tenant_paywall_title: 'دورهٔ آزمایش تمام شده',
     tenant_paywall_body: 'برای ادامه باید اشتراک را فعال کنید. دادهٔ شما محفوظ است.',
+    tenant_paywall_quote: 'درخواست پیش‌فاکتور',
+    tenant_paywall_quote_body: 'برای ادامهٔ سرویس، از تیم فروش پیش‌فاکتور بگیرید. پرداخت آنلاین فعلاً فعال نیست؛ داده‌های پنل شما حفظ می‌شود.',
     tenant_paywall_suspended: 'این پنل تعلیق شده است. از واتساپ با فروش صحبت کنید.',
     tenant_paywall_pay: 'فعال‌سازی با کریپتو',
     tenant_paywall_wa: 'گفتگو در واتساپ',

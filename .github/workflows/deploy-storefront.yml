@@ -68,10 +68,11 @@ jobs:
 
           if [ ! -d "$DEPLOY_DIR/.git" ]; then
             git clone --depth 1 --branch main https://github.com/ersanjt/fxguard-kaya.git "$DEPLOY_DIR"
-          else
-            git -C "$DEPLOY_DIR" fetch --depth 1 origin main
-            git -C "$DEPLOY_DIR" reset --hard origin/main
           fi
+          # Deploy exactly the revision selected by this workflow (including a reviewed branch).
+          git -C "$DEPLOY_DIR" fetch --depth 1 origin "$DEPLOY_SHA"
+          git -C "$DEPLOY_DIR" reset --hard "$DEPLOY_SHA"
+          test "$(git -C "$DEPLOY_DIR" rev-parse HEAD)" = "$DEPLOY_SHA"
 
           test -d "$DOCROOT"
           test -f "$DEPLOY_DIR/fxguard-io-landing/index.html"
