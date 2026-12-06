@@ -7,6 +7,7 @@ STAGE="$HOME/fxguard-brand-mail-stage"
 test -f "$STAGE/release.tar"
 test -f "$ROOT/backend/database.sqlite"
 test "$(pm2 jlist | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{let p=JSON.parse(s).find(x=>x.name==="crm-backend-app");if(!p)process.exit(1);process.stdout.write(p.pm2_env.pm_cwd)})')" = "$ROOT/backend"
+curl -fsS --max-time 5 http://127.0.0.1:3102/health >/dev/null
 BACKUP="$HOME/fxguard-brand-mail-backup-$(date -u +%Y%m%dT%H%M%SZ)"
 install -d -m 700 "$BACKUP" "$STAGE/unpack"
 tar -xf "$STAGE/release.tar" -C "$STAGE/unpack"
@@ -35,7 +36,7 @@ trap 'rollback' ERR
 for f in "${FILES[@]}"; do install -m 644 "$STAGE/unpack/$f" "$ROOT/$f"; done
 pm2 restart crm-backend-app --update-env >/dev/null
 for attempt in $(seq 1 20); do
-  if curl -fsS --max-time 3 http://127.0.0.1:3102/api/health > "$STAGE/health.json"; then
+  if curl -fsS --max-time 3 http://127.0.0.1:3102/health > "$STAGE/health.json"; then
     node -e 'const h=require(process.argv[1]);if(!h.ok && h.status!=="ok")process.exit(1)' "$STAGE/health.json"
     trap - ERR
     printf '%s\n' "$DEPLOY_SHA" > "$ROOT/backend/brand-mail-version.txt"
