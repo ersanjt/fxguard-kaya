@@ -2606,7 +2606,7 @@
       contact_title: 'FXGuard — ' + c[0] + ' / ' + c[1], contact_sub: r[2], contact_how_p: r[2],
       contact_faq_q1: r[1], contact_faq_a1: r[2], contact_wa_title: c[0] + ' / ' + c[1],
       contact_wa_desc: c[2], form_purpose_trial: r[0], form_purpose_cloud: 'Cloud Start — ' + c[1],
-      thanks_lead: r[3], thanks_brief: c[2], path_cloud_p: r[2], path_cloud_wa: c[1],
+      thanks_lead: r[3], thanks_brief: c[2], sales_next_2: c[2], path_cloud_p: r[2], path_cloud_wa: c[1],
       form_message_too_long: r[4], form_submit_failed: r[5]
     });
     META[lang].contact = { title: GTM[lang].contact_title, description: r[2] };
