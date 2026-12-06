@@ -3,6 +3,15 @@
 name: Inspect hosted FXGuard mail
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        default: inspect
+        options: [inspect, sales-webmail-session]
+      remote_address:
+        description: Client IPv4 for a requested temporary sales-only Webmail session
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -19,6 +28,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Read requested mailbox and server metadata
+        if: ${{ inputs.mode != 'sales-webmail-session' }}
         shell: bash
         run: |
           set -euo pipefail
@@ -29,3 +39,30 @@ jobs:
           ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
             -i "$HOME/.ssh/fxguard_cpanel" -p "$CPANEL_PORT" \
             "$CPANEL_USER@$CPANEL_HOST" 'python3 -' < backend/scripts/audit-hosted-mail.py
+      - name: Prepare temporary sales-only Webmail sign-in privately
+        if: ${{ inputs.mode == 'sales-webmail-session' }}
+        env:
+          APP_SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SESSION_REMOTE_ADDRESS: ${{ inputs.remote_address }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          [[ "$SESSION_REMOTE_ADDRESS" =~ ^[0-9]{1,3}(\.[0-9]{1,3}){3}$ ]] || exit 1
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$CPANEL_SSH_PRIVATE_KEY" > "$HOME/.ssh/fxguard_cpanel"
+          printf '%s\n' "$APP_SSH_PRIVATE_KEY" > "$HOME/.ssh/fxguard_app"
+          printf '%s\n' "$CPANEL_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          printf '%s\n' '92.205.58.83 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILXIAzW/W7WxQ9CI9MFUk4C4YW8iwwC5DbeqojK3wuZ5' >> "$HOME/.ssh/known_hosts"
+          ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            -i "$HOME/.ssh/fxguard_cpanel" -p "$CPANEL_PORT" "$CPANEL_USER@$CPANEL_HOST" \
+            "SESSION_REMOTE_ADDRESS='$SESSION_REMOTE_ADDRESS' python3 -" < backend/scripts/create-sales-webmail-session.py > "$RUNNER_TEMP/sales-webmail-session.json"
+          ssh -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 \
+            -i "$HOME/.ssh/fxguard_app" fxguard@92.205.58.83 \
+            'umask 077; install -d -m 700 "$HOME/.fxguard-mail"; cat > "$HOME/.fxguard-mail/sales-webmail-session.json"' < "$RUNNER_TEMP/sales-webmail-session.json"
+          echo 'Temporary sales mailbox session staged privately; passwords and notification configuration unchanged.'
+      - name: Remove temporary runner credentials
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/sales-webmail-session.json" "$HOME/.ssh/fxguard_cpanel" "$HOME/.ssh/fxguard_app"
