@@ -42,6 +42,14 @@ async function main() {
         }),
         'https://kaya.fxguard.io/login'
     );
+    assert.equal(
+        identity.panelUrl({
+            CUSTOMER_PANEL_EMAIL: 'true',
+            EMAIL_PANEL_URL: 'https://kaya.fxguard.io/login',
+            BACKEND_PUBLIC_URL: 'https://kaya.fxguard.io',
+        }),
+        'https://kaya.fxguard.io/login'
+    );
     await sequelize.sync({ force: true });
     const alpha = {
         id: randomUUID(),
@@ -220,6 +228,39 @@ async function main() {
     );
     assert.equal((await platform.sendOwnerWelcome(owner.id, alpha.id)).ok, true);
     assert.equal(messages.at(-1).from.address, 'notifications@fxguard.io');
+    assert.ok(messages.at(-1).html.includes('fxguard.io/images/logo-512.png'));
+    for (const key of ['HOST', 'PORT', 'USER', 'PASS'])
+        process.env['PLATFORM_SMTP_' + key] = process.env['CONTACT_SMTP_' + key];
+    assert.equal(
+        (
+            await runWithTenant(alpha, () =>
+                platform.sendServiceNotice(agent.id, { title: 'Fixture' })
+            )
+        ).error,
+        'PLATFORM_MAIL_ADMIN_ONLY'
+    );
+    assert.equal(
+        (
+            await runWithTenant(beta, () =>
+                platform.sendServiceNotice(owner.id, { title: 'Fixture' })
+            )
+        ).error,
+        'PLATFORM_MAIL_ADMIN_ONLY'
+    );
+    assert.equal(
+        (
+            await runWithTenant(alpha, () =>
+                platform.sendServiceNotice(owner.id, {
+                    title: 'Maintenance',
+                    text: '<unsafe> fixture',
+                })
+            )
+        ).ok,
+        true
+    );
+    assert.equal(messages.at(-1).from.address, 'notifications@fxguard.io');
+    assert.equal(messages.at(-1).to, 'owner@alpha.example');
+    assert.ok(messages.at(-1).html.includes('&lt;unsafe&gt;'));
     assert.ok(messages.at(-1).html.includes('fxguard.io/images/logo-512.png'));
     let verifyCalls = 0;
     nodemailer.createTransport = (opts) => ({

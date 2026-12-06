@@ -27,7 +27,7 @@ function panelUrl(env = process.env) {
     if (envFlagOn(env.SELF_SERVE_SIGNUP) && env.CUSTOMER_PANEL_EMAIL !== 'true')
         return 'https://' + tenantBaseHost(env) + '/login';
     return (
-        [env.BACKEND_PUBLIC_URL, env.PANEL_URL, env.FRONTEND_URL]
+        [env.EMAIL_PANEL_URL, env.BACKEND_PUBLIC_URL, env.PANEL_URL, env.FRONTEND_URL]
             .map((value) => httpsUrl(value || ''))
             .find(Boolean) || 'https://app.fxguard.io/login'
     );

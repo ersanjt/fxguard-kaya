@@ -34,4 +34,37 @@ async function sendOwnerWelcome(userId, tenantId) {
         ),
     });
 }
-module.exports = { sendOwnerWelcome };
+/** Vendor service mail is distinct from customer SMTP and cannot target staff roles. */
+async function sendServiceNotice(userId, details = {}) {
+    const { User } = require('../models');
+    const user = await User.findByPk(userId);
+    if (
+        !user ||
+        !user.isActive ||
+        !['owner', 'admin'].includes(user.role) ||
+        !identity.recipientMatches(user)
+    )
+        return { ok: false, error: 'PLATFORM_MAIL_ADMIN_ONLY' };
+    const env = {};
+    for (const key of ['HOST', 'PORT', 'USER', 'PASS'])
+        env['CONTACT_SMTP_' + key] = process.env['PLATFORM_SMTP_' + key] || '';
+    if (env.CONTACT_SMTP_USER !== 'notifications@fxguard.io')
+        return { ok: false, error: 'PLATFORM_SENDER_REQUIRED' };
+    if (!transport.isConfigured(env)) return { ok: false, error: 'PLATFORM_SMTP_REQUIRED' };
+    const subject = 'FXGuard service — ' + String(details.title || 'Service notice').slice(0, 160);
+    const text = String(details.text || '');
+    return transport.send(
+        {
+            to: user.email,
+            subject,
+            text,
+            html: identity.layout(
+                subject,
+                '<p>' + identity.escape(text).replace(/\n/g, '<br>') + '</p>',
+                identity.platformBranding()
+            ),
+        },
+        env
+    );
+}
+module.exports = { sendOwnerWelcome, sendServiceNotice };
