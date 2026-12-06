@@ -1,0 +1,31 @@
+# FXGuard hosted-mail inventory; read-only and filtered to the requested domain.
+# @owner Ersan Jahed Tabrizi <ersanjahedtabrizi@gmail.com>
+name: Inspect hosted FXGuard mail
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    env:
+      CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+      CPANEL_PORT: ${{ secrets.CPANEL_PORT }}
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_SSH_PRIVATE_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+      CPANEL_KNOWN_HOSTS: ${{ secrets.CPANEL_KNOWN_HOSTS }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Read requested mailbox and server metadata
+        shell: bash
+        run: |
+          set -euo pipefail
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$CPANEL_SSH_PRIVATE_KEY" > "$HOME/.ssh/fxguard_cpanel"
+          printf '%s\n' "$CPANEL_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/fxguard_cpanel" "$HOME/.ssh/known_hosts"
+          ssh -o BatchMode=yes -o IdentitiesOnly=yes -o ConnectTimeout=20 \
+            -i "$HOME/.ssh/fxguard_cpanel" -p "$CPANEL_PORT" \
+            "$CPANEL_USER@$CPANEL_HOST" 'python3 -' < backend/scripts/audit-hosted-mail.py
