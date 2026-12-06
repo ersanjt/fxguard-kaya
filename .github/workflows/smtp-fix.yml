@@ -3,10 +3,16 @@
 name: Provision isolated FXGuard sales mail
 on:
   workflow_dispatch:
+    inputs:
+      sender:
+        type: choice
+        default: sales
+        options: [sales, kaya]
 permissions:
   contents: read
 jobs:
   provision:
+    if: inputs.sender != 'kaya'
     runs-on: ubuntu-latest
     timeout-minutes: 6
     environment: production
@@ -42,3 +48,35 @@ jobs:
         shell: bash
         run: |
           rm -f "$RUNNER_TEMP/fxguard-contact-smtp.json" "$HOME/.ssh/fxguard_cpanel" "$HOME/.ssh/fxguard_app"
+
+  provision-kaya:
+    if: inputs.sender == 'kaya'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: production
+    env:
+      CPANEL_HOST: ${{ secrets.CPANEL_HOST }}
+      CPANEL_PORT: ${{ secrets.CPANEL_PORT }}
+      CPANEL_USER: ${{ secrets.CPANEL_USER }}
+      CPANEL_KEY: ${{ secrets.CPANEL_SSH_PRIVATE_KEY }}
+      CPANEL_KNOWN: ${{ secrets.CPANEL_KNOWN_HOSTS }}
+      APP_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Provision only approved Kaya mailbox and stage privately
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$CPANEL_KEY" > "$HOME/.ssh/cpanel"
+          printf '%s\n' "$APP_KEY" > "$HOME/.ssh/app"
+          printf '%s\n' "$CPANEL_KNOWN" > "$HOME/.ssh/known_hosts"
+          printf '%s\n' '92.205.58.83 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILXIAzW/W7WxQ9CI9MFUk4C4YW8iwwC5DbeqojK3wuZ5' >> "$HOME/.ssh/known_hosts"
+          ssh -i "$HOME/.ssh/cpanel" -p "$CPANEL_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 "$CPANEL_USER@$CPANEL_HOST" 'python3 -' < backend/scripts/provision-kaya-mail.py > "$RUNNER_TEMP/kaya-mail.json"
+          python3 -c 'import json,os;d=json.load(open(os.environ["RUNNER_TEMP"]+"/kaya-mail.json"));assert d["customer"]["user"]=="notifications@kaya.fxguard.io";print("KAYA_MAIL_PUBLIC_DNS "+json.dumps(d["public_dns"]))'
+          ssh -i "$HOME/.ssh/app" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 fxguard@92.205.58.83 'umask 077; install -d -m 700 "$HOME/.fxguard-mail"; cat > "$HOME/.fxguard-mail/kaya-mail.json"' < "$RUNNER_TEMP/kaya-mail.json"
+          echo 'Kaya mailbox authenticated with verified TLS; credentials staged privately. No app restart.'
+      - name: Remove runner credentials
+        if: always()
+        run: rm -f "$HOME/.ssh/cpanel" "$HOME/.ssh/app" "$RUNNER_TEMP/kaya-mail.json"
