@@ -30,6 +30,7 @@ function createContactRouter(logger) {
         const nameStr = String(name).trim();
         const emailStr = String(email).trim();
         const messageStr = String(message).trim();
+        if (!nameStr || !messageStr) return res.status(400).json({ error: 'نام و پیام الزامی است.' });
 
         if (nameStr.length > 200) {
             return res.status(400).json({ error: 'نام بیش از حد مجاز است.' });
@@ -48,32 +49,34 @@ function createContactRouter(logger) {
         const langVal = normalizeContactLang(req.body && req.body.lang);
         const sourceVal = ('landing:' + langVal).slice(0, 64);
 
+        let lead;
         try {
-            try {
-                await ContactLead.create({
+                lead = await ContactLead.create({
                     purpose: purposeVal,
                     name: nameStr,
                     email: emailStr,
                     phone: phone ? String(phone).trim().slice(0, 50) : null,
-                    message: messageStr.slice(0, 2000),
+                    message: messageStr,
                     source: sourceVal,
                 });
-            } catch (leadErr) {
-                logger.warn('Contact form: lead persist failed', { error: leadErr.message });
-            }
+        } catch (leadErr) {
+            logger.warn('Contact form: lead persist failed', { code: leadErr.name });
+            return res.status(503).json({ error: 'درخواست ثبت نشد. دوباره تلاش کنید یا با فروش در واتساپ تماس بگیرید.' });
+        }
+        res.status(202).json({ ok: true, message: 'درخواست شما ثبت شد. تیم فروش آن را بررسی می‌کند.' });
+        // Email is a notification; the committed lead is the acknowledgement boundary.
+        setImmediate(async () => {
+        try {
             const emailService = require('../services/emailService');
             const { getPanelSettings, getPanelEmailConfig } = require('../services/panelSettingsLoader');
             const panelSettings = await getPanelSettings();
             const panelEmailConfig = getPanelEmailConfig(panelSettings);
             const envEnabled = emailService.isEnabled();
-            if (!panelEmailConfig && !envEnabled) {
+            if (!panelEmailConfig && !envEnabled && !emailService.isContactConfigured()) {
                 logger.warn('Contact form: email disabled, skipping send');
-                return res.json({
-                    ok: true,
-                    message: 'پیام دریافت شد. به زودی با شما تماس می‌گیریم.',
-                });
+                return;
             }
-            await emailService.sendContactForm({
+            const delivery = await emailService.sendContactForm({
                 purpose: purposeVal,
                 name: nameStr,
                 email: emailStr,
@@ -82,14 +85,11 @@ function createContactRouter(logger) {
                 lang: langVal,
                 emailConfig: panelEmailConfig
             });
-            res.json({ ok: true, message: 'پیام ارسال شد. به زودی با شما تماس می‌گیریم.' });
+            if (!delivery || !delivery.ok) logger.warn('Contact notification pending; lead retained', { leadId: lead.id });
         } catch (err) {
-            logger.error('Contact form send error:', err);
-            res.status(500).json({
-                error:
-                    'خطا در ارسال پیام. لطفاً دوباره تلاش کنید یا از واتساپ استفاده کنید.',
-            });
+            logger.warn('Contact notification failed; lead retained', { leadId: lead.id, code: err.code || err.name });
         }
+        });
     });
 
     return router;

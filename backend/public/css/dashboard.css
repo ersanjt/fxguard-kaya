@@ -456,6 +456,7 @@
             background: rgba(15, 23, 42, 0.72);
         }
         .tenant-paywall[hidden] { display: none !important; }
+        .tenant-paywall [hidden] { display: none !important; }
         .tenant-paywall-card {
             width: min(520px, 100%);
             max-height: min(92vh, 760px);

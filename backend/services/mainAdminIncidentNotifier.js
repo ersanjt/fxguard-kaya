@@ -35,8 +35,8 @@ async function getMainAdminUsers() {
     if (!MAIN_ADMIN_EMAILS.length) return [];
     const emailSet = new Set(MAIN_ADMIN_EMAILS.map(e => String(e).trim().toLowerCase()).filter(Boolean));
     const users = await User.findAll({
-        where: { isActive: true },
-        attributes: ['id', 'email', 'name']
+        where: { isActive: true, role: { [require('sequelize').Op.in]: ['owner', 'admin'] } },
+        attributes: ['id', 'email', 'name', 'role', 'tenantId']
     });
     return users.filter(u => u.email && emailSet.has(String(u.email).trim().toLowerCase()));
 }
@@ -104,7 +104,9 @@ async function notifyMainAdminsIncident(opts = {}) {
                     text: [bodyText, correlationId ? `Correlation: ${correlationId}` : ''].filter(Boolean).join('\n'),
                     html
                 };
-                if (emailConfig && emailConfig.host) {
+                if (process.env.PLATFORM_SERVICE_MAIL_ENABLED === 'true') {
+                    await require('./platformMail').sendServiceNotice(u.id, { title, text: mailOpts.text });
+                } else if (emailConfig && emailConfig.host) {
                     await emailService.sendMailWithConfig(emailConfig, mailOpts);
                 } else {
                     await emailService.sendMailWithRetry(mailOpts);

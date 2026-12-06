@@ -152,19 +152,20 @@ async function getPanelSettings() {
         if (t && !t.isPlatform) return applyStaffAppUrlFallbacks(emptyTenantFallback(t));
         return applyStaffAppUrlFallbacks({ ...DEFAULT });
     }
+    const brandingDefaults = t && !t.isPlatform ? emptyTenantFallback(t) : DEFAULT;
     const row = await PanelSetting.findByPk(key);
     if (!row) {
         if (t && !t.isPlatform) return applyStaffAppUrlFallbacks(emptyTenantFallback(t));
         return applyStaffAppUrlFallbacks({ ...DEFAULT });
     }
     return applyStaffAppUrlFallbacks({
-        siteName: row.siteName != null ? row.siteName : DEFAULT.siteName,
+        siteName: row.siteName != null ? row.siteName : brandingDefaults.siteName,
         logoUrl: row.logoUrl || null,
         faviconUrl: row.faviconUrl || null,
         loginLogoUrl: row.loginLogoUrl || null,
-        loginTitle: row.loginTitle != null ? row.loginTitle : DEFAULT.loginTitle,
-        pageTitle: row.pageTitle != null ? row.pageTitle : DEFAULT.pageTitle,
-        footerText: row.footerText != null ? row.footerText : DEFAULT.footerText,
+        loginTitle: row.loginTitle != null ? row.loginTitle : brandingDefaults.loginTitle,
+        pageTitle: row.pageTitle != null ? row.pageTitle : brandingDefaults.pageTitle,
+        footerText: row.footerText != null ? row.footerText : brandingDefaults.footerText,
         showFooter: row.showFooter !== false,
         footerStyle:
             row.footerStyle &&
@@ -242,10 +243,10 @@ function getPanelEmailConfig(settings) {
         user: settings.smtpUser || null,
         pass: settings.smtpPass || null,
         from: settings.smtpFrom || settings.smtpUser || null,
-        fromName: settings.smtpFromName || null,
+        fromName: settings.smtpFromName || settings.siteName || null,
+        panelKey: getPanelSettingsKey(),
         secure,
-        allowSelfSigned:
-            host.includes('secureserver.net') || host === 'mail.fxguard.io',
+        allowSelfSigned: false,
     };
 }
 
