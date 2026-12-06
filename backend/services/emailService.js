@@ -134,31 +134,6 @@ function normalizeSmtpSecure(port, secure) {
     return !!secure;
 }
 
-/**
- * Ordered connection attempts. Never prefer 587+secure (causes wrong version number).
- */
-function buildSmtpConnectionCandidates(port, secure) {
-    const basePort = parseInt(port, 10) || 587;
-    const baseSecure = normalizeSmtpSecure(basePort, secure);
-    const primary = { port: basePort, secure: baseSecure };
-    const alts = [
-        { port: 587, secure: false },
-        { port: 465, secure: true },
-        { port: 25, secure: false },
-        { port: 2525, secure: false },
-    ];
-    const out = [primary];
-    const key = (c) => `${c.port}:${c.secure ? 1 : 0}`;
-    const seen = new Set([key(primary)]);
-    for (const a of alts) {
-        const k = key(a);
-        if (seen.has(k)) continue;
-        seen.add(k);
-        out.push(a);
-    }
-    return out;
-}
-
 function formatSmtpUserError(err) {
     if (!err) return 'Email send failed';
     const raw = err.message || String(err);
@@ -780,54 +755,20 @@ async function sendContactForm({ purpose, name, email, phone, message, lang, ema
  * @returns {Promise<{ok: boolean, error?: string, version?: string}>}
  */
 async function testSmtpConnection(config) {
-    if (!config || !config.host || !config.port) {
-        return { ok: false, error: 'SMTP host and port are required' };
-    }
-
+    if (!config || !config.host || ![465, 587].includes(Number(config.port))) return { ok: false, error: 'SMTP_TLS_PORT_REQUIRED' };
+    const port = Number(config.port);
+    const transport = require('nodemailer').createTransport({
+        host: normalizeHost(config.host), port, secure: port === 465, requireTLS: true,
+        auth: config.user && config.pass ? { user: config.user, pass: config.pass } : undefined,
+        connectionTimeout: CONNECTION_TIMEOUT_MS, greetingTimeout: GREETING_TIMEOUT_MS, socketTimeout: SOCKET_TIMEOUT_MS,
+        tls: { minVersion: 'TLSv1.2', rejectUnauthorized: true },
+    });
     try {
-        const nodemailer_test = require('nodemailer');
-        const host = normalizeHost(config.host);
-        const candidates = buildSmtpConnectionCandidates(config.port, config.secure);
-        let lastErr = null;
-        for (const conn of candidates) {
-            const port = parseInt(conn.port, 10) || 587;
-            const secure = !!conn.secure;
-            try {
-                const opts = {
-                    host,
-                    port,
-                    secure,
-                    auth:
-                        config.user && config.pass
-                            ? { user: config.user, pass: config.pass }
-                            : undefined,
-                    connectionTimeout: CONNECTION_TIMEOUT_MS,
-                    greetingTimeout: GREETING_TIMEOUT_MS,
-                    socketTimeout: SOCKET_TIMEOUT_MS,
-                    tls: { minVersion: 'TLSv1.2' },
-                };
-                if (port === 587 && !secure) opts.requireTLS = true;
-                if (config.allowSelfSigned) opts.tls.rejectUnauthorized = false;
-
-                const transport = nodemailer_test.createTransport(opts);
-                await transport.verify();
-                logger.info('SMTP connection verified successfully', { host, port, secure });
-                return { ok: true, usedPort: port, usedSecure: secure };
-            } catch (err) {
-                lastErr = err;
-                if (isTlsMismatchError(err)) continue;
-            }
-        }
-        const errorMsg = formatSmtpUserError(lastErr);
-        logger.error('SMTP connection test failed', {
-            error: (lastErr && lastErr.message) || errorMsg,
-        });
-        return { ok: false, error: errorMsg };
+        await transport.verify();
+        return { ok: true, usedPort: port, usedSecure: port === 465 };
     } catch (err) {
-        const errorMsg = formatSmtpUserError(err);
-        logger.error('SMTP connection test failed', { error: err.message || errorMsg });
-        return { ok: false, error: errorMsg };
-    }
+        return { ok: false, error: formatSmtpUserError(err) };
+    } finally { transport.close(); }
 }
 
 /**

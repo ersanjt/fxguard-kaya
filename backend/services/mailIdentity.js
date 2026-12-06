@@ -5,7 +5,7 @@
  */
 'use strict';
 const { getCurrentTenant, tenantAls, isPlatformTenant } = require('../lib/tenantContext');
-const { tenantLoginUrl } = require('../lib/tenantHost');
+const { tenantLoginUrl, tenantBaseHost, envFlagOn } = require('../lib/tenantHost');
 
 function escape(value) {
     return String(value == null ? '' : value).replace(
@@ -24,13 +24,12 @@ function httpsUrl(value, base) {
 function panelUrl(env = process.env) {
     const tenant = getCurrentTenant();
     if (tenant && !isPlatformTenant(tenant)) return tenantLoginUrl(tenant.slug, env);
+    if (envFlagOn(env.SELF_SERVE_SIGNUP) && env.CUSTOMER_PANEL_EMAIL !== 'true')
+        return 'https://' + tenantBaseHost(env) + '/login';
     return (
-        httpsUrl(
-            env.BACKEND_PUBLIC_URL ||
-                env.PANEL_URL ||
-                env.FRONTEND_URL ||
-                'https://app.fxguard.io/login'
-        ) || 'https://app.fxguard.io/login'
+        [env.BACKEND_PUBLIC_URL, env.PANEL_URL, env.FRONTEND_URL]
+            .map((value) => httpsUrl(value || ''))
+            .find(Boolean) || 'https://app.fxguard.io/login'
     );
 }
 function portalUrl(params = {}) {
@@ -115,7 +114,8 @@ async function resolveConfig(config, fallback) {
 }
 function recipientMatches(user) {
     const tenant = getCurrentTenant();
-    return !user || !user.tenantId || !tenant || String(user.tenantId) === String(tenant.id);
+    if (!user || user.tenantId === undefined) return true;
+    return require('../lib/tenantContext').sameTenant(user.tenantId, tenant ? tenant.id : null);
 }
 function layout(title, body, opts = {}) {
     const name = escape(opts.siteName || 'Staff Portal');

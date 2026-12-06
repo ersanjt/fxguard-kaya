@@ -28,6 +28,20 @@ nodemailer.createTransport = (opts) => ({
     close() {},
 });
 async function main() {
+    assert.equal(
+        identity.panelUrl({
+            SELF_SERVE_SIGNUP: 'true',
+            BACKEND_PUBLIC_URL: 'https://kaya.fxguard.io',
+        }),
+        'https://app.fxguard.io/login'
+    );
+    assert.equal(
+        identity.panelUrl({
+            BACKEND_PUBLIC_URL: 'http://127.0.0.1:3002',
+            PANEL_URL: 'https://kaya.fxguard.io/login',
+        }),
+        'https://kaya.fxguard.io/login'
+    );
     await sequelize.sync({ force: true });
     const alpha = {
         id: randomUUID(),
@@ -138,6 +152,24 @@ async function main() {
         ).error,
         'CUSTOMER_SENDER_REQUIRED'
     );
+    assert.equal(
+        await runWithTenant(alpha, () =>
+            mail.sendWelcomeCredentials(
+                { email: 'legacy@example.test', tenantId: null },
+                null,
+                'Legacy'
+            )
+        ),
+        false
+    );
+    assert.equal(
+        await mail.sendWelcomeCredentials(
+            { email: 'staff@beta.example', tenantId: beta.id },
+            null,
+            'Beta'
+        ),
+        false
+    );
     assert.equal(messages.length, count);
     assert.ok(connections.every((c) => c.tls.rejectUnauthorized === true));
     const bad = identity.layout('<script>', 'safe', {
@@ -183,6 +215,32 @@ async function main() {
     assert.equal((await platform.sendOwnerWelcome(owner.id, alpha.id)).ok, true);
     assert.equal(messages.at(-1).from.address, 'notifications@fxguard.io');
     assert.ok(messages.at(-1).html.includes('fxguard.io/images/logo-512.png'));
+    let verifyCalls = 0;
+    nodemailer.createTransport = (opts) => ({
+        async verify() {
+            verifyCalls++;
+            assert.equal(opts.tls.rejectUnauthorized, true);
+            assert.equal(opts.port, 465);
+            throw Object.assign(new Error('bad certificate'), { code: 'CERT_HAS_EXPIRED' });
+        },
+        close() {},
+    });
+    assert.equal(
+        (
+            await mail.testSmtpConnection({
+                host: 'smtp.alpha.example',
+                port: 465,
+                allowSelfSigned: true,
+            })
+        ).ok,
+        false
+    );
+    assert.equal(verifyCalls, 1, 'No port guessing or certificate bypass during SMTP diagnostics');
+    assert.equal(
+        (await mail.testSmtpConnection({ host: 'smtp.alpha.example', port: 25 })).ok,
+        false
+    );
+    assert.equal(verifyCalls, 1);
     console.log(
         'Mail isolation passed: concurrent brands, senders, links, missing SMTP, wrong tenant, platform owner-only onboarding, TLS and HTML safety'
     );
