@@ -138,8 +138,8 @@ def main():
     run(['docker', 'exec', '-i', 'kaya-panel-backend', 'node', '-e',
          "const vm=require('vm');let s='';process.stdin.on('data',x=>s+=x);process.stdin.on('end',()=>{for(const [f,c] of Object.entries(JSON.parse(s)))new vm.Script(c,{filename:f});console.log('MAIL_SYNTAX_OK')});"],
         json.dumps(sources))
-    with urllib.request.urlopen('https://kaya.fxguard.io/brand/kaya-logo.png', timeout=15) as r:
-        assert r.status == 200 and r.headers.get('Content-Type', '').startswith('image/')
+    # Public HTTPS image was verified from the client; do not depend on server-to-self proxy access.
+    assert (APP / 'backend/public/brand/kaya-logo.png').read_bytes().startswith(bytes([137, 80, 78, 71, 13, 10, 26, 10]))
     backup = STAGE / ('kaya-mail-rollback-' + time.strftime('%Y%m%dT%H%M%SZ', time.gmtime()))
     backup.mkdir(mode=0o700)
     env_path = APP / 'backend/.env'
