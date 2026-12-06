@@ -72,7 +72,7 @@ function createContactRouter(logger) {
             const panelSettings = await getPanelSettings();
             const panelEmailConfig = getPanelEmailConfig(panelSettings);
             const envEnabled = emailService.isEnabled();
-            if (!panelEmailConfig && !envEnabled) {
+            if (!panelEmailConfig && !envEnabled && !emailService.isContactConfigured()) {
                 logger.warn('Contact form: email disabled, skipping send');
                 return;
             }

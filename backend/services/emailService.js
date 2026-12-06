@@ -8,6 +8,7 @@
  */
 
 const logger = require('../config/logger');
+const contactNotificationMail = require('./contactNotificationMail');
 
 const FROM_NAME = process.env.SMTP_FROM_NAME || 'Kaya CRM';
 const FROM_EMAIL = process.env.SMTP_FROM || process.env.SMTP_USER || 'noreply@localhost';
@@ -821,7 +822,7 @@ async function sendContactForm({ purpose, name, email, phone, message, lang, ema
         license: 'Self-hosted license',
         managed: 'Managed dedicated',
         demo: 'Guided demo',
-        trial: '7-day own-number trial',
+        trial: '14-day own-number trial',
         support: 'Support',
         other: 'Other',
     };
@@ -857,7 +858,9 @@ async function sendContactForm({ purpose, name, email, phone, message, lang, ema
     );
 
     let result;
-    if (emailConfig && emailConfig.host) {
+    if (contactNotificationMail.isConfigured()) {
+        result = await contactNotificationMail.send({ to: toEmail, subject, text, html, replyTo: email });
+    } else if (emailConfig && emailConfig.host) {
         result = await sendMailWithConfigDetailed(emailConfig, {
             to: toEmail,
             subject,
@@ -951,6 +954,7 @@ async function sendTestEmail(config, testEmail) {
 }
 
 module.exports = {
+    isContactConfigured: contactNotificationMail.isConfigured,
     isEnabled,
     isValidEmail,
     checkRateLimit,
