@@ -141,6 +141,7 @@ backend/
 | `/api/rates/*` | `routes/rates.js` | `lib/ratesSnapshot.js` · نوسان + الان‌چند (`lib/alanChandApi.js`) · قفل پلن شروع |
 | `/api/analytics/*` | `routes/analytics.js` | KPI داشبورد + `product-fit` + قیف فرم تماس |
 | `/api/billing/*` | `routes/billing.js` | کریپتو Cloud Start (`lib/cryptoBilling.js`) + Stripe اختیاری (`lib/billingCheckout.js`) |
+| دستیار تلگرام کارکنان | `services/telegramBotService.js` · `services/telegramStaffAccess.js` · `POST /api/auth/telegram-link-token` | فقط چت خصوصی با تطبیق فرستنده؛ اتصال یک‌بارمصرف، حساب فعال و زمینهٔ سازمان؛ `TELEGRAM_POLLING_DISABLED=1` روی app برای بات اختصاصی کایا حفظ شود. تست رفتاری آفلاین: `tests/telegram-staff-bot.test.js`. |
 | `/api/tenants/*` | `routes/tenants.js` | ثبت‌نام خودخدمت، ساب‌دامین، دامنهٔ اختصاصی · `services/tenantProvision.js` |
 | `/api/gateway/*` | `routes/gateway.js` | پروکسی به gateway |
 | `/api/supervision/*` | `routes/supervision.js` | آنلاین زنده: `lib/staffPresence.js` |

@@ -637,7 +637,8 @@ router.get('/telegram-status', authMiddleware, async (req, res, next) => {
         const user = req.user;
         res.json({
             linked: !!(user.telegramChatId),
-            chatId: user.telegramChatId || null
+            chatId: user.telegramChatId || null,
+            assistant: telegramBotService.getRuntimeStatus()
         });
     } catch (err) {
         next(err);

@@ -18,6 +18,8 @@ const axios = require('axios');
 const { Op } = require('sequelize');
 const logger = require('../config/logger');
 const { buildRatesSnapshot } = require('../lib/ratesSnapshot');
+const { runWithTenant } = require('../lib/tenantContext');
+const { privateActor, linkedIdentity, linkAccount } = require('./telegramStaffAccess');
 
 function esc(s) {
     return String(s == null ? '' : s)
@@ -27,6 +29,11 @@ function esc(s) {
 }
 
 let _pollingActive = false;
+let _pollStarting = false;
+let _pollEpoch = 0;
+let _pollAbort = null;
+let _lastSuccessfulPollAt = null;
+let _lastPollErrorCode = null;
 let _lastUpdateId = 0;
 let _pollingTimeout = null;
 let _appModels = null;
@@ -85,6 +92,14 @@ function isConfigured() {
 
 function getCachedBotUsername() {
     return _cachedBotUsername || '';
+}
+
+function getRuntimeStatus() {
+    return {
+        configured: isConfigured(), active: _pollingActive, starting: _pollStarting,
+        disabledForWorker: shouldSkipTelegramPollingForThisWorker(), username: getCachedBotUsername(),
+        lastSuccessfulPollAt: _lastSuccessfulPollAt, lastErrorCode: _lastPollErrorCode,
+    };
 }
 
 /** فقط یک worker باید getUpdates بزند (PM2 cluster / چند replica) */
@@ -193,7 +208,7 @@ async function sendReply(chatId, text, opts = {}) {
     return last;
 }
 
-async function getUpdates(offset = 0) {
+async function getUpdates(offset = 0, signal) {
     const token = getToken();
     if (!token) return [];
     const url = `https://api.telegram.org/bot${token}/getUpdates`;
@@ -201,14 +216,17 @@ async function getUpdates(offset = 0) {
         const res = await axios.post(url, {
             offset,
             timeout: LONG_POLL_TIMEOUT_SEC,
-            allowed_updates: ['message', 'edited_message', 'callback_query']
-        }, { timeout: REQUEST_TIMEOUT_MS + 5000 });
+            allowed_updates: ['message', 'callback_query']
+        }, { timeout: REQUEST_TIMEOUT_MS + 5000, signal });
         if (res.data && res.data.ok && Array.isArray(res.data.result)) {
             _adaptivePollMs = POLL_INTERVAL_MS;
+            _lastSuccessfulPollAt = new Date().toISOString();
+            _lastPollErrorCode = null;
             return res.data.result;
         }
         if (res.data && res.data.ok === false) {
             const code = res.data.error_code;
+            _lastPollErrorCode = code || 'REJECTED';
             if (code === 429 && res.data.parameters && res.data.parameters.retry_after != null) {
                 const sec = Math.max(1, Number(res.data.parameters.retry_after) || 5);
                 _adaptivePollMs = Math.min(60000, Math.max(3000, sec * 1000));
@@ -222,8 +240,10 @@ async function getUpdates(offset = 0) {
         }
         return [];
     } catch (err) {
+        if (err.code === 'ERR_CANCELED') return [];
         const status = err.response && err.response.status;
         const body = err.response && err.response.data;
+        _lastPollErrorCode = status || err.code || 'NETWORK_ERROR';
         if (status === 409 || (body && body.error_code === 409)) {
             _adaptivePollMs = Math.max(_adaptivePollMs, 12000);
             logger.error(
@@ -358,7 +378,7 @@ async function getUserInfo(userId) {
 async function findUserByChatId(chatId) {
     try {
         const { User } = _appModels || require('../models');
-        return await User.findOne({ where: { telegramChatId: String(chatId) } });
+        return await User.findOne({ where: { telegramChatId: String(chatId), isActive: true } });
     } catch (_) {
         return null;
     }
@@ -510,73 +530,23 @@ async function handleHelp(chatId) {
 
 async function handleLink(chatId, token, _fromUser) {
     if (!token) {
-        await sendReply(
-            chatId,
-            `توکن را وارد کنید:\n<code>/link توکن_شما</code>\n\n` +
-                `توکن را از پنل ← پروفایل من ← اتصال تلگرام بگیرید.`
-        );
+        await sendReply(chatId, 'کد اتصال را از پروفایل پنل بگیرید و با دستور /link بفرستید.');
         return;
     }
-
-    try {
-        const { User } = _appModels || require('../models');
-        const user = await User.findOne({
-            where: { telegramLinkToken: token }
-        });
-
-        if (!user) {
-            await sendReply(chatId, 'توکن نامعتبر است. از پنل یک کد تازه بگیرید.');
-            return;
-        }
-
-        if (user.telegramLinkTokenExpiry && new Date() > user.telegramLinkTokenExpiry) {
-            await sendReply(chatId, 'توکن منقضی شده است. از پنل یک کد تازه بگیرید.');
-            return;
-        }
-
-        const existing = await User.findOne({ where: { telegramChatId: String(chatId) } });
-        if (existing && existing.id !== user.id) {
-            await sendReply(chatId, 'این تلگرام به حساب دیگری وصل است. ابتدا /unlink بفرستید.');
-            return;
-        }
-
-        await user.update({
-            telegramChatId: String(chatId),
-            telegramLinkToken: null,
-            telegramLinkTokenExpiry: null
-        });
-
-        const brand = await getBrandName();
-        const roleName = ROLE_LABELS[user.role] || esc(user.role) || '';
-        await sendReply(
-            chatId,
-            `<b>اتصال برقرار شد</b>\n\n` +
-                `نام: <b>${esc(user.name)}</b>\n` +
-                `ایمیل: ${esc(user.email)}\n` +
-                `نقش: ${roleName}\n\n` +
-                `حالا می‌توانید از منو استفاده کنید.`,
-            { reply_markup: mainInlineKeyboard() }
-        );
-        await sendReply(chatId, `${esc(brand)} آماده است.`, { reply_markup: mainReplyKeyboard() });
-        logger.info(`Telegram linked: user ${user.email} → chatId ${chatId}`);
-        try {
-            const { logActivity } = require('./activityLog');
-            const { queueOwnerStaffEvent } = require('./ownerStaffTelegram');
-            await logActivity({
-                userId: user.id,
-                action: 'staff_telegram_linked',
-                entityType: 'user',
-                entityId: user.id,
-                summary: 'تلگرام وصل شد',
-            });
-            queueOwnerStaffEvent({ kind: 'telegram_on', user });
-        } catch (notifyErr) {
-            logger.warn('owner notify telegram link failed', { error: notifyErr.message });
-        }
-    } catch (err) {
-        logger.error('Telegram link error', { error: err.message });
-        await sendReply(chatId, 'خطا در اتصال حساب. دوباره امتحان کنید.');
+    const result = await linkAccount(_appModels || require('../models'), chatId, token);
+    if (result.code) {
+        const text = result.code === 'EXPIRED' ? 'کد منقضی شده است. از پنل یک کد تازه بگیرید.'
+            : result.code === 'IN_USE' ? 'این تلگرام به حساب دیگری وصل است. ابتدا /unlink بفرستید.'
+                : 'کد نامعتبر است. از پنل یک کد تازه بگیرید.';
+        await sendReply(chatId, text);
+        return;
     }
+    await runWithTenant(result.tenant, async () => {
+        const user = result.user;
+        const brand = await getBrandName();
+        await sendReply(chatId, '<b>اتصال برقرار شد</b>\n\nنام: <b>' + esc(user.name) + '</b>\nایمیل: ' + esc(user.email) + '\nنقش: ' + esc(ROLE_LABELS[user.role] || user.role || ''), { reply_markup: mainInlineKeyboard() });
+        await sendReply(chatId, esc(brand) + ' آماده است.', { reply_markup: mainReplyKeyboard() });
+    });
 }
 
 async function handleUnlink(chatId) {
@@ -889,45 +859,43 @@ async function handleCallback(cq) {
 }
 
 async function processUpdate(update) {
-    try {
-        if (!update) return;
-        if (update.callback_query) {
-            await handleCallback(update.callback_query);
-            return;
-        }
-        const msg = update.message || update.edited_message;
-        if (!msg) return;
-        const chatId = msg.chat && msg.chat.id;
-        const text = msg.text || '';
-        const fromUser = msg.from || {};
-
-        if (!chatId || !text) return;
-        if (text.startsWith('/')) {
-            await handleCommand(chatId, text, fromUser);
-        } else {
-            await handlePlainText(chatId, text, fromUser);
-        }
-    } catch (err) {
-        logger.warn('processUpdate error', { error: err.message });
+    const actor = privateActor(update);
+    if (!actor) return;
+    const identity = await linkedIdentity(_appModels || require('../models'), actor.chatId);
+    if (identity.denied) {
+        await sendReply(actor.chatId, 'دسترسی این حساب فعال نیست. با مدیر پنل تماس بگیرید.');
+        return;
     }
+    return runWithTenant(identity.tenant, async () => {
+        if (update.callback_query) return handleCallback(update.callback_query);
+        const text = actor.message.text || '';
+        if (!text) return;
+        if (text.startsWith('/')) return handleCommand(actor.chatId, text, actor.from);
+        return handlePlainText(actor.chatId, text, actor.from);
+    });
 }
 
-async function pollOnce() {
-    const updates = await getUpdates(_lastUpdateId);
+async function pollOnce(epoch) {
+    const controller = new AbortController();
+    _pollAbort = controller;
+    let updates;
+    try {
+        updates = await getUpdates(_lastUpdateId, controller.signal);
+    } finally {
+        if (_pollAbort === controller) _pollAbort = null;
+    }
     for (const update of updates) {
+        if (!_pollingActive || epoch !== _pollEpoch) return;
+        await processUpdate(update);
+        if (!_pollingActive || epoch !== _pollEpoch) return;
         if (update.update_id >= _lastUpdateId) {
             _lastUpdateId = update.update_id + 1;
-        }
-        try {
-            await processUpdate(update);
-        } catch (err) {
-            logger.warn('Telegram update handler error', { update_id: update.update_id, error: err.message });
         }
     }
 }
 
 async function startPolling(models, config = undefined) {
-    if (_pollingActive) return;
+    if (_pollingActive || _pollStarting) return;
     if (models) _appModels = models;
     if (config !== undefined) {
         _botConfig =
@@ -950,91 +918,113 @@ async function startPolling(models, config = undefined) {
     }
 
     _adaptivePollMs = POLL_INTERVAL_MS;
+    _lastSuccessfulPollAt = null;
+    _lastPollErrorCode = null;
+    const epoch = ++_pollEpoch;
+    _pollStarting = true;
+    try {
 
-    const me = await apiCall('getMe', {});
-    if (me && me.ok === true && me.result && me.result.username) {
-        const u = String(me.result.username).replace(/^@/, '').trim();
-        if (u) _cachedBotUsername = u;
-    }
-    if (me && me.ok === false) {
-        const code = me.error_code;
-        const desc = String(me.description || '');
-        if (code === 401 || /unauthorized|invalid bot token/i.test(desc)) {
-            logger.error('Telegram bot: token invalid (getMe), polling not started', { description: me.description });
-            setImmediate(() => {
-                try {
-                    const { notifyMainAdminsIncident } = require('./mainAdminIncidentNotifier');
-                    const { newCorrelationId } = require('./incidentTelegramPolicy');
-                    notifyMainAdminsIncident({
-                        severity: 'CRITICAL',
-                        kind: 'telegram_bot_token_invalid',
-                        title: 'Telegram bot: invalid or revoked token',
-                        bodyText: [
-                            'Long polling was not started because Telegram API rejected the bot token (getMe).',
-                            'Check Panel → Telegram bot token, or revoke/regenerate the token with BotFather.',
-                            `API: ${desc || 'unauthorized'}`
-                        ].join('\n'),
-                        correlationId: newCorrelationId(),
-                        dedupeKey: 'ma:tg_token_invalid',
-                        dedupeWindowMs: 3600000
-                    }).catch(() => {});
-                } catch (_) {}
-            });
+        const me = await apiCall('getMe', {});
+        if (epoch !== _pollEpoch) return;
+        if (me && me.ok === true && me.result && me.result.username) {
+            const u = String(me.result.username).replace(/^@/, '').trim();
+            if (u) _cachedBotUsername = u;
+        }
+        if (me && me.ok === false) {
+            const code = me.error_code;
+            const desc = String(me.description || '');
+            if (code === 401 || /unauthorized|invalid bot token/i.test(desc)) {
+                logger.error('Telegram bot: token invalid (getMe), polling not started', { description: me.description });
+                setImmediate(() => {
+                    try {
+                        const { notifyMainAdminsIncident } = require('./mainAdminIncidentNotifier');
+                        const { newCorrelationId } = require('./incidentTelegramPolicy');
+                        notifyMainAdminsIncident({
+                            severity: 'CRITICAL',
+                            kind: 'telegram_bot_token_invalid',
+                            title: 'Telegram bot: invalid or revoked token',
+                            bodyText: [
+                                'Long polling was not started because Telegram API rejected the bot token (getMe).',
+                                'Check Panel → Telegram bot token, or revoke/regenerate the token with BotFather.',
+                                `API: ${desc || 'unauthorized'}`
+                            ].join('\n'),
+                            correlationId: newCorrelationId(),
+                            dedupeKey: 'ma:tg_token_invalid',
+                            dedupeWindowMs: 3600000
+                        }).catch(() => {});
+                    } catch (_) {}
+                });
+                return;
+            }
+            logger.warn('Telegram getMe non-fatal', { description: me.description, error_code: code });
+        }
+
+        const webhook = await apiCall('getWebhookInfo', {});
+        if (epoch !== _pollEpoch) return;
+        if (!webhook || !webhook.ok || !webhook.result || typeof webhook.result.url !== 'string') {
+            logger.warn('Telegram bot: webhook ownership could not be verified; polling not started');
             return;
         }
-        logger.warn('Telegram getMe non-fatal', { description: me.description, error_code: code });
-    }
-
-    const delWh = await apiCall('deleteWebhook', { drop_pending_updates: false });
-    if (delWh && delWh.ok === false) {
-        logger.warn('Telegram deleteWebhook failed', { description: delWh.description });
-    } else {
-        logger.info('Telegram bot: webhook cleared (if any) — long polling enabled');
-    }
-
-    const brand = await getBrandName().catch(() => 'کایا');
-    await apiCall('setMyCommands', {
-        commands: [
-            { command: 'start', description: 'شروع دستیار کارکنان' },
-            { command: 'menu', description: 'منوی تعاملی' },
-            { command: 'rates', description: 'نرخ ارز لحظه‌ای' },
-            { command: 'inbox', description: 'صندوق پیام‌های خوانده‌نشده' },
-            { command: 'status', description: 'وضعیت واتساپ و کانال‌ها' },
-            { command: 'team', description: 'همکاران آنلاین' },
-            { command: 'me', description: 'حساب من' },
-            { command: 'link', description: 'اتصال با کد از پنل' },
-            { command: 'unlink', description: 'قطع اتصال' },
-            { command: 'help', description: 'راهنما' }
-        ]
-    });
-    await apiCall('setMyDescription', {
-        description: `${brand} · دستیار کارکنان — نرخ ارز، صندوق ورودی، وضعیت واتساپ و تیم.`
-    }).catch(() => {});
-    await apiCall('setMyShortDescription', {
-        short_description: `${brand} · دستیار کارکنان CRM`
-    }).catch(() => {});
-
-    _pollingActive = true;
-    logger.info('Telegram staff assistant polling started', { brand });
-
-    const poll = async () => {
-        if (!_pollingActive) return;
-        try {
-            await pollOnce();
-        } catch (err) {
-            logger.warn('Telegram polling cycle error', { error: err.message });
+        if (webhook.result.url) {
+            logger.warn('Telegram bot: existing webhook preserved; long polling not started');
+            return;
         }
-        if (_pollingActive) {
-            const delay = Math.max(POLL_INTERVAL_MS, _adaptivePollMs || POLL_INTERVAL_MS);
-            _pollingTimeout = setTimeout(poll, delay);
-        }
-    };
 
-    poll();
+        const brand = await getBrandName().catch(() => 'کایا');
+        if (epoch !== _pollEpoch) return;
+        await apiCall('setMyCommands', {
+            commands: [
+                { command: 'start', description: 'شروع دستیار کارکنان' },
+                { command: 'menu', description: 'منوی تعاملی' },
+                { command: 'rates', description: 'نرخ ارز لحظه‌ای' },
+                { command: 'inbox', description: 'صندوق پیام‌های خوانده‌نشده' },
+                { command: 'status', description: 'وضعیت واتساپ و کانال‌ها' },
+                { command: 'team', description: 'همکاران آنلاین' },
+                { command: 'me', description: 'حساب من' },
+                { command: 'link', description: 'اتصال با کد از پنل' },
+                { command: 'unlink', description: 'قطع اتصال' },
+                { command: 'help', description: 'راهنما' }
+            ]
+        });
+        if (epoch !== _pollEpoch) return;
+        await apiCall('setMyDescription', {
+            description: `${brand} · دستیار کارکنان — نرخ ارز، صندوق ورودی، وضعیت واتساپ و تیم.`
+        }).catch(() => {});
+        await apiCall('setMyShortDescription', {
+            short_description: `${brand} · دستیار کارکنان CRM`
+        }).catch(() => {});
+
+        if (epoch !== _pollEpoch) return;
+        _pollingActive = true;
+        logger.info('Telegram staff assistant polling started', { brand });
+
+        const poll = async () => {
+            if (!_pollingActive || epoch !== _pollEpoch) return;
+            try {
+                await pollOnce(epoch);
+            } catch (err) {
+                logger.warn('Telegram polling cycle error', { error: err.message });
+            }
+            if (_pollingActive && epoch === _pollEpoch) {
+                const delay = Math.max(POLL_INTERVAL_MS, _adaptivePollMs || POLL_INTERVAL_MS);
+                _pollingTimeout = setTimeout(poll, delay);
+            }
+        };
+
+        poll();
+    } finally {
+        if (epoch === _pollEpoch) _pollStarting = false;
+    }
 }
 
 function stopPolling() {
     _pollingActive = false;
+    _pollStarting = false;
+    _pollEpoch++;
+    if (_pollAbort) {
+        _pollAbort.abort();
+        _pollAbort = null;
+    }
     if (_pollingTimeout) {
         clearTimeout(_pollingTimeout);
         _pollingTimeout = null;
@@ -1064,8 +1054,8 @@ async function restartPollingFromPanel(models) {
 async function sendToUser(userId, text) {
     try {
         const { User } = _appModels || require('../models');
-        const user = await User.findByPk(userId, { attributes: ['telegramChatId'] });
-        if (!user || !user.telegramChatId) return false;
+        const user = await User.findByPk(userId, { attributes: ['telegramChatId', 'isActive'] });
+        if (!user || !user.isActive || !/^[1-9]\d*$/.test(String(user.telegramChatId || '').trim())) return false;
         const data = await sendReply(String(user.telegramChatId).trim(), text);
         return !!(data && data.ok !== false);
     } catch (_) {
@@ -1079,9 +1069,11 @@ module.exports = {
     restartPollingFromPanel,
     isConfigured,
     getCachedBotUsername,
+    getRuntimeStatus,
     getRatesText,
     sendReply,
     sendToUser,
     setBotConfig,
-    setModels
+    setModels,
+    processUpdate
 };
