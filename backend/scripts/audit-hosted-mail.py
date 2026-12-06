@@ -13,7 +13,7 @@ print('HOSTED_MAIL_SERVER', json.dumps({'hostname': hostname, 'address': socket.
 uapi = pathlib.Path('/usr/local/cpanel/bin/uapi')
 if not uapi.exists():
     raise RuntimeError('cPanel UAPI is unavailable on the deployment host')
-result = subprocess.run([str(uapi), '--output=json', 'Email', 'list_pops', 'domain=fxguard.io'], capture_output=True, text=True, timeout=30)
+result = subprocess.run([str(uapi), '--output=json', 'Email', 'list_pops', 'domain=fxguard.io'], stdout=subprocess.PIPE, stderr=subprocess.PIPE, universal_newlines=True, timeout=30)
 data = json.loads(result.stdout).get('result', {})
 if data.get('status') != 1:
     print('MAILBOX_INVENTORY_FAILED')
