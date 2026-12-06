@@ -242,10 +242,10 @@ function getPanelEmailConfig(settings) {
         user: settings.smtpUser || null,
         pass: settings.smtpPass || null,
         from: settings.smtpFrom || settings.smtpUser || null,
-        fromName: settings.smtpFromName || null,
+        fromName: settings.smtpFromName || settings.siteName || null,
+        panelKey: getPanelSettingsKey(),
         secure,
-        allowSelfSigned:
-            host.includes('secureserver.net') || host === 'mail.fxguard.io',
+        allowSelfSigned: false,
     };
 }
 

@@ -9,16 +9,12 @@
 
 const logger = require('../config/logger');
 const contactNotificationMail = require('./contactNotificationMail');
+const mailIdentity = require('./mailIdentity');
 
-const FROM_NAME = process.env.SMTP_FROM_NAME || 'Kaya CRM';
+const FROM_NAME = process.env.SMTP_FROM_NAME || 'FXGuard';
 const FROM_EMAIL = process.env.SMTP_FROM || process.env.SMTP_USER || 'noreply@localhost';
 const LOGIN_NOTIFICATION_ENABLED =
     process.env.EMAIL_LOGIN_NOTIFICATION === 'true' || process.env.EMAIL_LOGIN_NOTIFICATION === '1';
-const PANEL_URL =
-    process.env.BACKEND_PUBLIC_URL ||
-    process.env.PANEL_URL ||
-    process.env.FRONTEND_URL ||
-    'http://localhost:3002';
 const MAX_RETRIES = parseInt(process.env.EMAIL_MAX_RETRIES || '3', 10);
 const RETRY_DELAY_MS = parseInt(process.env.EMAIL_RETRY_DELAY_MS || '2000', 10);
 const RATE_LIMIT_REQUESTS = parseInt(process.env.EMAIL_RATE_LIMIT_REQUESTS || '100', 10);
@@ -188,40 +184,22 @@ function formatSmtpUserError(err) {
     return raw;
 }
 
-function getCandidateHosts(config) {
-    const baseHost = normalizeHost(config.host);
-    const envFallback = parseFallbackHosts(process.env.SMTP_FALLBACK_HOSTS || '');
-    const cfgFallback = Array.isArray(config.fallbackHosts)
-        ? config.fallbackHosts.map((h) => normalizeHost(h)).filter(Boolean)
-        : [];
-    const out = [baseHost];
-    for (const h of [...cfgFallback, ...envFallback]) {
-        if (!h) continue;
-        if (!out.includes(h)) out.push(h);
-    }
-    return out;
-}
-
 function buildMailOpts(config, { to, subject, text, html, attachments = [] }) {
     const emails = Array.isArray(to) ? to : [to];
     const fromAddr = (config.from || config.user || FROM_EMAIL || 'noreply@localhost').trim();
     const from = config.fromName ? `"${config.fromName}" <${fromAddr}>` : fromAddr;
-    const unsubscribeUrl = `${PANEL_URL}?unsubscribe=1`;
     return {
         from,
         to: emails.join(', '),
         subject: subject || '(no subject)',
         text: text || '',
-        html: html || (text ? text.replace(/\n/g, '<br>') : ''),
+        html: mailIdentity.rebrand(html || escHtml(text || '').replace(/\n/g, '<br>'), subject, config.branding || mailIdentity.branding()),
         attachments: attachments || [],
         headers: {
-            'X-Mailer': 'fxguard-kaya',
+            'X-Mailer': 'FXGuard',
             'Reply-To': fromAddr,
-            'List-Unsubscribe': `<${unsubscribeUrl}>`,
-            'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
             'X-Priority': '3',
             'X-MSMail-Priority': 'Normal',
-            Precedence: 'bulk',
         },
     };
 }
@@ -235,10 +213,11 @@ function getFrom() {
  * @returns {Promise<{ok: boolean, error?: string, retries?: number}>}
  */
 async function sendMailWithRetry({ to, subject, text, html, attachments = [] }, attempt = 1) {
-    const envConfig = getEnvEmailConfig();
+    const resolved = await mailIdentity.resolveConfig(null, getEnvEmailConfig());
+    const envConfig = resolved.config;
     if (!envConfig) {
         logger.warn('Email service disabled: SMTP not configured');
-        return { ok: false, error: 'SMTP not configured' };
+        return { ok: false, error: resolved.error || 'SMTP not configured' };
     }
     return sendMailWithConfigDetailed(envConfig, { to, subject, text, html, attachments }, attempt);
 }
@@ -287,6 +266,9 @@ async function sendMailWithConfigDetailed(
     if (!config || !config.host || !config.port) {
         return { ok: false, error: 'SMTP host and port are required' };
     }
+    const identity = await mailIdentity.resolveConfig(config);
+    if (!identity.config) return { ok: false, error: identity.error };
+    config = identity.config;
 
     if (!checkRateLimit()) {
         return { ok: false, error: 'Rate limit exceeded' };
@@ -322,14 +304,12 @@ async function sendMailWithConfigDetailed(
     const basePort = parseInt(config.port, 10) || 587;
     const baseSecure = normalizeSmtpSecure(basePort, config.secure);
     const mailOpts = buildMailOpts(config, { to, subject, text, html, attachments });
-    const hostCandidates = getCandidateHosts(config);
+    const hostCandidates = [normalizeHost(config.host)];
     let lastError = null;
     let bestError = null;
 
-    const connectionCandidates =
-        deliveryOpts && deliveryOpts.singleConnectionCandidate
-            ? [{ port: basePort, secure: baseSecure }]
-            : buildSmtpConnectionCandidates(basePort, baseSecure);
+    const connectionCandidates = [{ port: basePort, secure: baseSecure }];
+    if (![465, 587].includes(basePort)) return { ok: false, error: 'SMTP_TLS_PORT_REQUIRED' };
 
     for (const host of hostCandidates) {
         for (const conn of connectionCandidates) {
@@ -354,11 +334,13 @@ async function sendMailWithConfigDetailed(
                     if (tryPort === 587 && !trySecure) opts.requireTLS = true;
                     if (tryPort === 25 && !trySecure) opts.ignoreTLS = false;
                     const tlsOpts = { minVersion: 'TLSv1.2' };
-                    if (config.allowSelfSigned) tlsOpts.rejectUnauthorized = false;
+                    tlsOpts.rejectUnauthorized = true;
                     opts.tls = tlsOpts;
 
                     const transport = nodemailer_local.createTransport(opts);
-                    await transport.sendMail(mailOpts);
+                    let delivered;
+                    try { delivered = await transport.sendMail(mailOpts); } finally { transport.close(); }
+                    if (delivered && ((delivered.rejected && delivered.rejected.length) || (Array.isArray(delivered.accepted) && delivered.accepted.length !== emails.length))) return { ok: false, error: 'SMTP recipient not accepted' };
                     logger.info('Email sent successfully (custom config)', {
                         to: emails.join(', '),
                         host,
@@ -413,93 +395,9 @@ async function sendMailWithConfigDetailed(
     return { ok: false, error: msg };
 }
 
-/** Shared HTML layout for outbound mail (English, LTR). */
+/** Shared branded layout; delivery reapplies the sender identity. */
 function baseHtml(title, body, opts = {}) {
-    const accentColor = opts.accentColor || '#059669';
-    const accentDark = opts.accentDark || '#047857';
-    const siteName = opts.siteName || FROM_NAME || 'Staff Portal';
-    const logoUrl = opts.logoUrl || '';
-    const footerText =
-        opts.footerText || `This email was sent automatically by <strong>${siteName}</strong>.`;
-    const unsubUrl = `${PANEL_URL}?unsubscribe=1`;
-    const dir = opts.dir || 'ltr';
-    const lang = opts.lang || 'en';
-
-    return `<!DOCTYPE html>
-<html dir="${dir}" lang="${lang}" xmlns="http://www.w3.org/1999/xhtml">
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="X-UA-Compatible" content="IE=edge">
-  <title>${title}</title>
-  <!--[if mso]><noscript><xml><o:OfficeDocumentSettings><o:PixelsPerInch>96</o:PixelsPerInch></o:OfficeDocumentSettings></xml></noscript><![endif]-->
-  <style>
-    *{box-sizing:border-box;margin:0;padding:0}
-    body{font-family:system-ui,-apple-system,'Segoe UI',Roboto,Ubuntu,Cantarell,Helvetica,Arial,sans-serif;background:#f0f2f5;color:#1a1a2e;line-height:1.7;-webkit-font-smoothing:antialiased}
-    .wrapper{width:100%;background:#f0f2f5;padding:32px 16px}
-    .container{max-width:580px;margin:0 auto}
-    .brand-bar{background:linear-gradient(135deg,${accentColor} 0%,${accentDark} 100%);border-radius:16px 16px 0 0;padding:24px 32px;display:flex;align-items:center;gap:12px}
-    .brand-bar img{height:40px;width:auto;border-radius:6px}
-    .brand-name{color:#fff;font-size:1.15rem;font-weight:700;letter-spacing:.3px}
-    .card{background:#fff;border-radius:0 0 16px 16px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,.07)}
-    .card-header{background:linear-gradient(135deg,${accentColor}18 0%,${accentColor}08 100%);border-bottom:2px solid ${accentColor}22;padding:24px 32px}
-    .card-header h1{font-size:1.2rem;font-weight:700;color:${accentDark};line-height:1.4}
-    .card-body{padding:28px 32px}
-    .card-body p{margin-bottom:14px;font-size:.97rem;color:#2d3748}
-    .divider{border:none;border-top:1px solid #e8ecf0;margin:20px 0}
-    .info-box{background:#f8fafb;border:1px solid #e2e8f0;border-left:4px solid ${accentColor};border-radius:10px;padding:16px 20px;margin:18px 0}
-    .info-box .label{font-size:.82rem;color:#718096;margin-bottom:3px;font-weight:600;text-transform:uppercase;letter-spacing:.5px}
-    .info-box .value{font-size:1rem;color:#1a202c;font-weight:600;word-break:break-all}
-    .cred-box{background:#1a202c;border-radius:10px;padding:16px 20px;margin:18px 0;direction:ltr;text-align:left}
-    .cred-box .cred-label{color:#68d391;font-size:.78rem;font-weight:600;margin-bottom:4px;letter-spacing:.5px;text-transform:uppercase}
-    .cred-box .cred-value{color:#f0fff4;font-size:1.05rem;font-weight:700;font-family:'Courier New',monospace;word-break:break-all}
-    .feature-grid{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
-    .feature-item{background:#f0fdf4;border:1px solid #bbf7d0;border-radius:8px;padding:10px 14px;flex:1;min-width:140px;font-size:.88rem;color:#166534;font-weight:600}
-    .feature-item .icon{font-size:1.2rem;margin-bottom:4px;display:block}
-    .btn{display:inline-block;padding:13px 28px;background:linear-gradient(135deg,${accentColor},${accentDark});color:#fff !important;text-decoration:none !important;border-radius:10px;font-weight:700;font-size:.97rem;margin-top:8px;box-shadow:0 4px 12px ${accentColor}44;letter-spacing:.2px}
-    .btn-outline{display:inline-block;padding:11px 24px;background:transparent;color:${accentColor} !important;text-decoration:none !important;border:2px solid ${accentColor};border-radius:10px;font-weight:700;font-size:.9rem;margin-top:8px;margin-right:8px}
-    .badge{display:inline-block;padding:3px 10px;border-radius:20px;font-size:.8rem;font-weight:700}
-    .badge-green{background:#d1fae5;color:#065f46}
-    .badge-blue{background:#dbeafe;color:#1e40af}
-    .badge-red{background:#fee2e2;color:#991b1b}
-    .badge-yellow{background:#fef3c7;color:#92400e}
-    .alert-box{border-radius:10px;padding:14px 18px;margin:16px 0;display:flex;align-items:flex-start;gap:12px}
-    .alert-info{background:#eff6ff;border:1px solid #bfdbfe}
-    .alert-warn{background:#fffbeb;border:1px solid #fde68a}
-    .alert-icon{font-size:1.3rem;flex-shrink:0;margin-top:1px}
-    .alert-text{font-size:.92rem;color:#374151;line-height:1.5}
-    .muted{color:#718096;font-size:.88rem}
-    .text-center{text-align:center}
-    .mt-4{margin-top:16px}
-    .card-footer{background:#f8fafb;border-top:1px solid #e8ecf0;padding:18px 32px;text-align:center}
-    .card-footer p{font-size:.82rem;color:#a0aec0;line-height:1.6}
-    .card-footer a{color:${accentColor};text-decoration:none;font-weight:600}
-    @media(max-width:480px){
-      .wrapper{padding:16px 8px}
-      .brand-bar,.card-header,.card-body,.card-footer{padding-left:20px;padding-right:20px}
-      .feature-item{min-width:100px}
-    }
-  </style>
-</head>
-<body>
-<div class="wrapper">
-  <div class="container">
-    <div class="brand-bar">
-      ${logoUrl ? `<img src="${logoUrl}" alt="${siteName}">` : ''}
-      <span class="brand-name">${siteName}</span>
-    </div>
-    <div class="card">
-      <div class="card-header"><h1>${title}</h1></div>
-      <div class="card-body">${body}</div>
-      <div class="card-footer">
-        <p>${footerText}</p>
-        <p class="mt-4"><a href="${unsubUrl}">Unsubscribe</a> &nbsp;·&nbsp; <a href="${PANEL_URL}">Sign in</a></p>
-      </div>
-    </div>
-  </div>
-</div>
-</body>
-</html>`;
+    return mailIdentity.layout(title, body, { ...mailIdentity.branding(), ...opts });
 }
 
 /**
@@ -513,7 +411,7 @@ async function sendWelcomeCredentials(
     panelConfig = null,
     extra = null
 ) {
-    if (!user || !user.email) return false;
+    if (!user || !user.email || !mailIdentity.recipientMatches(user)) return false;
     const roleLabels = {
         owner: 'Owner',
         admin: 'Administrator',
@@ -523,7 +421,7 @@ async function sendWelcomeCredentials(
     };
     const roleName = roleLabels[user.role] || user.role || 'Agent';
     const passwordLinkUrl = extra && extra.passwordLinkUrl;
-    const title = `Welcome to ${escHtml(siteName)}`;
+    const title = `Welcome to ${siteName}`;
     const body = `
       <p>Hello <strong>${escHtml(user.name || 'there')}</strong>,</p>
       <p>Your staff account on <strong>${escHtml(siteName)}</strong> has been created.</p>
@@ -532,7 +430,7 @@ async function sendWelcomeCredentials(
       <p><strong>Sign-in details</strong></p>
       <div class="info-box">
         <div class="label">Portal URL</div>
-        <div class="value"><a href="${PANEL_URL}" style="color:#059669">${PANEL_URL}</a></div>
+        <div class="value"><a href="${mailIdentity.panelUrl()}" style="color:#059669">${mailIdentity.panelUrl()}</a></div>
       </div>
       <div class="info-box">
         <div class="label">Sign-in email${user.username ? ' / username' : ''}</div>
@@ -580,12 +478,12 @@ async function sendWelcomeCredentials(
         <li>Work with conversations, tickets, and tasks</li>
       </ol>
       <div class="text-center mt-4">
-        <a href="${PANEL_URL}" class="btn">Sign in to the portal →</a>
+        <a href="${mailIdentity.panelUrl()}" class="btn">Sign in to the portal →</a>
       </div>`;
     const mailOpts = {
         to: user.email,
         subject: `${title} — your sign-in details`,
-        text: `Hello ${user.name || 'there'},\n\nYour account on ${siteName} is ready.\n\nPortal: ${PANEL_URL}\nEmail: ${user.email}${user.username ? '\nUsername: ' + user.username : ''}\nTemporary password: ${plainPassword || '(use secure link)'}\n${passwordLinkUrl ? 'Password link: ' + passwordLinkUrl + '\n' : ''}\nPlease change your password after you sign in.`,
+        text: `Hello ${user.name || 'there'},\n\nYour account on ${siteName} is ready.\n\nPortal: ${mailIdentity.panelUrl()}\nEmail: ${user.email}${user.username ? '\nUsername: ' + user.username : ''}\nTemporary password: ${plainPassword || '(use secure link)'}\n${passwordLinkUrl ? 'Password link: ' + passwordLinkUrl + '\n' : ''}\nPlease change your password after you sign in.`,
         html: baseHtml(title, body, { siteName }),
     };
     if (panelConfig && panelConfig.host) return sendMailWithConfig(panelConfig, mailOpts);
@@ -596,7 +494,7 @@ async function sendWelcomeCredentials(
  * اعلان تغییرات حساب (نقش، شعبه، مسدود، رمز و …)
  */
 async function sendAccountLifecycleEmail(user, details = {}, panelConfig = null) {
-    if (!user || !user.email) return false;
+    if (!user || !user.email || !mailIdentity.recipientMatches(user)) return false;
     const siteName = details.siteName || 'Staff Portal';
     const title = details.title || 'Account update';
     const bodyText = details.bodyText || '';
@@ -620,12 +518,12 @@ async function sendAccountLifecycleEmail(user, details = {}, panelConfig = null)
               : ''
       }
       <div class="text-center mt-4">
-        <a href="${PANEL_URL}" class="btn">Open portal →</a>
+        <a href="${mailIdentity.panelUrl()}" class="btn">Open portal →</a>
       </div>`;
     const mailOpts = {
         to: user.email,
         subject: `${siteName} — ${title}`,
-        text: `${title}\n\n${bodyText}\n\nPortal: ${PANEL_URL}${passwordLinkUrl ? '\nPassword: ' + passwordLinkUrl : ''}`,
+        text: `${title}\n\n${bodyText}\n\nPortal: ${mailIdentity.panelUrl()}${passwordLinkUrl ? '\nPassword: ' + passwordLinkUrl : ''}`,
         html: baseHtml(title, body, { siteName }),
     };
     if (panelConfig && panelConfig.host) return sendMailWithConfig(panelConfig, mailOpts);
@@ -640,7 +538,7 @@ async function sendLoginNotification(user, ip = '', userAgent = '', options = nu
     const usePanel = options && options.emailConfig && options.emailConfig.host;
     if (usePanel && options.loginNotificationEnabled !== true) return false;
     if (!usePanel && (!LOGIN_NOTIFICATION_ENABLED || !user || !user.email)) return false;
-    if (!user || !user.email) return false;
+    if (!user || !user.email || !mailIdentity.recipientMatches(user)) return false;
     const title = 'New sign-in to your account';
     const now = new Date().toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' });
     const body = `
@@ -657,7 +555,7 @@ async function sendLoginNotification(user, ip = '', userAgent = '', options = nu
         <span class="alert-text">If this was not you, change your password immediately.</span>
       </div>
       <div class="text-center mt-4">
-        <a href="${PANEL_URL}?page=profile" class="btn-outline">Change password</a>
+        <a href="${mailIdentity.portalUrl({ page: 'profile' })}" class="btn-outline">Change password</a>
       </div>`;
     const mailOpts = {
         to: user.email,
@@ -674,10 +572,8 @@ async function sendLoginNotification(user, ip = '', userAgent = '', options = nu
  * panelConfig: اختیاری — تنظیمات SMTP از پنل
  */
 async function sendPasswordReset(user, resetToken, expiresInMinutes = 60, panelConfig = null) {
-    if (!user || !user.email) return false;
-    const base = PANEL_URL.replace(/#.*$/, '').replace(/\?.*$/, '');
-    const sep = base.indexOf('?') >= 0 ? '&' : '?';
-    const resetUrl = `${base}${sep}reset=1&token=${encodeURIComponent(resetToken)}`;
+    if (!user || !user.email || !mailIdentity.recipientMatches(user)) return false;
+    const resetUrl = mailIdentity.portalUrl({ reset: '1', token: resetToken });
     const title = 'Reset your password';
     const body = `
       <p>Hello <strong>${escHtml(user.name || 'there')}</strong>,</p>
@@ -715,7 +611,8 @@ async function sendPasswordReset(user, resetToken, expiresInMinutes = 60, panelC
             process.env.EMAIL_FORGOT_TRY_ALL_SMTP_COMBOS === '1' ? false : true,
     };
     const envCfg = getEnvEmailConfig();
-    const cfg = panelConfig && panelConfig.host ? panelConfig : envCfg;
+    const identity = await mailIdentity.resolveConfig(panelConfig, envCfg);
+    const cfg = identity.config;
     if (!cfg) return false;
     const r = await sendMailWithConfigDetailed(cfg, mailOpts, 1, quickForgotDelivery);
     return r.ok;
@@ -734,8 +631,8 @@ function escHtml(s) {
  * ارسال ایمیل هنگام تخصیص تیکت به کاربر
  */
 async function sendTicketAssigned(user, ticket, assignedBy = null, panelConfig = null) {
-    if (!user || !user.email) return false;
-    const ticketUrl = `${PANEL_URL}?page=tickets&id=${encodeURIComponent(ticket.id || '')}`;
+    if (!user || !user.email || !mailIdentity.recipientMatches(user)) return false;
+    const ticketUrl = mailIdentity.portalUrl({ page: 'tickets', id: ticket.id || '' });
     const priorityBadge = {
         high: '<span class="badge badge-red">High</span>',
         urgent: '<span class="badge badge-red">Urgent</span>',
@@ -779,8 +676,8 @@ async function sendConversationAssigned(
     assignedBy = null,
     panelConfig = null
 ) {
-    if (!user || !user.email) return false;
-    const convUrl = `${PANEL_URL}?page=conversations&id=${encodeURIComponent(conversation.id || '')}`;
+    if (!user || !user.email || !mailIdentity.recipientMatches(user)) return false;
+    const convUrl = mailIdentity.portalUrl({ page: 'conversations', id: conversation.id || '' });
     const title = 'A conversation has been assigned to you';
     const body = `
       <p>Hello <strong>${escHtml(user.name || 'there')}</strong>,</p>
@@ -810,7 +707,7 @@ async function sendContactForm({ purpose, name, email, phone, message, lang, ema
         return { ok: false, error: 'Invalid email address' };
     }
 
-    const toEmail = process.env.CONTACT_EMAIL || 'sales@kaya.fxguard.io';
+    const toEmail = process.env.CONTACT_EMAIL || 'sales@fxguard.io';
     if (!isValidEmail(toEmail)) {
         logger.warn('Invalid recipient email', { toEmail });
         return { ok: false, error: 'Invalid recipient email' };
@@ -854,7 +751,8 @@ async function sendContactForm({ purpose, name, email, phone, message, lang, ema
       <p><strong>Message:</strong></p>
       <p>${esc(message || '—').replace(/\n/g, '<br>')}</p>
       <p class="muted">Reply directly to ${esc(email) || 'the sender'}.</p>
-    `
+    `,
+        mailIdentity.platformBranding()
     );
 
     let result;
@@ -942,7 +840,7 @@ async function sendTestEmail(config, testEmail) {
 
     const result = await sendMailWithConfigDetailed(config, {
         to: testEmail,
-        subject: 'SMTP test — Kaya CRM',
+        subject: 'SMTP connection test',
         text: 'This message was sent to verify your SMTP settings.',
         html: baseHtml(
             'SMTP test',
@@ -973,7 +871,7 @@ module.exports = {
     sendTestEmail,
     getFrom,
     LOGIN_NOTIFICATION_ENABLED,
-    PANEL_URL,
+    get PANEL_URL() { return mailIdentity.panelUrl(); },
     baseHtml,
     escHtml,
 };

@@ -1546,7 +1546,14 @@
         a.addEventListener('click', function() { setNavOpen(false); });
     });
     document.addEventListener('keydown', function(e) {
-        if (e.key === 'Escape' && navMobile && navMobile.classList.contains('open')) setNavOpen(false);
+        if (!navMobile || !navMobile.classList.contains('open')) return;
+        if (e.key === 'Escape') setNavOpen(false);
+        if (e.key === 'Tab') {
+            var items = Array.from(navMobile.querySelectorAll('a[href],button:not([disabled]),[tabindex="0"]')).filter(function(el) { return el.getClientRects().length > 0; });
+            var first = items[0], last = items[items.length - 1];
+            if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+        }
     });
 
     /* Copy-to-clipboard for demo credentials */

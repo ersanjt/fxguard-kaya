@@ -26,7 +26,7 @@ async function send(mail, env = process.env) {
     try {
         for (let attempt = 1; attempt <= 3; attempt++) {
             try {
-                const result = await transport.sendMail({ ...mail, from: { name: 'FXGuard Sales', address: options.auth.user } });
+                const result = await transport.sendMail({ ...mail, from: { name: 'FXGuard', address: options.auth.user } });
                 if (!result.accepted || !result.accepted.length || (result.rejected && result.rejected.length)) return { ok: false, error: 'SMTP recipient not accepted' };
                 return { ok: true };
             } catch (err) {

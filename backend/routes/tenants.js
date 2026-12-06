@@ -106,6 +106,11 @@ function createTenantsRouter(logger) {
                 }
             }
             const { owner, ...publicResult } = result;
+            // Customer staff never inherit platform mail. Only the verified owner gets FXGuard onboarding.
+            if (owner && owner.id) setImmediate(() => {
+                require('../services/platformMail').sendOwnerWelcome(owner.id, result.tenantId)
+                    .catch(() => { if (logger && logger.warn) logger.warn('Platform onboarding mail failed'); });
+            });
             return res.status(201).json({
                 ok: true,
                 ...publicResult,

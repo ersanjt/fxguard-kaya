@@ -6,6 +6,11 @@ on:
     types:
       - completed
   workflow_dispatch:
+    inputs:
+      scope:
+        type: choice
+        default: existing
+        options: [existing, brand-mail]
 
 concurrency:
   group: deploy-app-${{ github.workflow }}-${{ github.ref }}
@@ -14,7 +19,7 @@ concurrency:
 jobs:
   deploy-app:
     if: >
-      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_dispatch' && inputs.scope != 'brand-mail') ||
       (github.event.workflow_run.conclusion == 'success' &&
        github.event.workflow_run.event == 'push' &&
        github.event.workflow_run.head_branch == 'main')
@@ -148,3 +153,30 @@ jobs:
             fi
             pm2 restart "$PM2_NAME" --update-env
             echo "✅ app self-serve deploy تمام شد"
+
+  deploy-brand-mail:
+    if: github.event_name == 'workflow_dispatch' && inputs.scope == 'brand-mail'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment: production
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v5
+      - name: Upload scoped mail and signup release over pinned SSH
+        env:
+          APP_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$APP_KEY" > "$HOME/.ssh/app"
+          printf '%s\n' '92.205.58.83 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILXIAzW/W7WxQ9CI9MFUk4C4YW8iwwC5DbeqojK3wuZ5' > "$HOME/.ssh/known_hosts"
+          tar -cf "$RUNNER_TEMP/release.tar" backend/services/{emailService,mailIdentity,platformMail,contactNotificationMail,staffLifecycleNotifier}.js backend/services/config/panelSettingsLoader.js backend/routes/tenants.js backend/public/signup.html backend/public/js/signup.js
+          ssh -i "$HOME/.ssh/app" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 fxguard@92.205.58.83 'install -d -m 700 "$HOME/fxguard-brand-mail-stage"'
+          scp -i "$HOME/.ssh/app" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes "$RUNNER_TEMP/release.tar" fxguard@92.205.58.83:fxguard-brand-mail-stage/release.tar
+          ssh -i "$HOME/.ssh/app" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 fxguard@92.205.58.83 "DEPLOY_SHA='$GITHUB_SHA' bash -s" < backend/scripts/deploy-brand-mail.sh
+      - name: Remove runner SSH identity
+        if: always()
+        run: rm -f "$HOME/.ssh/app"

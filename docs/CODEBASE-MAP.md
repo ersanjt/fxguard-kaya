@@ -291,3 +291,7 @@ gateway/
 ---
 
 *آخرین به‌روزرسانی ساختار: ۲۰۲۶ — Ersan Jahed Tabrizi*
+
+## هویت ایمیل چندسازمانی
+
+`services/mailIdentity.js` هویت، فرستنده و لینک‌های همان سازمان را تعیین می‌کند؛ `services/platformMail.js` پیام راه‌اندازی FXGuard را فقط به مالک/مدیر واقعی همان پنل می‌فرستد. SMTP مشتری به سکو fallback نمی‌شود. راهنما: `docs/MAIL-IDENTITY-POLICY-FA.md`؛ تست: `tests/mail-identity.test.js`.
