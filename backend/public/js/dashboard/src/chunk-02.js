@@ -1705,6 +1705,7 @@
         }
 
         var _tenantCryptoCfg = null;
+        var _tenantQuoteOnly = false;
         var _tenantCryptoNetwork = null;
         var _tenantCryptoWa = '';
 
@@ -1807,6 +1808,18 @@
             try {
                 var res = await apiFetch('/api/billing/config');
                 var data = (res && res.data) ? res.data : null;
+                _tenantQuoteOnly = !!(data && data.mode === 'quote');
+                var quoteBtn = document.getElementById('btnTenantPaywallQuote');
+                if (quoteBtn) quoteBtn.hidden = !_tenantQuoteOnly;
+                if (_tenantQuoteOnly) {
+                    renderTenantCardGateways(null);
+                    renderTenantCryptoPaywall(null);
+                    var payBtn = document.getElementById('btnTenantPaywallCheckout');
+                    if (payBtn) payBtn.hidden = true;
+                    var body = document.getElementById('tenantPaywallBody');
+                    if (body) body.textContent = t('tenant_paywall_quote_body');
+                    return;
+                }
                 renderTenantCardGateways(data && data.gateways);
                 if (data && data.crypto && data.crypto.enabled) {
                     renderTenantCryptoPaywall(data.crypto);
@@ -2056,6 +2069,10 @@
             if (dashBtn) dashBtn.disabled = true;
             try {
                 await ensureTenantCryptoPaywall();
+                if (_tenantQuoteOnly) {
+                    window.location.href = 'https://fxguard.io/contact?purpose=quote';
+                    return;
+                }
                 if ((_tenantCryptoCfg && _tenantCryptoCfg.enabled) || _tenantGatewayCfg) {
                     showTenantPaywall({ code: 'TRIAL_EXPIRED' });
                     if (!_tenantGatewayCfg && typeof toast === 'function') toast(t('tenant_paywall_crypto_lead'));

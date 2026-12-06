@@ -98,6 +98,48 @@ async function main() {
             assert.strictEqual(r.status, 409);
         });
 
+        await test('failed owner creation rolls back every signup record and permits retry', async () => {
+            const models = require('../models');
+            const names = ['Tenant', 'User', 'PanelSetting', 'WhatsappConnection', 'WhatsappConfig', 'Branch', 'Department'];
+            async function counts() {
+                return Promise.all(names.map((name) => models[name].count({ skipTenantScope: true })));
+            }
+            const before = await counts();
+            const input = { slug: 'retry-desk', companyName: 'Retry Desk', email: 'retry@desk.test', password: 'Secret123', industry: 'health', language: 'en' };
+            models.User.addHook('beforeCreate', 'signup-failure', (row) => {
+                if (row.email === input.email) throw new Error('Injected final signup failure');
+            });
+            try {
+                const failed = await req.post('/api/tenants/signup').set('Host', 'app.fxguard.io').send(input);
+                assert.strictEqual(failed.status, 500);
+            } finally {
+                models.User.removeHook('beforeCreate', 'signup-failure');
+            }
+            assert.deepStrictEqual(await counts(), before, 'No tenant, settings or child records may survive failed signup');
+            const available = await req.get('/api/tenants/check-slug?slug=retry-desk').set('Host', 'app.fxguard.io');
+            assert.strictEqual(available.body.available, true);
+            const retry = await req.post('/api/tenants/signup').set('Host', 'app.fxguard.io').send(input);
+            assert.strictEqual(retry.status, 201, JSON.stringify(retry.body));
+            assert.ok(retry.body.session && retry.body.session.user);
+            const settings = await models.PanelSetting.findByPk(retry.body.panelKey, { skipTenantScope: true });
+            assert.strictEqual(settings.defaultLanguage, 'en');
+            const login = await req.post('/api/auth/login?panel=retry-desk').set('Host', 'app.fxguard.io')
+                .send({ email: input.email, password: input.password });
+            assert.strictEqual(login.status, 200, JSON.stringify(login.body));
+        });
+
+        await test('simultaneous submissions create one complete organization', async () => {
+            const input = { slug: 'concurrent-desk', companyName: 'Concurrent Desk', email: 'concurrent@desk.test', password: 'Secret123' };
+            const responses = await Promise.all([1, 2].map(() => req.post('/api/tenants/signup').set('Host', 'app.fxguard.io').send(input)));
+            assert.deepStrictEqual(responses.map((r) => r.status).sort(), [201, 409]);
+            const models = require('../models');
+            const tenants = await models.Tenant.findAll({ where: { slug: input.slug }, skipTenantScope: true });
+            assert.strictEqual(tenants.length, 1);
+            const owners = await models.User.findAll({ where: { tenantId: tenants[0].id }, skipTenantScope: true });
+            assert.strictEqual(owners.length, 1);
+            assert.strictEqual(owners[0].email, input.email);
+        });
+
         await test('owner logs in on apex with panel query, not bare apex', async () => {
             const onTenant = await req
                 .post('/api/auth/login')
@@ -225,6 +267,48 @@ async function main() {
             });
             assert.strictEqual(r.status, 201, JSON.stringify(r.body));
             assert.strictEqual(r.body.industry, 'general');
+        });
+
+        await test('quote-only sales hides wallets and blocks every new checkout without blocking payment callbacks', async () => {
+            const previous = process.env.SALES_MODE;
+            process.env.SALES_MODE = 'quote';
+            try {
+                const config = await req.get('/api/billing/config').set('Host', 'app.fxguard.io');
+                assert.strictEqual(config.status, 200);
+                assert.strictEqual(config.body.mode, 'quote');
+                assert.strictEqual(config.body.enabled, false);
+                assert.deepStrictEqual(config.body.crypto.wallets, []);
+                assert.strictEqual(config.body.gateways.iyzico.enabled, false);
+                for (const path of ['checkout', 'iyzico/checkout', 'paddle/transaction', 'crypto/claim', 'CHECKOUT/', 'IYZICO/CHECKOUT', 'PADDLE/TRANSACTION', 'CRYPTO/CLAIM/']) {
+                    const result = await req.post('/api/billing/' + path).set('Host', 'app.fxguard.io').send({});
+                    assert.strictEqual(result.status, 409);
+                    assert.strictEqual(result.body.code, 'QUOTE_REQUIRED');
+                    assert.strictEqual(result.body.quoteUrl, 'https://fxguard.io/contact?purpose=quote');
+                }
+                const callback = await req.post('/api/webhook/stripe').set('Host', 'app.fxguard.io').send({});
+                assert.notStrictEqual(callback.status, 409, 'Existing verified payment callbacks must retain their handler');
+            } finally {
+                if (previous === undefined) delete process.env.SALES_MODE;
+                else process.env.SALES_MODE = previous;
+            }
+        });
+
+        await test('sales requests are visible only to the platform administrator', async () => {
+            const { User, ContactLead } = require('../models');
+            const { issueStaffToken } = require('../lib/staffSession');
+            await ContactLead.create({ purpose: 'quote', name: 'Example sales lead', email: 'lead@example.test', message: 'Invoice request', source: 'landing:en' });
+            const anon = await req.get('/api/tenants/admin/leads').set('Host', 'app.fxguard.io');
+            assert.strictEqual(anon.status, 401);
+            const customer = await User.findOne({ where: { email: 'owner@acme.test' }, skipTenantScope: true });
+            const denied = await req.get('/api/tenants/admin/leads?panel=acme').set('Host', 'app.fxguard.io')
+                .set('Authorization', 'Bearer ' + issueStaffToken(customer));
+            assert.strictEqual(denied.status, 404);
+            const admin = await User.findOne({ where: { email: process.env.MAIN_ADMIN_EMAIL }, skipTenantScope: true });
+            const leads = await req.get('/api/tenants/admin/leads').set('Host', 'app.fxguard.io')
+                .set('Authorization', 'Bearer ' + issueStaffToken(admin));
+            assert.strictEqual(leads.status, 200, JSON.stringify(leads.body));
+            assert.strictEqual(leads.headers['cache-control'], 'no-store');
+            assert.ok(leads.body.leads.some((lead) => lead.email === 'lead@example.test'));
         });
 
         await test('expired trial returns 402 on CRM APIs', async () => {

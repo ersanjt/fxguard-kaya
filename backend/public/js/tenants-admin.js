@@ -365,6 +365,32 @@
         body.innerHTML = '<tr><td colspan="' + COLS + '" class="ta-empty">در حال بارگذاری سازمان‌ها…</td></tr>';
     }
 
+    let leadPage = 1;
+    async function loadLeads() {
+        const target = document.getElementById('taLeadsBody');
+        if (!target) return;
+        try {
+            const data = await api('/tenants/admin/leads?page=' + leadPage);
+            const labels = { demo: 'دمو', quote: 'پیش‌فاکتور', trial: 'آزمایش', purchase: 'خرید' };
+            target.innerHTML = (data.leads || []).map(function (lead) {
+                return '<tr><td>' + esc(fmtDate(lead.createdAt)) + '</td><td>' + esc(labels[lead.purpose] || lead.purpose) +
+                    '</td><td>' + esc(lead.name) + '</td><td dir="ltr">' + esc(lead.email) + '<br>' + esc(lead.phone || '') +
+                    '</td><td class="ta-lead-message">' + esc(lead.message) + '</td></tr>';
+            }).join('') || '<tr><td colspan="5">درخواستی ثبت نشده است.</td></tr>';
+            document.getElementById('taLeadsPage').textContent = 'صفحه ' + leadPage + ' · ' + data.total + ' درخواست';
+            document.getElementById('taLeadsPrev').disabled = leadPage <= 1;
+            document.getElementById('taLeadsNext').disabled = leadPage * data.pageSize >= data.total;
+        } catch (_) {
+            target.innerHTML = '<tr><td colspan="5">خواندن درخواست‌ها ناموفق بود؛ دوباره تلاش کنید.</td></tr>';
+        }
+    }
+    const leadRefresh = document.getElementById('taLeadsRefresh');
+    if (leadRefresh) {
+        leadRefresh.addEventListener('click', loadLeads);
+        document.getElementById('taLeadsPrev').addEventListener('click', function () { if (leadPage > 1) { leadPage--; loadLeads(); } });
+        document.getElementById('taLeadsNext').addEventListener('click', function () { leadPage++; loadLeads(); });
+    }
+
     async function load() {
         refreshBtn.disabled = true;
         loadingRow();
@@ -376,6 +402,7 @@
             loaded = true;
             paintStats();
             render();
+            loadLeads();
         } catch (e) {
             if (e.message === 'unauthorized') {
                 body.innerHTML = '<tr><td colspan="' + COLS + '" class="ta-empty">برای دیدن فهرست دوباره به‌عنوان مدیر سکو وارد شوید.</td></tr>';

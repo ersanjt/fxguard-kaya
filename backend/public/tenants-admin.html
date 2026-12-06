@@ -10,7 +10,7 @@
     <link rel="icon" type="image/png" sizes="32x32" href="/brand/fxguard-favicon-32.png">
     <link rel="apple-touch-icon" sizes="180x180" href="/brand/fxguard-apple-touch.png">
     <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/css/tenants-admin.css?v=tgw10">
+    <link rel="stylesheet" href="/css/tenants-admin.css?v=sales20261205">
 </head>
 <body>
 <main class="ta-wrap">
@@ -64,6 +64,12 @@
     </section>
 
     <div class="ta-msg" id="taMsg" role="status" aria-live="polite"></div>
+    <section class="ta-panel" aria-labelledby="taLeadsHeading">
+        <div class="ta-panel-head"><h2 id="taLeadsHeading">درخواست‌های دمو و پیش‌فاکتور</h2><button class="ta-btn" type="button" id="taLeadsRefresh">به‌روزرسانی درخواست‌ها</button></div>
+        <p>درخواست‌ها اینجا ذخیره می‌شوند؛ دریافت آن‌ها وابسته به رسیدن اعلان ایمیلی نیست.</p>
+        <div class="ta-table-wrap"><table><thead><tr><th>زمان</th><th>درخواست</th><th>نام</th><th>ایمیل / تلفن</th><th>پیام</th></tr></thead><tbody id="taLeadsBody"></tbody></table></div>
+        <div class="ta-actions"><button type="button" class="ta-btn" id="taLeadsPrev">قبلی</button><span id="taLeadsPage"></span><button type="button" class="ta-btn" id="taLeadsNext">بعدی</button></div>
+    </section>
 
     <div class="ta-toolbar">
         <input type="search" class="ta-search" id="taSearch" placeholder="جستجو نام، شناسه یا ایمیل" autocomplete="off">
@@ -160,6 +166,6 @@
     </form>
 </dialog>
 
-<script src="/js/tenants-admin.js?v=tgw10"></script>
+<script src="/js/tenants-admin.js?v=sales20261205"></script>
 </body>
 </html>

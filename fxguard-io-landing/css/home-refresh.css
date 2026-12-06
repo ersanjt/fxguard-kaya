@@ -647,8 +647,8 @@ html[dir='rtl'] .hero-float-card {
     }
 
     .hero h1 {
-        font-size: clamp(2.5rem, 13vw, 3.75rem);
-        line-height: 1.02;
+        font-size: clamp(2rem, 10vw, 3rem);
+        line-height: 1.18;
     }
 
     .hero-btns {
@@ -710,3 +710,9 @@ html[dir='rtl'] .hero-float-card {
         padding: 88px 0;
     }
 }
+
+/* Customer-owned identity, with equal-height cards and narrow-screen actions. */
+.white-label-section { border-block: 1px solid var(--border); background: rgba(16,185,129,.035); }
+.white-label-section .industry-grid { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.white-label-actions { display:flex; justify-content:center; gap:16px; margin-top:32px; flex-wrap:wrap; }
+@media(max-width:700px) { .white-label-section .industry-grid { grid-template-columns:1fr; } .white-label-actions .btn { width:100%; min-height:48px; } }

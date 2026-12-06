@@ -370,9 +370,18 @@ function requireTenantOwnerOrAdmin(req, res) {
 
 function createBillingRouter(logger) {
     const router = express.Router();
+    const { quoteOnly, quoteConfig } = require('../lib/salesMode');
+    const newPaymentPaths = new Set(['/billing/checkout', '/billing/iyzico/checkout', '/billing/paddle/transaction', '/billing/crypto/claim']);
+    router.use((req, res, next) => {
+        if (quoteOnly() && req.method === 'POST' && newPaymentPaths.has(req.path.toLowerCase().replace(/\/$/, ''))) {
+            return res.status(409).json({ ...quoteConfig(), code: 'QUOTE_REQUIRED', error: 'Online payments are paused. Request a demo or invoice from sales.' });
+        }
+        return next();
+    });
 
     router.get('/billing/config', (req, res) => {
         res.set('Cache-Control', 'no-store');
+        if (quoteOnly()) return res.json(quoteConfig());
         res.json(
             Object.assign({}, publicBillingConfig(process.env), {
                 gateways: {

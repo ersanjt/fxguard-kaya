@@ -1,6 +1,6 @@
 /**
  * Build language homepages from index.html so crawlers see lang/dir/title/H1 in HTML.
- * Canonical paths: / (en) · /ir/ (fa) · /tr/ (tr) · /ae/ (ar) · /ru/ (ru)
+ * Canonical paths: / (en) · /fa/ (fa) · /tr/ (tr) · /ae/ (ar) · /ru/ (ru)
  */
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -11,8 +11,8 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const HREFLANG = `    <link rel="alternate" hreflang="x-default" href="https://fxguard.io/">
     <link rel="alternate" hreflang="en" href="https://fxguard.io/">
     <link rel="alternate" hreflang="en-GB" href="https://fxguard.io/eu/">
-    <link rel="alternate" hreflang="fa" href="https://fxguard.io/ir/">
-    <link rel="alternate" hreflang="fa-IR" href="https://fxguard.io/ir/">
+    <link rel="alternate" hreflang="fa" href="https://fxguard.io/fa/">
+    <link rel="alternate" hreflang="fa-IR" href="https://fxguard.io/fa/">
     <link rel="alternate" hreflang="tr" href="https://fxguard.io/tr/">
     <link rel="alternate" hreflang="tr-TR" href="https://fxguard.io/tr/">
     <link rel="alternate" hreflang="ar" href="https://fxguard.io/ae/">
@@ -21,10 +21,10 @@ const HREFLANG = `    <link rel="alternate" hreflang="x-default" href="https://f
 
 const PAGES = [
   {
-    dir: 'ir',
+    dir: 'fa',
     lang: 'fa',
     textDir: 'rtl',
-    canonical: 'https://fxguard.io/ir/',
+    canonical: 'https://fxguard.io/fa/',
     locale: 'fa_IR',
     geoRegion: 'IR',
     geoPlace: 'Tehran, Iran',

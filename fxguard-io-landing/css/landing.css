@@ -81,7 +81,7 @@ html[dir="rtl"] .shot-card img {
 html[data-lang="ar"] body { font-family: 'Noto Sans Arabic', 'Vazirmatn', 'Outfit', sans-serif; }
 html[data-lang="ru"] body { font-family: 'Noto Sans', 'Outfit', system-ui, sans-serif; }
 
-.container { max-width: 1140px; margin: 0 auto; padding: 0 max(20px, env(safe-area-inset-inline)); }
+.container { max-width: 1140px; margin: 0 auto; padding: 0 20px; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
 img { max-width: 100%; height: auto; display: block; }
 .skip-link {
     position: absolute;

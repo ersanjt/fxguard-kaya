@@ -16,12 +16,7 @@ const {
 const RESET_TOKEN_EXPIRY_MINUTES = 48 * 60;
 
 function panelUrl() {
-    try {
-        const { PANEL_URL } = require('./emailService');
-        return PANEL_URL || process.env.PANEL_URL || process.env.BACKEND_PUBLIC_URL || '';
-    } catch (_) {
-        return process.env.PANEL_URL || process.env.BACKEND_PUBLIC_URL || '';
-    }
+    return require('./mailIdentity').panelUrl();
 }
 
 async function resolveNames(departmentId, branchId) {
@@ -44,10 +39,9 @@ async function createPasswordSetLink(userId) {
     const expiresAt = new Date(Date.now() + RESET_TOKEN_EXPIRY_MINUTES * 60 * 1000);
     await PasswordResetToken.destroy({ where: { userId } });
     await PasswordResetToken.create({ userId, token, expiresAt });
-    const base = panelUrl().replace(/\/$/, '');
     return {
         token,
-        url: `${base}?reset=1&token=${encodeURIComponent(token)}`,
+        url: require('./mailIdentity').portalUrl({ reset: '1', token }),
         expiresHours: Math.round(RESET_TOKEN_EXPIRY_MINUTES / 60),
     };
 }
