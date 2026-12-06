@@ -1,4 +1,4 @@
-﻿(function() {
+(function() {
     'use strict';
     var LANG = 'en';
     var SUPPORTED_LANGS = ['en', 'fa', 'tr', 'ar', 'ru'];
@@ -123,7 +123,7 @@
             hero_a1: 'صرافی',             hero_a2: 'دفاتر حواله', hero_a3: 'خدمات مالی',
             hero_a4: 'شعبه‌های چندگانه', hero_a5: 'تیم‌های دیگر — هسته بدون نرخ', hero_a6: 'پنل را اختصاصی می‌کنیم',
             trust_demo: 'دموی رایگان و عمومی', trust_secure: 'امن با ۲FA', trust_multibranch: 'عملیات فروش چندشعبه', trust_uptime: 'آماده خرید امروز',
-            hero_offer: 'دموی زنده رایگان · از <strong>۴۹$/ماه</strong> · استعلام در واتساپ ظرف چند دقیقه', outcomes_title: 'چرا تیم‌ها FXGuard می‌خرند', outcomes_sub: 'برای بستن بیشتر معامله و حفظ هر چت مشتری ساخته شده — نه فقط یک پیام‌رسان دیگر.', out1_title: 'دیگر در چت پول از دست ندهید', out1_desc: 'پیام خوانده‌نشده = مشتری ازدست‌رفته. یک اینباکس مشترک یعنی چیزی گم نمی‌شود.', out2_title: 'با تاریخچه کامل بفروشید', out2_desc: 'تگ، یادداشت و چت‌های قبلی روی مشتری می‌ماند — تیم با زمینه می‌بندد.', out3_title: 'کنترل کنید چه کسی چه می‌بیند', out3_desc: 'نقش، شعبه و ۲FA تا مالک در همه شعب کنترل داشته باشد.', out4_title: 'یک‌بار بخرید. هرطور می‌خواهید استقرار دهید', out4_desc: 'کلود از ۴۹$/ماه، لایسنس یک‌باره روی سرور خودتان، یا کاملاً مدیریت‌شده توسط ما.', buy_title: 'چطور بخرید — ۳ قدم ساده', buy_sub: 'بدون فروش طولانی. دمو رایگان، پکیج را انتخاب کنید، از واتساپ یا فرم بخرید.', buy1_title: '۱. دموی رایگان', buy1_desc: 'دموی هدایت‌شده ۱۰ دقیقه‌ای یا آزمایش ۷روزه با شماره خودتان. رمز مشترک منتشر نمی‌شود.', buy2_title: '۲. پکیج را انتخاب کنید', buy2_desc: 'کلود برای سرعت، لایسنس برای مالکیت، یا مدیریت‌شده بدون دردسر ops.', buy3_title: '۳. همین امروز بخرید', buy3_desc: 'واتساپ بزنید یا فرم بفرستید. فروش در روز کاری تا ۲۴ ساعت پاسخ می‌دهد — اغلب سریع‌تر.', buy_cta_wa: 'شروع خرید از واتساپ', buy_cta_form: 'یا درخواست خرید بفرستید', pkg1_wa: 'واتساپ برای اشتراک', pkg2_wa: 'واتساپ برای لایسنس', pkg3_wa: 'واتساپ برای مدیریت‌شده', packages_guarantee: 'قبل از پرداخت با فروش صحبت کنید. دمو رایگان است. برای دمو کارت لازم نیست.', cta_wa: 'خرید از واتساپ', sticky_text: 'از ۴۹$/ماه · دمو رایگان', sticky_demo: 'دمو', sticky_buy: 'خرید', wa_msg_buy: 'سلام، می‌خواهم FXGuard WhatsApp CRM را بخرم. لطفاً پکیج‌ها و مراحل بعدی را بفرستید.', wa_msg_cloud: 'سلام، می‌خواهم اشتراک Hosted Cloud اف‌ایکس‌گارد را بگیرم.', wa_msg_license: 'سلام، استعلام قیمت لایسنس Self-hosted اف‌ایکس‌گارد می‌خواهم.', wa_msg_managed: 'سلام، استعلام Managed Dedicated اف‌ایکس‌گارد می‌خواهم.', wa_msg_general: 'سلام، می‌خواهم FXGuard WhatsApp CRM بخرم / استعلام بگیرم.',
+            hero_offer: 'دموی زنده رایگان · از <strong>۴۹$/ماه</strong> · استعلام در واتساپ ظرف چند دقیقه', outcomes_title: 'چرا تیم‌ها FXGuard می‌خرند', outcomes_sub: 'برای بستن بیشتر معامله و حفظ هر چت مشتری ساخته شده — نه فقط یک پیام‌رسان دیگر.', out1_title: 'دیگر در چت پول از دست ندهید', out1_desc: 'پیام خوانده‌نشده = مشتری ازدست‌رفته. یک اینباکس مشترک یعنی چیزی گم نمی‌شود.', out2_title: 'با تاریخچه کامل بفروشید', out2_desc: 'تگ، یادداشت و چت‌های قبلی روی مشتری می‌ماند — تیم با زمینه می‌بندد.', out3_title: 'کنترل کنید چه کسی چه می‌بیند', out3_desc: 'نقش، شعبه و ۲FA تا مالک در همه شعب کنترل داشته باشد.', out4_title: 'یک‌بار بخرید. هرطور می‌خواهید استقرار دهید', out4_desc: 'کلود از ۴۹$/ماه، لایسنس یک‌باره روی سرور خودتان، یا کاملاً مدیریت‌شده توسط ما.', buy_title: 'چطور بخرید — ۳ قدم ساده', buy_sub: 'بدون فروش طولانی. دمو رایگان، پکیج را انتخاب کنید، از واتساپ یا فرم بخرید.', buy1_title: '۱. دموی رایگان', buy1_desc: 'دموی هدایت‌شده ۱۰ دقیقه‌ای یا آزمایش ۱۴روزه با شماره خودتان. رمز مشترک منتشر نمی‌شود.', buy2_title: '۲. پکیج را انتخاب کنید', buy2_desc: 'کلود برای سرعت، لایسنس برای مالکیت، یا مدیریت‌شده بدون دردسر ops.', buy3_title: '۳. همین امروز بخرید', buy3_desc: 'واتساپ بزنید یا فرم بفرستید. فروش در روز کاری تا ۲۴ ساعت پاسخ می‌دهد — اغلب سریع‌تر.', buy_cta_wa: 'شروع خرید از واتساپ', buy_cta_form: 'یا درخواست خرید بفرستید', pkg1_wa: 'واتساپ برای اشتراک', pkg2_wa: 'واتساپ برای لایسنس', pkg3_wa: 'واتساپ برای مدیریت‌شده', packages_guarantee: 'قبل از پرداخت با فروش صحبت کنید. دمو رایگان است. برای دمو کارت لازم نیست.', cta_wa: 'خرید از واتساپ', sticky_text: 'از ۴۹$/ماه · دمو رایگان', sticky_demo: 'دمو', sticky_buy: 'خرید', wa_msg_buy: 'سلام، می‌خواهم FXGuard WhatsApp CRM را بخرم. لطفاً پکیج‌ها و مراحل بعدی را بفرستید.', wa_msg_cloud: 'سلام، می‌خواهم اشتراک Hosted Cloud اف‌ایکس‌گارد را بگیرم.', wa_msg_license: 'سلام، استعلام قیمت لایسنس Self-hosted اف‌ایکس‌گارد می‌خواهم.', wa_msg_managed: 'سلام، استعلام Managed Dedicated اف‌ایکس‌گارد می‌خواهم.', wa_msg_general: 'سلام، می‌خواهم FXGuard WhatsApp CRM بخرم / استعلام بگیرم.',
             problems_title: 'واتساپ دارد فروش‌تان را می‌سوزاند؟', problems_sub: 'اگر تیم هنوز با گوشی شخصی کار می‌کند، هر روز مشتری از دست می‌دهید.',
             p1_title: 'چند گوشی، یک شماره', p1_desc: 'کارمندان لاگین را به اشتراک می‌گذارند یا از گوشی شخصی استفاده می‌کنند. پیام‌ها گم می‌شوند و کسی تصویر کامل را ندارد.',
             p2_title: 'بدون تاریخچه مشتری', p2_desc: 'هر مکالمه از صفر شروع می‌شود — بدون تگ، یادداشت یا زمینه مشترک بین کارمندان.',
@@ -349,7 +349,7 @@
             trust_secure: 'مؤمَّن بـ 2FA',
             trust_multibranch: 'مبيعات متعددة الفروع',
             trust_uptime: 'جاهز للشراء اليوم',
-            hero_offer: 'عرض حي مجاني · من <strong>49$/شهر</strong> · عرض سعر عبر واتساب خلال دقائق', outcomes_title: 'لماذا تشتري الفرق FXGuard', outcomes_sub: 'لإغلاق المزيد من الصفقات وحماية كل محادثة عميل — وليس مجرد تطبيق دردشة آخر.', out1_title: 'توقّف عن خسارة المال في الدردشة', out1_desc: 'رسالة غير مقروءة = عميل ضائع. صندوق وارد مشترك يعني لا شيء يفلت.', out2_title: 'بِع بتاريخ كامل', out2_desc: 'الوسوم والملاحظات والمحادثات السابقة تبقى مع العميل — فريقك يغلق بسياق.', out3_title: 'تحكّم بمن يرى ماذا', out3_desc: 'أدوار وفروع و2FA ليبقى المالك مسيطرًا في كل موقع.', out4_title: 'اشترِ مرة. انشر بطريقتك', out4_desc: 'سحابة من 49$/شهر أو ترخيص لمرة واحدة على خوادمك أو مُدار بالكامل منّا.', buy_title: 'كيف تشتري — 3 خطوات', buy_sub: 'لا دورة مبيعات طويلة. عرض مجاني، اختر الباقة، اشترِ عبر واتساب أو النموذج.', buy1_title: '1. جرّب العرض المجاني', buy1_desc: 'احجزوا عرضًا موجّهًا 10 دقائق أو تجربة 7 أيام على رقمكم. لا كلمة مرور مشتركة هنا.', buy2_title: '2. اختر باقتك', buy2_desc: 'سحابة للسرعة أو ترخيص للملكية أو مُدار بلا عبء تشغيل.', buy3_title: '3. اشترِ اليوم', buy3_desc: 'راسل واتساب أو أرسل النموذج. المبيعات ترد خلال 24 ساعة في أيام العمل — غالبًا أسرع.', buy_cta_wa: 'ابدأ الشراء عبر واتساب', buy_cta_form: 'أو أرسل طلب شراء', pkg1_wa: 'واتساب للاشتراك', pkg2_wa: 'واتساب للترخيص', pkg3_wa: 'واتساب للمُدار', packages_guarantee: 'تحدّث مع المبيعات قبل الدفع. العرض مجاني. لا بطاقة مطلوبة للعرض.', cta_wa: 'اشترِ عبر واتساب', sticky_text: 'من 49$/شهر · عرض مجاني', sticky_demo: 'عرض', sticky_buy: 'اشترِ', wa_msg_buy: 'مرحبًا، أريد شراء FXGuard WhatsApp CRM. أرجو إرسال الباقات والخطوات التالية.', wa_msg_cloud: 'مرحبًا، أريد الاشتراك في FXGuard Hosted Cloud.', wa_msg_license: 'مرحبًا، أريد عرض سعر لترخيص FXGuard Self-hosted.', wa_msg_managed: 'مرحبًا، أريد عرض سعر لـ FXGuard Managed Dedicated.', wa_msg_general: 'مرحبًا، أريد شراء / عرض سعر لـ FXGuard WhatsApp CRM.',
+            hero_offer: 'عرض حي مجاني · من <strong>49$/شهر</strong> · عرض سعر عبر واتساب خلال دقائق', outcomes_title: 'لماذا تشتري الفرق FXGuard', outcomes_sub: 'لإغلاق المزيد من الصفقات وحماية كل محادثة عميل — وليس مجرد تطبيق دردشة آخر.', out1_title: 'توقّف عن خسارة المال في الدردشة', out1_desc: 'رسالة غير مقروءة = عميل ضائع. صندوق وارد مشترك يعني لا شيء يفلت.', out2_title: 'بِع بتاريخ كامل', out2_desc: 'الوسوم والملاحظات والمحادثات السابقة تبقى مع العميل — فريقك يغلق بسياق.', out3_title: 'تحكّم بمن يرى ماذا', out3_desc: 'أدوار وفروع و2FA ليبقى المالك مسيطرًا في كل موقع.', out4_title: 'اشترِ مرة. انشر بطريقتك', out4_desc: 'سحابة من 49$/شهر أو ترخيص لمرة واحدة على خوادمك أو مُدار بالكامل منّا.', buy_title: 'كيف تشتري — 3 خطوات', buy_sub: 'لا دورة مبيعات طويلة. عرض مجاني، اختر الباقة، اشترِ عبر واتساب أو النموذج.', buy1_title: '1. جرّب العرض المجاني', buy1_desc: 'احجزوا عرضًا موجّهًا 10 دقائق أو تجربة 14 يوماً على رقمكم. لا كلمة مرور مشتركة هنا.', buy2_title: '2. اختر باقتك', buy2_desc: 'سحابة للسرعة أو ترخيص للملكية أو مُدار بلا عبء تشغيل.', buy3_title: '3. اشترِ اليوم', buy3_desc: 'راسل واتساب أو أرسل النموذج. المبيعات ترد خلال 24 ساعة في أيام العمل — غالبًا أسرع.', buy_cta_wa: 'ابدأ الشراء عبر واتساب', buy_cta_form: 'أو أرسل طلب شراء', pkg1_wa: 'واتساب للاشتراك', pkg2_wa: 'واتساب للترخيص', pkg3_wa: 'واتساب للمُدار', packages_guarantee: 'تحدّث مع المبيعات قبل الدفع. العرض مجاني. لا بطاقة مطلوبة للعرض.', cta_wa: 'اشترِ عبر واتساب', sticky_text: 'من 49$/شهر · عرض مجاني', sticky_demo: 'عرض', sticky_buy: 'اشترِ', wa_msg_buy: 'مرحبًا، أريد شراء FXGuard WhatsApp CRM. أرجو إرسال الباقات والخطوات التالية.', wa_msg_cloud: 'مرحبًا، أريد الاشتراك في FXGuard Hosted Cloud.', wa_msg_license: 'مرحبًا، أريد عرض سعر لترخيص FXGuard Self-hosted.', wa_msg_managed: 'مرحبًا، أريد عرض سعر لـ FXGuard Managed Dedicated.', wa_msg_general: 'مرحبًا، أريد شراء / عرض سعر لـ FXGuard WhatsApp CRM.',
             problems_title: 'هل واتساب يُكلّفك مبيعات؟',
             problems_sub: 'إذا كان الفريق ما زال يعمل من هواتف شخصية فأنت تخسر عملاء كل يوم.',
             p1_title: 'هواتف متعددة، رقم واحد',
@@ -1665,8 +1665,9 @@
 
     function thanksUrl(purposeVal) {
         var origin = window.location.origin || 'https://fxguard.io';
-        var q = purposeVal ? '?purpose=' + encodeURIComponent(purposeVal) : '';
-        return origin + '/thanks' + q;
+        var q = new URLSearchParams({ lang: LANG });
+        if (purposeVal) q.set('purpose', purposeVal);
+        return origin + '/thanks?' + q.toString();
     }
 
     var form = document.getElementById('contactForm');
@@ -1712,8 +1713,10 @@
         };
         var ALLOWED_PURPOSES = ['demo', 'trial', 'purchase', 'quote', 'license', 'managed', 'support', 'other', 'cloud_subscribe', 'buy_license', 'managed_hosting'];
         var PURPOSE_LABELS = { demo: 'Guided demo', trial: '7-day trial', purchase: 'Cloud Start', quote: 'Commercial invoice', license: 'Self-hosted license', managed: 'Managed dedicated', cloud_subscribe: 'Cloud Start', buy_license: 'License', managed_hosting: 'Managed', support: 'Support', other: 'Other' };
+        var submitting = false;
         form.addEventListener('submit', function(e) {
             e.preventDefault();
+            if (submitting) return;
             var purpose = form.querySelector('#purpose');
             var nameEl = form.querySelector('#name');
             var emailEl = form.querySelector('#email');
@@ -1738,7 +1741,10 @@
                 var purposeVal = purpose && purpose.value ? purpose.value : 'other';
                 if (ALLOWED_PURPOSES.indexOf(purposeVal) === -1) purposeVal = 'other';
                 message = message + deskBrief();
-                if (message.length > 4900) message = message.slice(0, 4900);
+                if (message.length > 5000) {
+                    showFormError(currentCopy().form_message_too_long || 'Please shorten your message and business details to 5,000 characters.');
+                    return;
+                }
                 var payload = { purpose: purposeVal, name: name, email: email, message: message, lang: LANG };
                 if (phoneEl && phoneEl.value.trim()) payload.phone = phoneEl.value.trim();
                 if (window.FXG_YIELD && typeof window.FXG_YIELD.getUtm === 'function') {
@@ -1755,6 +1761,7 @@
                     submitBtn.textContent = (LANG === 'fa' ? 'در حال ارسال...' : LANG === 'tr' ? 'Gönderiliyor...' : LANG === 'ar' ? 'جارٍ الإرسال...' : LANG === 'ru' ? 'Отправка...' : 'Sending...');
                 }
                 var apiBase = (typeof CONTACT_API_URL !== 'undefined' ? CONTACT_API_URL : '').replace(/\/$/, '');
+                submitting = true;
                 fetch((apiBase || '') + '/api/contact', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -1768,17 +1775,12 @@
                         }
                         window.location.href = thanksUrl(purposeVal);
                     } else {
-                        var msgFail = waMessageForPurpose(purposeVal);
-                        window.open('https://wa.me/905010676486?text=' + encodeURIComponent(msgFail), '_blank', 'noopener');
-                        showFormError(result.data.error || (LANG === 'fa' ? 'ارسال نشد — واتساپ باز شد.' : LANG === 'tr' ? 'Gönderilemedi — WhatsApp açıldı.' : LANG === 'ar' ? 'فشل الإرسال — تم فتح واتساب.' : LANG === 'ru' ? 'Не отправлено — открыт WhatsApp.' : 'Send failed — WhatsApp opened.'));
+                        showFormError(currentCopy().form_submit_failed || 'Request not confirmed. Your text is preserved. Try again or use the WhatsApp link below.');
                     }
                 }).catch(function() {
-                    var msg = waMessageForPurpose(purposeVal);
-                    if (nameEl && nameEl.value) msg += '\nName: ' + nameEl.value.trim();
-                    if (messageEl && messageEl.value) msg += '\n' + messageEl.value.trim();
-                    window.open('https://wa.me/905010676486?text=' + encodeURIComponent(msg), '_blank', 'noopener');
-                    showFormError(LANG === 'fa' ? 'فرم در دسترس نبود — واتساپ باز شد.' : LANG === 'tr' ? 'Form çalışmadı — WhatsApp açıldı.' : LANG === 'ar' ? 'النموذج غير متاح — تم فتح واتساب.' : LANG === 'ru' ? 'Форма недоступна — открыт WhatsApp.' : 'Form unavailable — WhatsApp opened.');
+                    showFormError(currentCopy().form_submit_failed || 'Request not confirmed. Your text is preserved. Try again or use the WhatsApp link below.');
                 }).finally(function() {
+                    submitting = false;
                     if (submitBtn) {
                         submitBtn.disabled = false;
                         syncSalesForm();

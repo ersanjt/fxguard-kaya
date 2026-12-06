@@ -74,6 +74,8 @@
             fine: 'با ساخت پنل، به‌عنوان مالک همان سازمان وارد داشبورد می‌شوید.',
             submit: 'شروع آزمایش ۱۴روزه',
             have_panel: 'قبلاً پنل دارید؟ ورود',
+            request_demo: 'درخواست دمو', request_quote: 'درخواست پیش‌فاکتور',
+            quote_notice: 'پرداخت آنلاین فعلاً فعال نیست. برای ادامه پس از آزمایش، پیش‌فاکتور و شرایط فعال‌سازی را از فروش بگیرید.',
             slug_checking: 'در حال بررسی شناسه…',
             slug_free: 'این شناسه آزاد است.',
             slug_unavailable: 'این شناسه در دسترس نیست.',
@@ -155,6 +157,8 @@
             fine: 'Creating the panel signs you in as that organization’s owner.',
             submit: 'Start 14-day trial',
             have_panel: 'Already have a panel? Sign in',
+            request_demo: 'Request a demo', request_quote: 'Request a written quote',
+            quote_notice: 'Online payments are currently paused. Ask sales for a written quote and activation terms after your trial.',
             slug_checking: 'Checking panel ID…',
             slug_free: 'This panel ID is available.',
             slug_unavailable: 'This panel ID is not available.',
@@ -236,6 +240,8 @@
             fine: 'Paneli oluşturunca o kuruluşun sahibi olarak giriş yaparsınız.',
             submit: '14 günlük denemeyi başlat',
             have_panel: 'Zaten paneliniz var mı? Giriş yapın',
+            request_demo: 'Demo talep edin', request_quote: 'Yazılı teklif isteyin',
+            quote_notice: 'Online ödeme şu anda kapalıdır. Deneme sonrası için satış ekibinden yazılı teklif ve aktivasyon koşullarını isteyin.',
             slug_checking: 'Panel kimliği kontrol ediliyor…',
             slug_free: 'Bu panel kimliği kullanılabilir.',
             slug_unavailable: 'Bu panel kimliği kullanılamıyor.',
@@ -455,6 +461,12 @@
     function applyLang(l) {
         lang = SUPPORTED.indexOf(l) >= 0 ? l : 'fa';
         try { localStorage.setItem('crm_lang', lang); } catch (_) {}
+        document.querySelectorAll('[data-su-sales-purpose]').forEach(function (el) {
+            const url = new URL('https://fxguard.io/contact');
+            url.searchParams.set('purpose', el.getAttribute('data-su-sales-purpose'));
+            url.searchParams.set('lang', lang);
+            el.setAttribute('href', url.toString());
+        });
         const rtl = lang === 'fa';
         document.documentElement.lang = lang;
         document.documentElement.dir = rtl ? 'rtl' : 'ltr';
