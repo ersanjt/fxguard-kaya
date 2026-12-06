@@ -58,7 +58,10 @@ dkim = call('EmailAuth', 'validate_current_dkims', domain=DOMAIN) or []
 records = [dict(name=r.get('domain'), value=r.get('expected')) for r in dkim if r.get('expected')]
 assert records, 'DKIM public key unavailable; stop before deployment'
 context = ssl.create_default_context()
-context.minimum_version = ssl.TLSVersion.TLSv1_2
+if hasattr(ssl, "TLSVersion"):
+    context.minimum_version = ssl.TLSVersion.TLSv1_2
+else:
+    context.options |= ssl.OP_NO_TLSv1 | ssl.OP_NO_TLSv1_1
 with smtplib.SMTP_SSL(customer['host'], customer['port'], timeout=25, context=context) as smtp:
     smtp.login(customer['user'], customer['password'])
 platform_path = private / 'notifications.json'
