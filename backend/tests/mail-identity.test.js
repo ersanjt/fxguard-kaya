@@ -102,6 +102,12 @@ async function main() {
         mail.sendTicketAssigned({ email: 'staff@alpha.example' }, { id: 123 })
     );
     assert.match(messages.at(-1).text, /panel=alpha&page=tickets&id=123/);
+    await PanelSetting.update({ siteName: null }, { where: { id: beta.panelKey } });
+    await runWithTenant(beta, () =>
+        mail.sendMail({ to: 'staff@beta.example', subject: 'Brand fallback', text: 'Fixture' })
+    );
+    assert.ok(messages.at(-1).html.includes('Beta Clinic'));
+    assert.ok(!messages.at(-1).html.includes('کایا'));
     const count = messages.length;
     assert.equal(
         await runWithTenant(alpha, () =>
