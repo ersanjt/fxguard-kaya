@@ -11,6 +11,8 @@ Options -Indexes -MultiViews
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
+  # Quote-only sales: do not expose wallet/payment instructions while checkout is paused.
+  RewriteRule ^pay(?:\.html)?/?$ /contact?purpose=quote [R=302,L]
 
   # Force HTTPS
   RewriteCond %{HTTPS} off

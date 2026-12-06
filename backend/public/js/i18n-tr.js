@@ -1536,6 +1536,8 @@ window.__I18N_TR = {
     tenant_pay_btn: 'Aboneliği etkinleştir',
     tenant_paywall_title: 'Deneme bitti',
     tenant_paywall_body: 'Devam etmek için aboneliği etkinleştirin. Verileriniz saklanır.',
+    tenant_paywall_quote: 'Proforma fatura isteyin',
+    tenant_paywall_quote_body: 'Devam etmek için satış ekibinden proforma fatura isteyin. Online ödeme şu anda kapalıdır; panel verileriniz korunur.',
     tenant_paywall_suspended: 'Bu panel askıya alındı. WhatsApp’tan satışla konuşun.',
     tenant_paywall_pay: 'Kripto ile öde',
     tenant_paywall_wa: 'WhatsApp’tan yazın',
