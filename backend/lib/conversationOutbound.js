@@ -217,7 +217,8 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
             ? buildStaffVoiceIntroText(senderUser, isForwarded ? metadata.forwardedFrom : null)
             : null;
 
-    const msgMeta = metadata && typeof metadata === 'object' ? { ...metadata } : {};
+    // Correction receipts and provider identities are server-owned, never supplied by a sender.
+    const msgMeta = require('./messageActionPermissions').sanitizeOutboundMetadata(metadata);
     msgMeta.sendSource = 'crm_panel';
     if (waCaption && waCaption !== text) msgMeta.customerWaText = waCaption;
     if (voiceIntroLine) msgMeta.staffVoiceIntro = voiceIntroLine;
@@ -487,9 +488,11 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         const waId = gwRes?.data?.messageId;
         const updateFields = { status: 'sent' };
         if (waId) updateFields.whatsappId = waId;
+        updateFields.metadata = { ...(msg.metadata || {}), waSerializedId: gwRes?.data?.serializedId || null,
+            waNumberId: gwRes?.data?.viaNumberId || null };
         if (gwRes?.data?.viaTemplate) {
             updateFields.metadata = {
-                ...(msg.metadata || {}),
+                ...(updateFields.metadata || msg.metadata || {}),
                 sentViaTemplate: true,
                 templateName: payload.templateName || getOutboundTemplateName(connCfg),
             };

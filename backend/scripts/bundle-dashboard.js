@@ -39,6 +39,8 @@ function resolveBuildId() {
     }
     const cssPath = path.join(root, 'public/css/dashboard.css');
     if (fs.existsSync(cssPath)) hash.update(readNormalized(cssPath));
+    const messageActionsPath = path.join(root, 'public/js/modules/whatsapp-message-actions.js');
+    if (fs.existsSync(messageActionsPath)) hash.update(readNormalized(messageActionsPath));
     return hash.digest('hex').slice(0, 12);
 }
 

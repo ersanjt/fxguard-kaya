@@ -5951,6 +5951,14 @@
             }
         }
         /* ========== Kaya CRM chunk-03 | مکالمات، مشتریان، setupGlobalEventHandlers | docs/CODEBASE-MAP.md ========== */
+        if (window.KayaMessageActions) window.KayaMessageActions.configure({
+            api: apiFetch, lang: function() { return LANG; }, conversation: function() { return currentConvId; },
+            reload: loadMessages, toast: toast, refreshUser: async function() {
+                const response = await apiFetch('/api/auth/me');
+                if (response.ok && response.data) currentUser = response.data;
+                await loadUsers();
+            }
+        });
         function looksLikeEmbeddedMediaPayload(text) {
             var raw = String(text || '').trim();
             if (!raw) return false;
@@ -8763,6 +8771,9 @@
             const newMsgs = list.map(function(m) {
                 if (m.mediaData) m.mediaData = coerceMediaData(m.mediaData) || m.mediaData;
                 const isOut = m.direction === 'outgoing';
+                const messageActions = window.KayaMessageActions ? window.KayaMessageActions.render(m, {
+                    user: currentUser, conversationId: id, conversationName: currentConvDetail && currentConvDetail.customer && currentConvDetail.customer.name
+                }) : '';
                 const time = m.timestamp ? fmtTZ(m.timestamp, 'time') : '';
                 let senderLabel = '';
                 if (isOut) {
@@ -8906,7 +8917,7 @@
                                 '</button>' +
                                 '<a href="' + escapeHtml(mediaUrl) + '" target="_blank" rel="noopener noreferrer" class="msg-voice-toolbar-btn msg-voice-toolbar-dl" data-open="1" title="' + voiceDlTitle + '" aria-label="' + voiceDlTitle + '">' +
                                 '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
-                                '</a></div>')
+                                '</a>' + messageActions + '</div>')
                             : '';
                         var voicePlayerCore =
                             '<div class="msg-voice-player msg-voice-player--telegram" role="group" aria-label="' + escapeAttr(groupAria) + '" dir="ltr">' +
@@ -9008,7 +9019,7 @@
                 const msgWaExtra = voiceTgHideFooterTime ? ' msg-voice-footer-hide-time msg-voice-wa-msg' : '';
                 var contextBanner = buildMessageContextBanner(m, isOut);
                 var linkCard = m.hasMedia ? '' : buildLinkPreviewCard(m);
-                return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + saveBtn + forwardBtn + replyBtn + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
+                return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + saveBtn + forwardBtn + replyBtn + messageActions + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
             }).join('');
             if (loadOlder) {
                 // اضافه کردن پیام‌های قدیمی‌تر به ابتدای لیست با حفظ scroll position
@@ -14154,6 +14165,7 @@
                 });
                 html += '</div></div>';
             });
+            if (window.KayaMessageActions) html += window.KayaMessageActions.renderPermissions(u, currentUser);
             document.getElementById('userEditPerms').innerHTML = html;
             const btnDel = document.getElementById('btnUserDelete');
             if (btnDel) btnDel.style.display = (!isProtected && currentUser && currentUser.canDeleteUser && u.id !== (currentUser && currentUser.id)) ? '' : 'none';

@@ -97,9 +97,10 @@ function getDefaults(role) {
  * ادمین اصلی پنل (MAIN_ADMIN_EMAIL) و مالک (owner) همیشه دسترسی کامل دارند.
  */
 function getPermissions(user) {
-    if (!user) return getDefaults('agent');
-    if (isMainAdmin(user)) return getDefaults('owner');
-    if (user.role === 'owner') return getDefaults('owner'); // مالک همیشه دسترسی کامل
+    const messageActions = require('./messageActionPermissions');
+    if (!user) return messageActions.resolve(null, getDefaults('agent'));
+    if (isMainAdmin(user)) return messageActions.resolve(user, getDefaults('owner'));
+    if (user.role === 'owner') return messageActions.resolve(user, getDefaults('owner'));
     const role = user.role || 'agent';
     const defaults = getDefaults(role);
     const overrides = user.permissions && typeof user.permissions === 'object' ? user.permissions : {};
@@ -119,7 +120,7 @@ function getPermissions(user) {
     if (overrides[BULK_MESSAGING_KEY] !== undefined) {
         resolved[BULK_MESSAGING_KEY] = !!overrides[BULK_MESSAGING_KEY];
     }
-    return resolved;
+    return messageActions.resolve(user, resolved);
 }
 
 function canAccess(user, section) {

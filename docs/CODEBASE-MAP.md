@@ -295,3 +295,7 @@ gateway/
 ## هویت ایمیل چندسازمانی
 
 `services/mailIdentity.js` هویت، فرستنده و لینک‌های همان سازمان را تعیین می‌کند؛ `services/platformMail.js` پیام راه‌اندازی FXGuard را فقط به مالک/مدیر واقعی همان پنل می‌فرستد. SMTP مشتری به سکو fallback نمی‌شود. راهنما: `docs/MAIL-IDENTITY-POLICY-FA.md`؛ تست: `tests/mail-identity.test.js`.
+
+## اصلاح پیام واتساپ و دسترسی مستقل
+
+`backend/services/whatsappMessageActions.js` و `backend/routes/whatsappMessageActions.js`: کنترل مجوز، سازمان، نویسنده، زمان، ثبت امن و پیگیری نتیجه. `backend/lib/messageActionPermissions.js` و `backend/routes/messageActionPermissions.js`: مجوزهای صریح و قابل لغو توسط مدیر سیستم. `gateway/src/messageActions.js`: اجرای QR با رسید پایدار و بدون fallback حذف محلی. رابط: `backend/public/js/modules/whatsapp-message-actions.js` با اتصال در chunk-03 و chunk-05. راهنما: `docs/WHATSAPP-MESSAGE-ACTIONS-FA.md`.

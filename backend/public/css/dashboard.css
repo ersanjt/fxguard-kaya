@@ -9907,3 +9907,14 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
 @media (max-width: 768px) {
     .conv-filter-summary { max-width: 7rem; }
 }
+/* WhatsApp message actions: visible labels and an accessible confirmation dialog. */
+.wa-message-action { border: 1px solid currentColor; border-radius: 6px; padding: 4px 7px; background: transparent; color: inherit; cursor: pointer; font: inherit; min-height: 32px; }
+.wa-message-state { font-size: 0.72rem; opacity: 0.8; }
+.wa-message-dialog { width: min(540px, calc(100vw - 24px)); max-height: 85vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 14px; padding: 22px; background: var(--bg-card, #16222e); color: var(--text-primary, #fff); font-family: var(--font, sans-serif); }
+.wa-message-dialog::backdrop { background: rgba(0,0,0,0.65); }
+.wa-message-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 150px; overflow-y: auto; padding: 12px; background: var(--bg-secondary, #101820); border-radius: 8px; font-family: inherit; }
+.wa-message-dialog textarea { box-sizing: border-box; width: 100%; resize: vertical; font: inherit; padding: 10px; }
+.wa-action-buttons { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 18px; }
+.wa-action-buttons button { min-height: 44px; padding: 10px 16px; }
+.wa-action-result { color: var(--text-primary); overflow-wrap: anywhere; }
+.wa-action-grants p { font-size: 0.85rem; line-height: 1.7; }
