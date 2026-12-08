@@ -9892,3 +9892,18 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
 }
 
 .conv-filters-body .conv-quick-tabs-head { display: none !important; }
+/* Per-user filter disclosure: compact selected-filter summary. */
+.conv-filter-summary {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline-start: 6px;
+    border-inline-start: 1px solid currentColor;
+    font-weight: 400;
+    font-size: 0.75rem;
+}
+.conv-filter-summary[hidden] { display: none !important; }
+@media (max-width: 768px) {
+    .conv-filter-summary { max-width: 7rem; }
+}
