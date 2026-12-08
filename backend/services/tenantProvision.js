@@ -30,7 +30,18 @@ const {
     LEGACY_SKILLS,
 } = require('../lib/tenantSkills');
 
-async function provisionSelfServeTenant(input, env) {
+let signupQueue = Promise.resolve();
+
+function provisionSelfServeTenant(input, env) {
+    const create = () => createSelfServeTenant(input, env);
+    if (models.sequelize.getDialect() !== 'sqlite') return create();
+    // SQLite has one writer; also prevents overlapping transactions on :memory:.
+    const result = signupQueue.then(create);
+    signupQueue = result.catch(() => {});
+    return result;
+}
+
+async function createSelfServeTenant(input, env) {
     const src = env || process.env;
     const slug = normalizeSlug(input && input.slug);
     const err = slugError(slug);
@@ -84,91 +95,94 @@ async function provisionSelfServeTenant(input, env) {
     const panelKey = panelKeyForSlug(slug);
     const days = trialDays(src);
     const trialEndsAt = trialEndsAtFromNow(days);
+    const language = ['fa', 'en', 'tr'].includes(input && input.language) ? input.language : 'fa';
 
-    const tenant = await Tenant.create({
-        slug,
-        name: companyName,
-        status: 'trial',
-        planTier: 'start',
-        trialEndsAt,
-        panelKey,
-        customDomain: null,
-        industry,
-        enabledSkills: JSON.stringify(enabledSkills),
-    });
-
-    const shaped = {
-        id: tenant.id,
-        slug: tenant.slug,
-        name: tenant.name,
-        status: tenant.status,
-        planTier: tenant.planTier,
-        trialEndsAt: tenant.trialEndsAt,
-        panelKey: tenant.panelKey,
-        customDomain: null,
-        isPlatform: false,
-        industry,
-        enabledSkills,
-    };
-
-    let ownerUser = null;
-    await runWithTenant(shaped, async () => {
-        await PanelSetting.create({
-            id: panelKey,
-            siteName: companyName,
-            loginTitle: companyName,
-            pageTitle: companyName,
-            footerText: companyName,
-            showFooter: true,
-            planTier: 'start',
-            languageMode: 'trilingual',
-            defaultLanguage: 'fa',
-        });
-
-        await WhatsappConnection.create({
-            id: panelKey,
-            connectionMode: 'cloud',
-            cloudEnabled: true,
-            gatewayEnabled: false,
-        });
-
-        try {
-            await WhatsappConfig.create({ id: panelKey });
-        } catch (_) {}
-
-        const branch = await Branch.create({
+    const options = models.sequelize.getDialect() === 'sqlite' ? { type: 'IMMEDIATE' } : {};
+    const { tenant, ownerUser } = await models.sequelize.transaction(options, async (transaction) => {
+        const tenant = await Tenant.create({
+            slug,
             name: companyName,
-            city: '',
-            country: '',
-            isActive: true,
-        });
+            status: 'trial',
+            planTier: 'start',
+            trialEndsAt,
+            panelKey,
+            customDomain: null,
+            industry,
+            enabledSkills: JSON.stringify(enabledSkills),
+        }, { transaction });
 
-        let defaultDeptId = null;
-        for (const dept of DEFAULT_DEPARTMENTS) {
-            const row = await Department.create({
-                name: dept.name,
-                description: dept.description,
-                keywords: dept.keywords,
-                color: dept.color,
-                isDefault: !!dept.isDefault,
+        const shaped = {
+            id: tenant.id,
+            slug: tenant.slug,
+            name: tenant.name,
+            status: tenant.status,
+            planTier: tenant.planTier,
+            trialEndsAt: tenant.trialEndsAt,
+            panelKey: tenant.panelKey,
+            customDomain: null,
+            isPlatform: false,
+            industry,
+            enabledSkills,
+        };
+
+        let ownerUser = null;
+        await runWithTenant(shaped, async () => {
+            await PanelSetting.create({
+                id: panelKey,
+                siteName: companyName,
+                loginTitle: companyName,
+                pageTitle: companyName,
+                footerText: companyName,
+                showFooter: true,
+                planTier: 'start',
+                languageMode: 'trilingual',
+                defaultLanguage: language,
+            }, { transaction });
+
+            await WhatsappConnection.create({
+                id: panelKey,
+                connectionMode: 'cloud',
+                cloudEnabled: true,
+                gatewayEnabled: false,
+            }, { transaction });
+
+            await WhatsappConfig.create({ id: panelKey }, { transaction });
+
+            const branch = await Branch.create({
+                name: companyName,
+                city: '',
+                country: '',
                 isActive: true,
-                branchId: branch.id,
-            });
-            if (dept.isDefault) defaultDeptId = row.id;
-        }
+            }, { transaction });
 
-        const owner = await User.create({
-            name: ownerName,
-            username: null,
-            email,
-            password,
-            role: 'owner',
-            branchId: branch.id,
-            departmentId: defaultDeptId,
-            isActive: true,
-            tenantId: tenant.id,
+            let defaultDeptId = null;
+            for (const dept of DEFAULT_DEPARTMENTS) {
+                const row = await Department.create({
+                    name: dept.name,
+                    description: dept.description,
+                    keywords: dept.keywords,
+                    color: dept.color,
+                    isDefault: !!dept.isDefault,
+                    isActive: true,
+                    branchId: branch.id,
+                }, { transaction });
+                if (dept.isDefault) defaultDeptId = row.id;
+            }
+
+            const owner = await User.create({
+                name: ownerName,
+                username: null,
+                email,
+                password,
+                role: 'owner',
+                branchId: branch.id,
+                departmentId: defaultDeptId,
+                isActive: true,
+                tenantId: tenant.id,
+            }, { transaction });
+            ownerUser = owner;
         });
-        ownerUser = owner;
+        return { tenant, ownerUser };
     });
 
     invalidatePlanCache();

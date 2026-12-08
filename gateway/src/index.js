@@ -2163,6 +2163,12 @@ async function stopWhatsApp() {
 // ==================== API Endpoints ====================
 // All /api/* (except /test) require secret when GATEWAY_API_SECRET is set
 app.use('/api/', requireGatewaySecret);
+require('./messageActions').registerMessageActions(app, {
+    getClient: () => client,
+    isReady: isWhatsAppUsable,
+    resolveChatId: resolveOutboundChatId,
+    receiptDir: path.join(getWhatsAppSessionPath(), 'message-action-receipts'),
+});
 
 // /api/status: بدون await Redis — همیشه سریع پاسخ بده؛ در صورت auth_failure پیام خطا برگردانده می‌شود
 app.get('/api/status', async (req, res) => {
@@ -2422,7 +2428,12 @@ app.post('/api/send-message', sendRateLimitMiddleware, async (req, res) => {
             messageId: sentMsg?.id?.id,
             hasMedia: !!media,
         });
-        return res.json({ success: true, messageId: sentMsg?.id?.id, chatId });
+        return res.json({
+            success: true,
+            messageId: sentMsg?.id?.id,
+            serializedId: sentMsg?.id?._serialized,
+            chatId,
+        });
     } catch (error) {
         let status = error?.statusCode || 500;
         let errMsg = formatGatewayError(error);

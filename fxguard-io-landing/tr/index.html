@@ -13,7 +13,7 @@
     })();
     </script>
 
-    
+
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
     <title>İşletme WhatsApp paneli | döviz, klinik ve ekipler | FXGuard</title>
     <meta name="description" content="Şirket gelen kutusu, müşteri kaydı, roller ve 2FA. Döviz bürosu kuru aynı ekranda verir. Klinik hasta kaydı alır. 14 gün deneme, kart yok. Aylık 49$’dan.">
@@ -156,7 +156,7 @@
       "@id": "https://fxguard.io/#website",
       "url": "https://fxguard.io",
       "name": "FXGuard",
-      "description": "WhatsApp CRM for exchange, remittance and finance desks: FX rates on the same panel as the chat, company-owned customer book, roles and branches. Hosted Cloud, self-hosted license, or managed dedicated.",
+      "description": "Business WhatsApp CRM with an organization-specific brand, shared inbox, customer history and roles. Optional industry modules, hosted Cloud, self-hosted license or managed dedicated.",
       "inLanguage": [
         "en",
         "fa",
@@ -388,7 +388,7 @@
     <link rel="dns-prefetch" href="https://wa.me">
     <link rel="preload" as="image" href="/images/Desktop-Dashboard.png" fetchpriority="high">
     <link rel="preload" as="script" href="/js/pages-i18n.js?v=20261030b">
-    <link rel="preload" as="script" href="/js/landing.js?v=20261111d">
+    <link rel="preload" as="script" href="/js/landing.js?v=brand20261206">
     <link rel="preload" as="script" href="/js/site-yield.js?v=20261030b">
     <noscript></noscript>
     <link rel="dns-prefetch" href="https://app.fxguard.io">
@@ -400,10 +400,10 @@
     <link href="/css/fonts.css?v=20261030a" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="/css/fonts.css?v=20261030a" rel="stylesheet"></noscript>
     <link rel="stylesheet" href="/css/style.css?v=20260819">
-    <link rel="stylesheet" href="/css/landing.css?v=20261030b">
+    <link rel="stylesheet" href="/css/landing.css?v=brand20261206">
     <link rel="stylesheet" href="/css/seo-pages.css?v=20261030b">
     <link rel="stylesheet" href="/css/blog.css?v=20260901c">
-    <link rel="stylesheet" href="/css/home-refresh.css?v=20261030b">
+    <link rel="stylesheet" href="/css/home-refresh.css?v=brand20261206">
 </head>
 <body>
     <svg id="fx-icon-sprite" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" aria-hidden="true" focusable="false" style="position:absolute;width:0;height:0;overflow:hidden">
@@ -693,7 +693,7 @@
                     <p class="hero-desc" data-i18n="hero_desc">Her kuruluşun ayrı paneli vardır: ortak gelen kutusu, müşteri kaydı, roller ve 2FA. Döviz bürosu kuru aynı ekranda verir. Klinik, acente, fabrika, dağıtım ve emlak aynı denemeyle başlar.</p>
                     <div class="hero-btns">
                         <a href="https://wa.me/905010676486" class="btn btn-wa btn-lg js-wa-link" data-wa="demo" target="_blank" rel="noopener" data-i18n="hero_cta_demo_wa">WhatsApp’tan satın al</a>
-                        <a href="https://app.fxguard.io/signup" class="btn btn-primary btn-lg" data-i18n="hero_cta_signup">14 gün ücretsiz</a>
+                        <a href="/contact?purpose=demo" class="btn btn-primary btn-lg" data-i18n="sales_request_demo">Demo talep edin</a>
                         <a href="/live-demo" class="btn btn-outline btn-lg" data-i18n="hero_cta_demo">Paneli gör</a>
                         <a href="/tr/pricing/" data-no-lang class="btn btn-outline btn-lg" data-i18n="hero_cta_packages">Fiyatlar</a>
                     </div>
@@ -724,8 +724,10 @@
             </div>
         </section>
 
-        
 
+
+
+        <section class="section white-label-section" id="your-brand" aria-labelledby="your-brand-heading"><div class="container"><div class="section-header"><h2 id="your-brand-heading" data-i18n="wl_title">İşletmeniz. Markanız. Çalışma alanınız.</h2><p data-i18n="wl_intro">FXGuard yazılımı sağlar. Her işletme kendi kimliğiyle kendi panelini kullanır.</p></div><div class="industry-grid"><article class="industry-card"><h3 data-i18n="wl_brand_title">Adınız ve logonuz</h3><p data-i18n="wl_brand_desc">Çalışanlar işletmenizin adını, logosunu ve giriş sayfasını görür.</p></article><article class="industry-card"><h3 data-i18n="wl_mail_title">İşletmenizden e-posta</h3><p data-i18n="wl_mail_desc">Personel ve müşteri bildirimleri için doğrulanmış işletme posta kutunuzu bağlayın. FXGuard hizmet mesajları yalnızca panel yöneticilerinize gider.</p></article><article class="industry-card"><h3 data-i18n="wl_data_title">Ayrı kuruluşlar</h3><p data-i18n="wl_data_desc">Her kuruluşun kendi kullanıcıları, rolleri ve müşteri kayıtları vardır.</p></article></div><div class="white-label-actions"><a class="btn btn-primary" href="/contact?purpose=demo&amp;lang=tr" data-i18n="wl_demo">Demo talep edin</a><a class="btn btn-outline" href="/contact?purpose=quote&amp;lang=tr" data-i18n="wl_quote">Yazılı teklif isteyin</a></div></div></section>
 
         <section class="section reveal industries-section" id="industries" aria-labelledby="industries-heading">
             <div class="container">
@@ -738,43 +740,43 @@
                         <p class="industry-kicker" data-i18n="ind_ex_kicker">Canlı — döviz bürosu</p>
                         <h3 data-i18n="ind_ex_title">Döviz bürosu</h3>
                         <p data-i18n="ind_ex_desc">Kur, grafik ve döviz hizmetleri sohbetin yanında. Şubeler, roller ve markanıza özel personel girişi.</p>
-                        <a class="btn btn-primary" href="https://app.fxguard.io/signup?industry=exchange" data-i18n="ind_ex_cta">Döviz denemesi</a>
+                        <a class="btn btn-primary" href="/contact?industry=exchange&purpose=demo" data-i18n="sales_request_demo">Demo talep edin</a>
                     </article>
                     <article class="industry-card">
                         <p class="industry-kicker" data-i18n="ind_he_kicker">Canlı — klinik</p>
                         <h3 data-i18n="ind_he_title">Hastane, klinik ve sağlık turizmi</h3>
                         <p data-i18n="ind_he_desc">Hasta kaydı, doktor, randevu ve tedavi paketleri, ortak WhatsApp gelen kutusunun üzerinde.</p>
-                        <a class="btn btn-outline" href="https://app.fxguard.io/signup?industry=health" data-i18n="ind_he_cta">Klinik denemesi</a>
+                        <a class="btn btn-outline" href="/contact?industry=health&purpose=demo" data-i18n="sales_request_demo">Demo talep edin</a>
                     </article>
                     <article class="industry-card">
                         <p class="industry-kicker" data-i18n="ind_tr_kicker">Gelen kutusu hazır</p>
                         <h3 data-i18n="ind_tr_title">Seyahat ve turizm</h3>
                         <p data-i18n="ind_tr_desc">Yolcular, takip ve şirket gelen kutusu. Tur, bilet ve vize modülleri yol haritasında.</p>
-                        <a class="btn btn-outline" href="https://app.fxguard.io/signup?industry=travel" data-i18n="ind_tr_cta">Acente denemesi</a>
+                        <a class="btn btn-outline" href="/contact?industry=travel&purpose=demo" data-i18n="sales_request_demo">Demo talep edin</a>
                     </article>
                     <article class="industry-card">
                         <p class="industry-kicker" data-i18n="ind_mf_kicker">Gelen kutusu hazır</p>
                         <h3 data-i18n="ind_mf_title">Fabrika ve üretim</h3>
                         <p data-i18n="ind_mf_desc">Alıcılar ve ortak masa. Katalog, sipariş ve stok yol haritasında.</p>
-                        <a class="btn btn-outline" href="https://app.fxguard.io/signup?industry=manufacturing" data-i18n="ind_mf_cta">Fabrika denemesi</a>
+                        <a class="btn btn-outline" href="/contact?industry=manufacturing&purpose=demo" data-i18n="sales_request_demo">Demo talep edin</a>
                     </article>
                     <article class="industry-card">
                         <p class="industry-kicker" data-i18n="ind_fd_kicker">Gelen kutusu hazır</p>
                         <h3 data-i18n="ind_fd_title">Gıda dağıtımı</h3>
                         <p data-i18n="ind_fd_desc">Bayiler, şubeler ve şirket WhatsApp’ı. Rota ve stok yol haritasında.</p>
-                        <a class="btn btn-outline" href="https://app.fxguard.io/signup?industry=food_distribution" data-i18n="ind_fd_cta">Dağıtım denemesi</a>
+                        <a class="btn btn-outline" href="/contact?industry=food_distribution&purpose=demo" data-i18n="sales_request_demo">Demo talep edin</a>
                     </article>
                     <article class="industry-card">
                         <p class="industry-kicker" data-i18n="ind_re_kicker">Gelen kutusu hazır</p>
                         <h3 data-i18n="ind_re_title">Emlak ve inşaat</h3>
                         <p data-i18n="ind_re_desc">Müşteri adayları ve takip şirket numarasında. İlan ve yer ziyareti yol haritasında.</p>
-                        <a class="btn btn-outline" href="https://app.fxguard.io/signup?industry=real_estate" data-i18n="ind_re_cta">Emlak denemesi</a>
+                        <a class="btn btn-outline" href="/contact?industry=real_estate&purpose=demo" data-i18n="sales_request_demo">Demo talep edin</a>
                     </article>
                     <article class="industry-card">
                         <p class="industry-kicker" data-i18n="ind_gn_kicker">Diğer ekipler</p>
                         <h3 data-i18n="ind_gn_title">Diğer işletmeler</h3>
                         <p data-i18n="ind_gn_desc">Tam çekirdek: gelen kutusu, müşteri, roller, görevler, talepler ve şubeler.</p>
-                        <a class="btn btn-outline" href="https://app.fxguard.io/signup?industry=general" data-i18n="ind_gn_cta">Denemeyi başlat</a>
+                        <a class="btn btn-outline" href="/contact?industry=general&purpose=demo" data-i18n="sales_request_demo">Demo talep edin</a>
                     </article>
                 </div>
                 <p class="industry-note"><span data-i18n="ind_note">14 gün deneme. Paneli oluşturmak kart istemez. Her kuruluşun kendi girişi vardır.</span> <a href="https://app.fxguard.io/login" data-i18n="ind_login">Paneliniz var mı? Personel girişi</a></p>
@@ -984,7 +986,7 @@
                     </ol>
                     <p class="demo-note" data-i18n="demo_note">Do not enter real customer secrets in any shared environment. For a live line, book a session.</p>
                     <div class="demo-actions">
-                        <a href="https://app.fxguard.io/signup" class="btn btn-primary btn-lg" data-i18n="hero_cta_signup">Start 14-day trial</a>
+                        <a href="/contact?purpose=demo" class="btn btn-primary btn-lg" data-i18n="sales_request_demo">Demo talep edin</a>
                         <a href="https://wa.me/905010676486" class="btn btn-outline btn-lg js-wa-link" data-wa="demo" target="_blank" rel="noopener" data-i18n="demo_cta">Book a guided demo on WhatsApp</a>
                     </div>
                 </div>
@@ -1607,7 +1609,7 @@
                             <select id="purpose" name="purpose" required>
                                 <option value="" data-i18n="form_purpose_placeholder">Select...</option>
                                 <option value="demo" data-i18n="form_purpose_demo">Guided demo</option>
-                                <option value="trial" data-i18n="form_purpose_trial">7-day own-number trial</option>
+                                <option value="trial" data-i18n="form_purpose_trial">14-day own-number trial</option>
                                 <option value="purchase" data-i18n="form_purpose_cloud">Cloud Start (self-serve)</option>
                                 <option value="quote" data-i18n="form_purpose_quote">Commercial quote / invoice</option>
                                 <option value="license" data-i18n="form_purpose_license">Self-hosted license</option>
@@ -1684,7 +1686,7 @@
                     <h2 data-i18n="cta_title">Ready to run the money desk on one company WhatsApp panel?</h2>
                     <p data-i18n="cta_desc">Cloud Start $49/mo inbox. Business from $249 with the FX pack. Channel path stated honestly.</p>
                                         <div class="cta-btns">
-                        <a href="https://app.fxguard.io/signup" class="btn btn-primary" data-i18n="hero_cta_signup">14 gün ücretsiz</a>
+                        <a href="/contact?purpose=demo" class="btn btn-primary" data-i18n="sales_request_demo">Demo talep edin</a>
                         <a href="https://wa.me/905010676486" class="btn btn-wa js-wa-link" data-wa="demo" target="_blank" rel="noopener" data-i18n="hero_cta_demo_wa">Book demo on WhatsApp</a>
                         <a href="/tr/pricing/" data-no-lang class="btn btn-outline-light" data-i18n="path_cloud_cta">Cloud Start details</a>
                         <a href="#contact-form" class="btn btn-ghost" data-i18n="cta_form">Contact Sales</a>
@@ -1701,8 +1703,8 @@
         <img class="logo-icon" src="/images/logo.svg?v=20260928h" width="36" height="36" alt="" />
         <span data-i18n="logo">FXGuard</span>
       </a>
-      <p data-i18n="footer_about">FXGuard is a WhatsApp CRM for exchange, remittance and finance desks: one company number, FX rates on the same panel as the chat, customer book stays with the business.</p>
-      <p class="footer-who" data-i18n="footer_who">Primary: exchange, remittance, finance. Other teams can run Cloud Start without the FX pack.</p>
+      <p data-i18n="footer_about">FXGuard işletme yazılımı sunar: ortak WhatsApp gelen kutusu, müşteri geçmişi ve ekibinizin iş akışları; sektörünüze uygun modüllerle.</p>
+      <p class="footer-who" data-i18n="footer_who">Kuruluşunuz, markanız ve işletmenizin e-postası.</p>
       <p class="footer-trust" data-i18n="footer_trust">Optional OpenAI first-replies (your key) · staff close the deal · 7-day money-back on first Cloud Start month</p>
       <p class="footer-markets" data-i18n="footer_markets">Turkey · UAE · Russia · Europe</p>
       <nav class="footer-market-links" aria-label="Markets">
@@ -1767,10 +1769,10 @@
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
         <span data-i18n="footer_ssl">Encrypted HTTPS connection (TLS)</span>
       </p>
-      <p class="footer-secure-pay" data-i18n="footer_secure_pay">Cards in Turkey are processed by iyzico, a payment institution licensed by the Central Bank of the Republic of Türkiye (TCMB). International orders: Paddle, Merchant of Record. We never see or store card details.</p>
+      <p class="footer-secure-pay" data-i18n="sales_quote_notice">Satış demo ve yazılı teklifle yapılır. Online ödeme şu anda kapalıdır.</p>
       <!-- ETBİS: after registering at etbis.ticaret.gov.tr, paste the official QR badge snippet here (only that badge; no other public-body logos). -->
     </div>
-    <p class="footer-payments"><img src="/images/payments/iyzico-logo-band-white.svg" width="342" height="24" alt="iyzico ile Öde · Mastercard · Visa · American Express · Troy" loading="lazy"></p>
+
   </div>
 </footer>
 <div class="sticky-buy" id="stickyBuy" role="region" data-i18n-aria="sticky_aria" aria-label="Demo, Cloud Start or quote">
@@ -1782,8 +1784,8 @@
   </div>
 </div>
 <script src="/js/pages-i18n.js?v=20261030b" defer></script>
-<script src="/js/gtm-i18n.js?v=20261111c" defer></script>
-<script src="/js/landing.js?v=20261111d" defer></script>
+<script src="/js/gtm-i18n.js?v=brand20261206" defer></script>
+<script src="/js/landing.js?v=brand20261206" defer></script>
 <script src="/js/site-yield.js?v=20261030b" defer></script>
 </body>
 </html>

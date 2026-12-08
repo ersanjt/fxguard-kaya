@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="KAYA">
     <link rel="manifest" href="/manifest.json">
     <meta name="description" content="پورتال کارکنان کایا — ورود از سراسر دنیا، مدیریت مکالمات واتساپ و نظارت">
-    <meta name="crm-build" content="99f62dddf69d">
+    <meta name="crm-build" content="5eda493287a7">
     <title>پورتال کارکنان کایا | KAYA</title>
     <link rel="icon" id="favicon" type="image/png" href="/brand/kaya-favicon-32.png?v=2">
     <link rel="apple-touch-icon" id="appleTouchIcon" href="/brand/kaya-apple-touch.png?v=2">
@@ -20,8 +20,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="/css/dashboard.css?v=99f62dddf69d">
-    <script src="/js/modules/dashboard-login-bootstrap.js?v=99f62dddf69d" charset="utf-8"></script>
+    <link rel="stylesheet" href="/css/dashboard.css?v=5eda493287a7">
+    <script src="/js/modules/dashboard-login-bootstrap.js?v=5eda493287a7" charset="utf-8"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -293,6 +293,7 @@
                     <p id="tenantPaywallCryptoMsg" class="tenant-paywall-crypto-msg" hidden role="status"></p>
                 </div>
                 <div class="tenant-paywall-actions">
+                    <a class="btn-primary" id="btnTenantPaywallQuote" href="https://fxguard.io/contact?purpose=quote" data-i18n="tenant_paywall_quote" hidden>درخواست پیش‌فاکتور</a>
                     <button type="button" class="btn-primary" id="btnTenantPaywallCheckout" data-i18n="tenant_paywall_pay">فعال‌سازی اشتراک</button>
                     <button type="button" class="btn-secondary" id="btnTenantPaywallClaim" hidden data-i18n="tenant_paywall_claim">ثبت TXID و فعال‌سازی</button>
                     <button type="button" class="btn-secondary" id="btnTenantPaywallWa" data-i18n="tenant_paywall_wa">گفتگو در واتساپ</button>
@@ -455,10 +456,12 @@
                                 <span class="conv-search-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></span>
                                 <input type="text" id="convSearch" data-i18n-ph="conv_search_ph" data-i18n-aria-label="conv_search_aria" placeholder="جستجو نام یا شماره مشتری..." aria-label="جستجو نام یا شماره مشتری" class="conv-filter-input conv-search-input">
                             </div>
-                            <button type="button" class="conv-more-filters-btn" id="convFilterToggle" aria-expanded="false" data-i18n-title="more_filters" title="فیلترهای بیشتر">
+                            <button type="button" class="conv-more-filters-btn" id="convFilterToggle" aria-expanded="false" aria-controls="convQuickTabsBar convAdvancedFilters" data-i18n-title="more_filters" title="فیلترهای بیشتر">
                                 <svg class="conv-more-filters-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                                 <span class="conv-more-filters-label" data-i18n="more_filters">فیلترهای بیشتر</span>
+                                <span class="conv-filter-summary" id="convFilterSummary" aria-live="polite" hidden></span>
                                 <span class="conv-filter-active-dot" id="convFilterActiveDot" hidden></span>
+                                <svg class="conv-filters-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
                         <div class="conv-quick-tabs-bar" id="convQuickTabsBar">
@@ -4836,11 +4839,11 @@
         </div>
     </div>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/modules/constants.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/modules/utils.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/modules/api-client.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/modules/clinic-ui.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/i18n-fa.js?v=99f62dddf69d" charset="utf-8"></script>
+    <script src="/js/modules/constants.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/modules/utils.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/modules/api-client.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/modules/clinic-ui.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/i18n-fa.js?v=5eda493287a7" charset="utf-8"></script>
     <div id="onboardingTourModal" class="modal-overlay onboarding-tour-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="onboardingTourTitle">
         <div class="modal-box onboarding-tour-box" dir="auto">
             <div class="onboarding-tour-header">
@@ -4867,11 +4870,12 @@
         </div>
     </div>
 
-    <script src="/js/i18n-en.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/i18n-tr.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/i18n-engine.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/modules/dashboard-i18n.js?v=99f62dddf69d" charset="utf-8"></script>
-    <script src="/js/dashboard.js?v=99f62dddf69d" charset="utf-8"></script>
+    <script src="/js/i18n-en.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/i18n-tr.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/i18n-engine.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/modules/dashboard-i18n.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/modules/whatsapp-message-actions.js?v=5eda493287a7" charset="utf-8"></script>
+    <script src="/js/dashboard.js?v=5eda493287a7" charset="utf-8"></script>
     <script>
     (function () {
         if (typeof window.showPage === 'function') return;

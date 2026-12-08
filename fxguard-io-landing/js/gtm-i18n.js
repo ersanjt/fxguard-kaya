@@ -194,7 +194,7 @@
       demo_step2: 'Optional trial: connect your WhatsApp, then disconnect it',
       demo_step3: 'Cloud Start self-serve, or a written quote for Business / license',
       demo_cta: 'Book a guided demo on WhatsApp',
-      demo_trial: 'Ask for a 7-day own-number trial',
+      demo_trial: 'Ask for a 14-day own-number trial',
       demo_note: 'Do not enter real customer secrets in any shared environment. For a live line, book a session.',
       features_title: 'Built for money desks on WhatsApp',
       features_sub: 'FX rates on the same panel as the chat. Inbox is included — it is not why you pick us over Wati or respond.io.',
@@ -389,7 +389,7 @@
       contact_license: 'License from $4,000',
       contact_managed: 'Managed from $800',
       form_purpose_demo: 'Guided demo',
-      form_purpose_trial: '7-day own-number trial',
+      form_purpose_trial: '14-day own-number trial',
       form_purpose_cloud: 'Cloud Start (self-serve)',
       form_purpose_quote: 'Commercial quote / invoice',
       form_purpose_license: 'Self-hosted license',
@@ -454,7 +454,7 @@
       wa_msg_license: 'Hi, I want a written quote for FXGuard Self-hosted License (from $4000 one-time).',
       wa_msg_managed: 'Hi, I want a written quote for FXGuard Managed Dedicated (from $800/mo).',
       wa_msg_demo: 'Hi, I want a 10-minute guided demo of FXGuard (rates, inbox, roles, branches).',
-      wa_msg_trial: 'Hi, I want a 7-day own-number trial of FXGuard.',
+      wa_msg_trial: 'Hi, I want a 14-day own-number trial of FXGuard.',
       wa_msg_general: 'Hi, I want FXGuard WhatsApp CRM for an exchange / remittance / finance desk (rates module).',
       wa_msg_accounting: 'Hi FXGuard — I tried the Accounting demo (demo-accounting.fxguard.io) and want a quote. Separate product from WhatsApp CRM.',
       footer_about: 'FXGuard is a WhatsApp CRM for exchange, remittance and finance desks: one company number, FX rates on the same panel as the chat, customer book stays with the business.',
@@ -505,7 +505,7 @@
       products_acc_b2: 'Separate product — not bundled with $49 Cloud Start',
       products_acc_b3: 'Public demo at demo-accounting.fxguard.io',
       seo_open_demo: 'Book guided demo',
-      post_demo_excerpt: 'Book a 10-minute guided session or a 7-day own-number trial — we do not publish a shared public password here.',
+      post_demo_excerpt: 'Book a 10-minute guided session or a 14-day own-number trial — we do not publish a shared public password here.',
       post_price_excerpt: 'Cloud Start $49 (capped). Business from $249. License from $4,000. Managed from $800/mo.',
       post_price_title: 'WhatsApp CRM pricing: $49 is a small desk, not unlimited Enterprise',
       form_ph_name: 'Your name',
@@ -794,7 +794,7 @@
       demo_step2: 'آزمایش اختیاری: واتساپ را وصل کنید، بعد قطع کنید',
       demo_step3: 'Cloud Start، یا پیش‌فاکتور برای Business و مجوز نصب',
       demo_cta: 'رزرو دمو در واتساپ',
-      demo_trial: 'آزمایش ۷روزه با شماره خودتان',
+      demo_trial: 'آزمایش ۱۴روزه با شماره خودتان',
       demo_note: 'رمز یا دادهٔ واقعی مشتری را وارد نکنید. برای خط زنده جلسه رزرو کنید.',
       features_title: 'ساخته‌شده برای صرافی و حواله روی واتساپ',
       features_sub: 'نرخ ارز روی همان پنل چت. صندوق پیام شامل است — دلیل انتخاب ما در برابر Wati یا respond.io نیست.',
@@ -946,7 +946,7 @@
       contact_demo: 'دمو با هماهنگی',
       contact_cloud: 'Cloud Start ۴۹ دلار',
       form_purpose_demo: 'دمو با هماهنگی',
-      form_purpose_trial: 'آزمایش ۷روزه با شماره خودتان',
+      form_purpose_trial: 'آزمایش ۱۴روزه با شماره خودتان',
       form_purpose_cloud: 'Cloud Start (خرید مستقیم)',
       form_purpose_quote: 'استعلام تجاری / فاکتور',
       cta_title: 'آماده‌اید شعبه را از یک پنل واتساپ سازمانی اداره کنید؟',
@@ -1082,7 +1082,7 @@
       crm_start_p: 'شروع: ۱ شعبه، ۳ نفر، صندوق پیام و درخواست و پیگیری — بدون ماژول نرخ. Business نرخ و کاربر و شعبه بیشتر. مجوز نصب و اداره توسط ما از کف اعلام‌شده. حسابداری و وبسایت صرافی محصول جداست.',
       crm_faq_h2: 'سوال محصول',
       crm_faq_q1: 'رمز دموی مشترک عمومی هست؟',
-      crm_faq_a1: 'نه. دمو با هماهنگی ۱۰ دقیقه‌ای یا آزمایش ۷روزه با شماره خودتان. جزئیات در صفحه دمو.',
+      crm_faq_a1: 'نه. دمو با هماهنگی ۱۰ دقیقه‌ای یا آزمایش ۱۴روزه با شماره خودتان. جزئیات در صفحه دمو.',
       demo_why_h2: 'چرا رمز مشترک منتشر نمی‌کنیم',
       demo_why_p: 'ورود عمومی دادهٔ آزمایشی درهم می‌آورد و پنل شبیه شعبه شما نیست. جلسه رزروشده نرخ و نقش و شعبه را روی محیط تمیز نشان می‌دهد. آزمایش ۷روزه شماره شماست، بعد قطع می‌کنید.',
       demo_faq_h2: 'سؤال دمو',
@@ -1860,9 +1860,9 @@
       crm_start_p: 'البدء: فرع واحد و3 موظفين وصندوق/تذاكر/مهام — بلا وحدة أسعار. الأعمال تضيف الأسعار والمقاعد والفروع. الترخيص والمُدار من الأرضيات المنشورة. المحاسبة ومواقع الصرافة منتجات منفصلة.',
       crm_faq_h2: 'أسئلة المنتج',
       crm_faq_q1: 'هل توجد كلمة مرور عامة مشتركة؟',
-      crm_faq_a1: 'لا. احجزوا عرضًا موجّهًا 10 دقائق أو تجربة 7 أيام على رقمكم. التفاصيل في صفحة العرض.',
+      crm_faq_a1: 'لا. احجزوا عرضًا موجّهًا 10 دقائق أو تجربة 14 يوماً على رقمكم. التفاصيل في صفحة العرض.',
       demo_why_h2: 'لماذا لا ننشر كلمة مرور مشتركة',
-      demo_why_p: 'الدخول العام يجلب بيانات تالفة ولوحة لا تشبه مكتبكم. الجلسة المحجوزة تعرض الأسعار والأدوار والفروع في بيئة نظيفة. تجربة 7 أيام على رقمكم ثم تفصلونه.',
+      demo_why_p: 'الدخول العام يجلب بيانات تالفة ولوحة لا تشبه مكتبكم. الجلسة المحجوزة تعرض الأسعار والأدوار والفروع في بيئة نظيفة. تجربة 14 يوماً على رقمكم ثم تفصلونه.',
       demo_faq_h2: 'أسئلة العرض',
       demo_faq_q1: 'هل العرض التوضيحي مجاني؟',
       demo_faq_a1: 'نعم. عشر دقائق على واتساب. لا كلمة مرور مشتركة في هذا الموقع.',
@@ -2529,7 +2529,7 @@
     en: {
       pricing: { title: 'FXGuard pricing — Start $49, Business from $249, license from $4,000', description: 'Cloud Start $49/mo for 1 branch and 3 staff (no FX module). Business from $249. Multi-branch from $499. License from $4,000. Managed from $800/mo. New signups.' },
       pay: { title: 'Pay Cloud Start $49 — USDT, BNB or BTC | FXGuard', description: 'Send 49 USDT (TRC20, ERC20 or BEP20), about $49 of native BNB, or about $49 of Bitcoin. Then send the TXID on WhatsApp. Mixed coins and networks are lost.' },
-      'live-demo': { title: 'FXGuard guided demo — book a 10-minute walkthrough', description: 'No shared public password on this page. Book a guided session or a 7-day own-number trial. Then Cloud Start or a written quote.' },
+      'live-demo': { title: 'FXGuard guided demo — book a 10-minute walkthrough', description: 'No shared public password on this page. Book a guided session or a 14-day own-number trial. Then Cloud Start or a written quote.' },
       'whatsapp-crm': { title: 'WhatsApp CRM for exchange, remittance and finance desks | FXGuard', description: 'Quote FX rates on the same panel as WhatsApp. Company-owned customer book, roles, branches. Optional FX module. Two honest WhatsApp paths: QR gateway or official Meta Cloud API.' },
       'self-hosted': { title: 'Self-hosted FXGuard license from $4,000 | your servers', description: 'One-time from $4,000 for exchange desks: chats and quoted rates on your infrastructure. Invoice. Optional yearly updates. Same CRM as Cloud.' },
       'managed-hosting': { title: 'Managed FXGuard from $800/mo | dedicated instance', description: 'We install and operate a dedicated instance from $800/month when shared $49 Cloud Start is not enough. Invoice and SLA on request.' },
@@ -2541,7 +2541,7 @@
     fa: {
       pricing: { title: 'قیمت FXGuard — شروع ۴۹ دلار، تجاری از ۲۴۹، مجوز نصب از ۴۰۰۰', description: 'Cloud Start ۴۹ دلار در ماه برای ۱ شعبه و ۳ نفر. Business از ۲۴۹. مجوز نصب از ۴۰۰۰. اداره توسط ما از ۸۰۰ دلار در ماه.' },
       pay: { title: 'پرداخت Cloud Start ۴۹ دلار — تتر، BNB یا بیت‌کوین | FXGuard', description: '۴۹ تتر (TRC20، ERC20 یا BEP20)، حدود ۴۹ دلار BNB بومی، یا حدود ۴۹ دلار بیت‌کوین. بعد شناسه تراکنش را در واتساپ بفرستید. سکه و شبکهٔ دیگر از بین می‌رود.' },
-      'live-demo': { title: 'دمو با هماهنگی FXGuard — رزرو ۱۰ دقیقه', description: 'رمز مشترک عمومی در این صفحه نیست. جلسه با هماهنگی یا آزمایش ۷روزه با شماره خودتان.' },
+      'live-demo': { title: 'دمو با هماهنگی FXGuard — رزرو ۱۰ دقیقه', description: 'رمز مشترک عمومی در این صفحه نیست. جلسه با هماهنگی یا آزمایش ۱۴روزه با شماره خودتان.' },
       'whatsapp-crm': { title: 'CRM واتساپ برای صرافی، حواله و خدمات مالی | FXGuard', description: 'نرخ ارز روی همان پنل واتساپ. پرونده مشتری مال شرکت، نقش و شعبه. ماژول نرخ اختیاری. دو مسیر بدون پرده‌پوشی: QR یا Cloud API رسمی.' },
       'self-hosted': { title: 'مجوز نصب FXGuard از ۴۰۰۰ دلار | سرور شما', description: 'خرید یک‌باره از ۴۰۰۰ دلار برای صرافی: گفتگو و نرخ روی سرور خودتان. فاکتور. به‌روزرسانی سالانه اختیاری. همان CRM ابری.' },
       'managed-hosting': { title: 'FXGuard با اداره توسط ما از ۸۰۰ دلار در ماه | نسخه اختصاصی', description: 'نصب و نگهداری نسخه اختصاصی از ۸۰۰ دلار در ماه برای شعبه‌هایی که حساب مشترک ۴۹ دلار کافی نیست. فاکتور و شرایط پشتیبانی درخواستی.' },
@@ -2553,7 +2553,7 @@
     tr: {
       pricing: { title: 'FXGuard fiyat — Start 49$, Business 249$’dan, lisans 4.000$’dan', description: 'Cloud Start aylık 49$ (1 şube, 3 personel). Business 249$’dan. Lisans 4.000$’dan. Özel kurulum aylık 800$’dan.' },
       pay: { title: 'Cloud Start 49$ ödeyin — USDT, BNB veya BTC | FXGuard', description: '49 USDT (TRC20, ERC20 veya BEP20), yaklaşık 49$ native BNB veya yaklaşık 49$ Bitcoin gönderin. Sonra TXID’yi WhatsApp’tan iletin.' },
-      'live-demo': { title: 'FXGuard randevulu demo — 10 dakikalık tur', description: 'Bu sayfada ortak şifre yok. Randevulu oturum veya kendi numaranızda 7 günlük deneme.' },
+      'live-demo': { title: 'FXGuard randevulu demo — 10 dakikalık tur', description: 'Bu sayfada ortak şifre yok. Randevulu oturum veya kendi numaranızda 14 günlük deneme.' },
       'whatsapp-crm': { title: 'Döviz bürosu, havale ve finans için WhatsApp CRM | FXGuard', description: 'Kurlar sohbetle aynı panelde. Şirket kaydı, roller, şubeler. İki açık yol: QR veya resmi Cloud API.' },
       'self-hosted': { title: 'FXGuard kendi sunucunuzda lisans 4.000$’dan', description: 'Tek sefer 4.000$’dan. Kendi sunucunuz. Fatura.' },
       'managed-hosting': { title: 'FXGuard özel kurulum aylık 800$’dan', description: 'Kurulum ve işletme aylık 800$’dan. Fatura ve SLA.' },
@@ -2565,7 +2565,7 @@
     ar: {
       pricing: { title: 'أسعار FXGuard — البداية 49$، الأعمال من 249، الترخيص من 4000', description: 'Cloud Start 49$ شهرياً لفرع واحد و3 موظفين. Business من 249. الترخيص من 4000. التشغيل المخصص من 800 شهرياً.' },
       pay: { title: 'ادفعوا Cloud Start 49$ — USDT أو BNB أو BTC | FXGuard', description: 'أرسلوا 49 USDT أو نحو 49$ من BNB أو بيتكوين ثم أرسلوا TXID على واتساب. أي عملة أو شبكة أخرى تضيع.' },
-      'live-demo': { title: 'عرض FXGuard التوضيحي — احجزوا 10 دقائق', description: 'لا كلمة مرور مشتركة في هذه الصفحة. جلسة بموعد أو تجربة 7 أيام على رقمكم.' },
+      'live-demo': { title: 'عرض FXGuard التوضيحي — احجزوا 10 دقائق', description: 'لا كلمة مرور مشتركة في هذه الصفحة. جلسة بموعد أو تجربة 14 يوماً على رقمكم.' },
       'whatsapp-crm': { title: 'CRM واتساب لمكاتب الصرافة والحوالات والخدمات المالية | FXGuard', description: 'أسعار الصرف على لوحة واتساب نفسها. ملف الشركة، أدوار وفروع. مساران بلا مواربة: QR أو Cloud API الرسمية.' },
       'self-hosted': { title: 'ترخيص FXGuard على خوادمكم من 4000$', description: 'دفعة واحدة من 4000$. خوادمكم. فاتورة.' },
       'managed-hosting': { title: 'تشغيل FXGuard المخصص من 800$ شهرياً', description: 'تشغيل نسخة مخصصة من 800$ شهرياً. فاتورة واتفاقية معالجة بيانات عند الطلب.' },
@@ -2586,6 +2586,38 @@
       blog: { title: 'Блог FXGuard — WhatsApp CRM, нижняя граница цен, честный канал', description: 'Гайды: клиентская база, $49 и коммерция, QR и Cloud API.' }
     }
   };
+
+  var SALES = {"en":["Request a demo","Request an invoice","Sales are by demo and written quote. Online payments are currently paused."],"fa":["درخواست دمو","درخواست پیش‌فاکتور","فروش از طریق دمو و پیش‌فاکتور انجام می‌شود. پرداخت آنلاین فعلاً فعال نیست."],"tr":["Demo talep edin","Proforma fatura isteyin","Satış demo ve yazılı teklifle yapılır. Online ödeme şu anda kapalıdır."],"ar":["اطلب عرضاً توضيحياً","اطلب عرض سعر","المبيعات عبر العرض التوضيحي وعرض السعر المكتوب. الدفع الإلكتروني متوقف حالياً."],"ru":["Запросить демо","Запросить счёт","Продажа после демо и письменного предложения. Онлайн-оплата временно отключена."]};
+  Object.keys(SALES).forEach(function (lang) {
+    var c = SALES[lang];
+    Object.assign(GTM[lang], { sales_request_demo: c[0], sales_request_quote: c[1], sales_quote_notice: c[2], pkg1_cta: c[1], pricing_cloud_cta: c[1], footer_secure_pay: c[2] });
+  });
+
+  var REQUEST_COPY = {
+    en: ['14-day free trial', 'Can I start without online payment?', 'Request a demo or written quote. You can also create a 14-day trial without a card. Payment and activation terms are agreed with sales.', 'Request received. Sales will review your requirements and arrange a demo or written quote. No payment has been taken.', 'Please shorten your message and business details to 5,000 characters.', 'Request not confirmed. Your text is preserved. Try again or use the WhatsApp link below.'],
+    fa: ['آزمایش رایگان ۱۴روزه', 'می‌توانم بدون پرداخت آنلاین شروع کنم؟', 'دمو یا پیش‌فاکتور درخواست کنید. ساخت آزمایش ۱۴روزه هم بدون کارت امکان‌پذیر است. شرایط پرداخت و فعال‌سازی با فروش هماهنگ می‌شود.', 'درخواست ثبت شد. فروش نیازهای شما را بررسی و برای دمو یا پیش‌فاکتور هماهنگ می‌کند. پرداختی انجام نشده است.', 'لطفاً مجموع پیام و مشخصات کسب‌وکار را به ۵۰۰۰ کاراکتر کاهش دهید.', 'ثبت درخواست تأیید نشد. متن شما حفظ شده است؛ دوباره تلاش کنید یا از لینک واتساپ پایین فرم استفاده کنید.'],
+    tr: ['14 günlük ücretsiz deneme', 'Online ödeme yapmadan başlayabilir miyim?', 'Demo veya yazılı teklif isteyin. Kart olmadan 14 günlük deneme de açabilirsiniz. Ödeme ve aktivasyon koşulları satış ekibiyle kararlaştırılır.', 'Talebiniz kaydedildi. Satış ekibi ihtiyacınızı inceleyerek demo veya yazılı teklif için iletişime geçecek. Ödeme alınmadı.', 'Mesajınızı ve işletme bilgilerinizi toplam 5.000 karaktere kısaltın.', 'Talep doğrulanamadı. Metniniz korundu. Tekrar deneyin veya formun altındaki WhatsApp bağlantısını kullanın.'],
+    ar: ['تجربة مجانية 14 يوماً', 'هل يمكن البدء دون دفع إلكتروني؟', 'اطلبوا عرضاً توضيحياً أو عرض سعر مكتوباً. يمكن أيضاً بدء تجربة 14 يوماً دون بطاقة. تُتفق شروط الدفع والتفعيل مع المبيعات.', 'تم تسجيل الطلب. ستراجع المبيعات احتياجاتكم لترتيب عرض توضيحي أو عرض سعر مكتوب. لم تُحصّل أي دفعة.', 'يرجى تقصير الرسالة وبيانات النشاط إلى 5000 حرف إجمالاً.', 'لم يتأكد تسجيل الطلب. النص محفوظ؛ حاولوا مجدداً أو استخدموا رابط واتساب أسفل النموذج.'],
+    ru: ['Бесплатный пробный период 14 дней', 'Можно начать без онлайн-оплаты?', 'Запросите демо или письменное предложение. Пробный период 14 дней доступен без карты. Условия оплаты и активации согласуются с отделом продаж.', 'Запрос сохранён. Отдел продаж изучит требования и согласует демо или письменное предложение. Оплата не списывалась.', 'Сократите сообщение и сведения о компании до 5000 символов.', 'Регистрация запроса не подтверждена. Текст сохранён. Повторите попытку или используйте ссылку WhatsApp под формой.']
+  };
+  Object.keys(REQUEST_COPY).forEach(function (lang) {
+    var r = REQUEST_COPY[lang], c = SALES[lang];
+    Object.assign(GTM[lang], {
+      contact_title: 'FXGuard — ' + c[0] + ' / ' + c[1], contact_sub: r[2], contact_how_p: r[2],
+      contact_faq_q1: r[1], contact_faq_a1: r[2], contact_wa_title: c[0] + ' / ' + c[1],
+      contact_wa_desc: c[2], form_purpose_trial: r[0], form_purpose_cloud: 'Cloud Start — ' + c[1],
+      thanks_lead: r[3], thanks_brief: c[2], sales_next_2: c[2], path_cloud_p: r[2], path_cloud_wa: c[1],
+      form_message_too_long: r[4], form_submit_failed: r[5]
+    });
+    META[lang].contact = { title: GTM[lang].contact_title, description: r[2] };
+    META[lang].thanks = { title: GTM[lang].thanks_title || 'FXGuard', description: r[3] };
+  });
+
+  var WHITE_LABEL = {"en":{"wl_title":"Your business. Your brand. Your workspace.","wl_intro":"FXGuard supplies the software. Each business operates its own panel with its own identity.","wl_brand_title":"Your name and logo","wl_brand_desc":"Staff see your business name, logo and sign-in page.","wl_mail_title":"Email from your business","wl_mail_desc":"Connect your verified business mailbox for staff and customer notifications. FXGuard service messages go only to your workspace administrators.","wl_data_title":"Separate organizations","wl_data_desc":"Each organization has its own users, roles and customer records.","wl_demo":"Request a demo","wl_quote":"Request a written quote"},"fa":{"wl_title":"کسب‌وکار شما، برند شما، پنل شما","wl_intro":"FXGuard تأمین‌کنندهٔ نرم‌افزار است. هر کسب‌وکار پنل خودش را با هویت اختصاصی اداره می‌کند.","wl_brand_title":"نام و لوگوی خودتان","wl_brand_desc":"کارکنان نام، لوگو و صفحهٔ ورود کسب‌وکار شما را می‌بینند.","wl_mail_title":"ایمیل از طرف کسب‌وکار شما","wl_mail_desc":"صندوق تأییدشدهٔ کسب‌وکارتان را برای اعلان کارکنان و مشتریان متصل کنید. پیام‌های خدماتی FXGuard فقط به مدیران پنل می‌رسد.","wl_data_title":"سازمان‌های جدا","wl_data_desc":"هر سازمان کاربران، دسترسی‌ها و پرونده‌های مشتری خودش را دارد.","wl_demo":"درخواست دمو","wl_quote":"درخواست پیش‌فاکتور"},"tr":{"wl_title":"İşletmeniz. Markanız. Çalışma alanınız.","wl_intro":"FXGuard yazılımı sağlar. Her işletme kendi kimliğiyle kendi panelini kullanır.","wl_brand_title":"Adınız ve logonuz","wl_brand_desc":"Çalışanlar işletmenizin adını, logosunu ve giriş sayfasını görür.","wl_mail_title":"İşletmenizden e-posta","wl_mail_desc":"Personel ve müşteri bildirimleri için doğrulanmış işletme posta kutunuzu bağlayın. FXGuard hizmet mesajları yalnızca panel yöneticilerinize gider.","wl_data_title":"Ayrı kuruluşlar","wl_data_desc":"Her kuruluşun kendi kullanıcıları, rolleri ve müşteri kayıtları vardır.","wl_demo":"Demo talep edin","wl_quote":"Yazılı teklif isteyin"},"ar":{"wl_title":"عملك وعلامتك ومساحة عملك","wl_intro":"توفر FXGuard البرنامج. تدير كل مؤسسة لوحتها بهويتها الخاصة.","wl_brand_title":"اسمك وشعارك","wl_brand_desc":"يرى الموظفون اسم مؤسستك وشعارها وصفحة الدخول الخاصة بها.","wl_mail_title":"بريد من مؤسستك","wl_mail_desc":"اربط بريد مؤسستك الموثق لإشعارات الموظفين والعملاء. تصل رسائل خدمة FXGuard إلى مديري لوحتك فقط.","wl_data_title":"مؤسسات منفصلة","wl_data_desc":"لكل مؤسسة مستخدموها وصلاحياتها وسجلات عملائها.","wl_demo":"اطلب عرضاً توضيحياً","wl_quote":"اطلب عرض سعر مكتوب"},"ru":{"wl_title":"Ваш бизнес. Ваш бренд. Ваш кабинет.","wl_intro":"FXGuard предоставляет программу. Каждая компания работает в своём кабинете под собственным брендом.","wl_brand_title":"Ваше название и логотип","wl_brand_desc":"Сотрудники видят название, логотип и страницу входа вашей компании.","wl_mail_title":"Письма от вашей компании","wl_mail_desc":"Подключите подтверждённый корпоративный ящик для уведомлений сотрудникам и клиентам. Сервисные письма FXGuard получают только администраторы кабинета.","wl_data_title":"Отдельные организации","wl_data_desc":"У каждой организации свои пользователи, права и записи клиентов.","wl_demo":"Запросить демо","wl_quote":"Запросить письменное предложение"}};
+  Object.keys(WHITE_LABEL).forEach(function(lang) { Object.assign(GTM[lang], WHITE_LABEL[lang]); });
+
+  var BUSINESS_BRAND = {"en":{"footer_about":"FXGuard provides business software: a shared WhatsApp inbox, customer history and team workflows, with industry modules for your business.","footer_who":"Your organization, your brand and your business email.","features_title":"One workspace for your company","features_sub":"Shared inbox, customers, roles and tasks. Add the industry tools your business needs."},"fa":{"footer_about":"FXGuard تأمین‌کنندهٔ نرم‌افزار کسب‌وکار است: صندوق مشترک واتساپ، سوابق مشتری و گردش کار تیم، همراه با ماژول‌های متناسب با فعالیت شما.","footer_who":"سازمان شما، برند شما و ایمیل اختصاصی کسب‌وکار شما.","features_title":"یک فضای کاری برای شرکت شما","features_sub":"صندوق مشترک، مشتریان، نقش‌ها و وظایف؛ ابزارهای تخصصی موردنیاز کسب‌وکارتان را اضافه کنید."},"tr":{"footer_about":"FXGuard işletme yazılımı sunar: ortak WhatsApp gelen kutusu, müşteri geçmişi ve ekibinizin iş akışları; sektörünüze uygun modüllerle.","footer_who":"Kuruluşunuz, markanız ve işletmenizin e-postası.","features_title":"Şirketiniz için tek çalışma alanı","features_sub":"Ortak gelen kutusu, müşteriler, roller ve görevler. İşletmenizin ihtiyaç duyduğu sektör araçlarını ekleyin."},"ar":{"footer_about":"توفر FXGuard برامج للأعمال: صندوق واتساب مشترك وسجل العملاء وسير عمل الفريق مع وحدات تناسب نشاطك.","footer_who":"مؤسستك وعلامتك وبريد أعمالك.","features_title":"مساحة عمل واحدة لشركتك","features_sub":"صندوق مشترك وعملاء وأدوار ومهام. أضف الأدوات التي يحتاجها نشاطك."},"ru":{"footer_about":"FXGuard предоставляет ПО для бизнеса: общий WhatsApp, историю клиентов и рабочие процессы команды с отраслевыми модулями.","footer_who":"Ваша организация, ваш бренд и ваша корпоративная почта.","features_title":"Единое рабочее пространство компании","features_sub":"Общий ящик, клиенты, роли и задачи. Добавляйте нужные вашему бизнесу отраслевые инструменты."}};
+  Object.keys(BUSINESS_BRAND).forEach(function(lang) { Object.assign(GTM[lang], BUSINESS_BRAND[lang]); });
 
   var page = w.FXG_PAGE_I18N || {};
   ['en', 'fa', 'tr', 'ar', 'ru'].forEach(function (lang) {

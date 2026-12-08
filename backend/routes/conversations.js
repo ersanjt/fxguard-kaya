@@ -1751,4 +1751,5 @@ router.post('/:id/call', async (req, res, _next) => {
     }
 });
 
+router.use('/:id/messages/:messageId/actions', require('./whatsappMessageActions'));
 module.exports = router;

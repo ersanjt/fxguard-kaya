@@ -1,4 +1,12 @@
         /* ========== Kaya CRM chunk-03 | مکالمات، مشتریان، setupGlobalEventHandlers | docs/CODEBASE-MAP.md ========== */
+        if (window.KayaMessageActions) window.KayaMessageActions.configure({
+            api: apiFetch, lang: function() { return LANG; }, conversation: function() { return currentConvId; },
+            reload: loadMessages, toast: toast, refreshUser: async function() {
+                const response = await apiFetch('/api/auth/me');
+                if (response.ok && response.data) currentUser = response.data;
+                await loadUsers();
+            }
+        });
         function looksLikeEmbeddedMediaPayload(text) {
             var raw = String(text || '').trim();
             if (!raw) return false;
@@ -185,14 +193,27 @@
         function updateConvAdvancedFiltersBadge() {
             var dot = document.getElementById('convFilterActiveDot');
             var btn = document.getElementById('convFilterToggle');
+            var summary = document.getElementById('convFilterSummary');
             if (!dot && !btn) return;
-            var active = false;
+            var labels = [];
+            var quick = document.querySelector('#convQuickTabsPanel .conv-tab.active');
+            if (convQuickTab !== 'all' && quick) labels.push(quick.textContent.trim());
             ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function (id) {
                 var el = document.getElementById(id);
-                if (el && el.value) active = true;
+                if (el && el.value && el.selectedOptions.length) {
+                    var field = el.closest('label');
+                    var label = field && field.querySelector('.conv-filter-field-label');
+                    labels.push((label ? label.textContent.trim() + ': ' : '') + el.selectedOptions[0].textContent.trim());
+                }
             });
+            var active = labels.length > 0;
             if (dot) dot.hidden = !active;
             if (btn) btn.classList.toggle('has-active-filters', active);
+            if (summary) {
+                summary.textContent = labels.join(' · ');
+                summary.title = labels.join(' · ');
+                summary.hidden = !active;
+            }
         }
         function resetConvFilters() {
             ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function (id) {
@@ -345,6 +366,7 @@
             if (filterToggle) {
                 filterToggle.removeEventListener('click', toggleConvAdvancedFilters);
                 filterToggle.addEventListener('click', toggleConvAdvancedFilters);
+                initConvFiltersDisclosure();
             }
             
             // Apply filters button
@@ -700,10 +722,34 @@
             applyPendingConvQuickTab(tab);
             applyConvFilters();
         }
-        function toggleConvAdvancedFilters() {
+        function convFiltersStorageKey() {
+            if (!currentUser || !currentUser.id) return null;
+            return 'crm_conv_filters_expanded:' + (currentUser.tenantId || 'panel') + ':' + currentUser.id;
+        }
+        function applyConvFiltersExpandedState(expanded) {
             const el = document.getElementById('convAdvancedFilters');
             const btn = document.getElementById('convFilterToggle');
-            if (el && btn) { el.classList.toggle('show'); btn.setAttribute('aria-expanded', el.classList.contains('show')); }
+            if (!el || !btn) return;
+            const body = btn.closest('.conv-filters-body');
+            if (body) body.classList.toggle('filters-expanded', expanded);
+            el.classList.toggle('show', expanded);
+            btn.setAttribute('aria-expanded', String(expanded));
+            if (expanded) applyConvQuickTabsCollapsedState(false);
+        }
+        function initConvFiltersDisclosure() {
+            const key = convFiltersStorageKey();
+            if (!key) return;
+            try { applyConvFiltersExpandedState(localStorage.getItem(key) === '1'); } catch (_e) { /* storage may be disabled */ }
+        }
+        function toggleConvAdvancedFilters() {
+            const btn = document.getElementById('convFilterToggle');
+            if (!btn) return;
+            const expanded = btn.getAttribute('aria-expanded') !== 'true';
+            applyConvFiltersExpandedState(expanded);
+            const key = convFiltersStorageKey();
+            if (key) {
+                try { localStorage.setItem(key, expanded ? '1' : '0'); } catch (_e) { /* storage may be disabled */ }
+            }
         }
         function canViewArchivedConversations() { const r = (currentUser && currentUser.role) || ''; return ['owner','admin','manager'].indexOf(r) >= 0; }
         function canViewHiddenConversations() {
@@ -2773,6 +2819,9 @@
             const newMsgs = list.map(function(m) {
                 if (m.mediaData) m.mediaData = coerceMediaData(m.mediaData) || m.mediaData;
                 const isOut = m.direction === 'outgoing';
+                const messageActions = window.KayaMessageActions ? window.KayaMessageActions.render(m, {
+                    user: currentUser, conversationId: id, conversationName: currentConvDetail && currentConvDetail.customer && currentConvDetail.customer.name
+                }) : '';
                 const time = m.timestamp ? fmtTZ(m.timestamp, 'time') : '';
                 let senderLabel = '';
                 if (isOut) {
@@ -2916,7 +2965,7 @@
                                 '</button>' +
                                 '<a href="' + escapeHtml(mediaUrl) + '" target="_blank" rel="noopener noreferrer" class="msg-voice-toolbar-btn msg-voice-toolbar-dl" data-open="1" title="' + voiceDlTitle + '" aria-label="' + voiceDlTitle + '">' +
                                 '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>' +
-                                '</a></div>')
+                                '</a>' + messageActions + '</div>')
                             : '';
                         var voicePlayerCore =
                             '<div class="msg-voice-player msg-voice-player--telegram" role="group" aria-label="' + escapeAttr(groupAria) + '" dir="ltr">' +
@@ -3018,7 +3067,7 @@
                 const msgWaExtra = voiceTgHideFooterTime ? ' msg-voice-footer-hide-time msg-voice-wa-msg' : '';
                 var contextBanner = buildMessageContextBanner(m, isOut);
                 var linkCard = m.hasMedia ? '' : buildLinkPreviewCard(m);
-                return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + saveBtn + forwardBtn + replyBtn + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
+                return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + saveBtn + forwardBtn + replyBtn + messageActions + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
             }).join('');
             if (loadOlder) {
                 // اضافه کردن پیام‌های قدیمی‌تر به ابتدای لیست با حفظ scroll position
