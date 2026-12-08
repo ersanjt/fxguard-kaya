@@ -114,6 +114,8 @@
             } catch (_) { adapter.toast(text('ذخیره انجام نشد؛ دوباره بررسی کنید', 'Save failed; check and try again'), true); }
             finally { save.disabled = false; }
         }
-    });
+    // Existing dashboard modals stop bubbling at their inner panel. Handle these
+    // scoped controls during capture so saving also works inside those modals.
+    }, true);
     window.KayaMessageActions = { configure(value) { adapter = value; }, render, renderPermissions };
 })();
