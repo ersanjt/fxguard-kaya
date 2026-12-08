@@ -4115,6 +4115,7 @@
         }
 
         var _tenantCryptoCfg = null;
+        var _tenantQuoteOnly = false;
         var _tenantCryptoNetwork = null;
         var _tenantCryptoWa = '';
 
@@ -4217,6 +4218,18 @@
             try {
                 var res = await apiFetch('/api/billing/config');
                 var data = (res && res.data) ? res.data : null;
+                _tenantQuoteOnly = !!(data && data.mode === 'quote');
+                var quoteBtn = document.getElementById('btnTenantPaywallQuote');
+                if (quoteBtn) quoteBtn.hidden = !_tenantQuoteOnly;
+                if (_tenantQuoteOnly) {
+                    renderTenantCardGateways(null);
+                    renderTenantCryptoPaywall(null);
+                    var payBtn = document.getElementById('btnTenantPaywallCheckout');
+                    if (payBtn) payBtn.hidden = true;
+                    var body = document.getElementById('tenantPaywallBody');
+                    if (body) body.textContent = t('tenant_paywall_quote_body');
+                    return;
+                }
                 renderTenantCardGateways(data && data.gateways);
                 if (data && data.crypto && data.crypto.enabled) {
                     renderTenantCryptoPaywall(data.crypto);
@@ -4466,6 +4479,10 @@
             if (dashBtn) dashBtn.disabled = true;
             try {
                 await ensureTenantCryptoPaywall();
+                if (_tenantQuoteOnly) {
+                    window.location.href = 'https://fxguard.io/contact?purpose=quote';
+                    return;
+                }
                 if ((_tenantCryptoCfg && _tenantCryptoCfg.enabled) || _tenantGatewayCfg) {
                     showTenantPaywall({ code: 'TRIAL_EXPIRED' });
                     if (!_tenantGatewayCfg && typeof toast === 'function') toast(t('tenant_paywall_crypto_lead'));
@@ -6120,14 +6137,27 @@
         function updateConvAdvancedFiltersBadge() {
             var dot = document.getElementById('convFilterActiveDot');
             var btn = document.getElementById('convFilterToggle');
+            var summary = document.getElementById('convFilterSummary');
             if (!dot && !btn) return;
-            var active = false;
+            var labels = [];
+            var quick = document.querySelector('#convQuickTabsPanel .conv-tab.active');
+            if (convQuickTab !== 'all' && quick) labels.push(quick.textContent.trim());
             ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function (id) {
                 var el = document.getElementById(id);
-                if (el && el.value) active = true;
+                if (el && el.value && el.selectedOptions.length) {
+                    var field = el.closest('label');
+                    var label = field && field.querySelector('.conv-filter-field-label');
+                    labels.push((label ? label.textContent.trim() + ': ' : '') + el.selectedOptions[0].textContent.trim());
+                }
             });
+            var active = labels.length > 0;
             if (dot) dot.hidden = !active;
             if (btn) btn.classList.toggle('has-active-filters', active);
+            if (summary) {
+                summary.textContent = labels.join(' · ');
+                summary.title = labels.join(' · ');
+                summary.hidden = !active;
+            }
         }
         function resetConvFilters() {
             ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function (id) {
@@ -6280,6 +6310,7 @@
             if (filterToggle) {
                 filterToggle.removeEventListener('click', toggleConvAdvancedFilters);
                 filterToggle.addEventListener('click', toggleConvAdvancedFilters);
+                initConvFiltersDisclosure();
             }
             
             // Apply filters button
@@ -6635,10 +6666,34 @@
             applyPendingConvQuickTab(tab);
             applyConvFilters();
         }
-        function toggleConvAdvancedFilters() {
+        function convFiltersStorageKey() {
+            if (!currentUser || !currentUser.id) return null;
+            return 'crm_conv_filters_expanded:' + (currentUser.tenantId || 'panel') + ':' + currentUser.id;
+        }
+        function applyConvFiltersExpandedState(expanded) {
             const el = document.getElementById('convAdvancedFilters');
             const btn = document.getElementById('convFilterToggle');
-            if (el && btn) { el.classList.toggle('show'); btn.setAttribute('aria-expanded', el.classList.contains('show')); }
+            if (!el || !btn) return;
+            const body = btn.closest('.conv-filters-body');
+            if (body) body.classList.toggle('filters-expanded', expanded);
+            el.classList.toggle('show', expanded);
+            btn.setAttribute('aria-expanded', String(expanded));
+            if (expanded) applyConvQuickTabsCollapsedState(false);
+        }
+        function initConvFiltersDisclosure() {
+            const key = convFiltersStorageKey();
+            if (!key) return;
+            try { applyConvFiltersExpandedState(localStorage.getItem(key) === '1'); } catch (_e) { /* storage may be disabled */ }
+        }
+        function toggleConvAdvancedFilters() {
+            const btn = document.getElementById('convFilterToggle');
+            if (!btn) return;
+            const expanded = btn.getAttribute('aria-expanded') !== 'true';
+            applyConvFiltersExpandedState(expanded);
+            const key = convFiltersStorageKey();
+            if (key) {
+                try { localStorage.setItem(key, expanded ? '1' : '0'); } catch (_e) { /* storage may be disabled */ }
+            }
         }
         function canViewArchivedConversations() { const r = (currentUser && currentUser.role) || ''; return ['owner','admin','manager'].indexOf(r) >= 0; }
         function canViewHiddenConversations() {

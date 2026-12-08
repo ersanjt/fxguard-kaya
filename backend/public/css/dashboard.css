@@ -456,6 +456,7 @@
             background: rgba(15, 23, 42, 0.72);
         }
         .tenant-paywall[hidden] { display: none !important; }
+        .tenant-paywall [hidden] { display: none !important; }
         .tenant-paywall-card {
             width: min(520px, 100%);
             max-height: min(92vh, 760px);
@@ -9856,3 +9857,53 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
     display: none !important;
 }
 
+/* Conversation filters: one inline disclosure for quick and advanced controls. */
+.conv-filters-body:not(.filters-expanded) > .conv-quick-tabs-bar {
+    display: none !important;
+}
+.conv-filters-chevron { flex-shrink: 0; }
+#convFilterToggle[aria-expanded="true"] .conv-filters-chevron {
+    transform: rotate(180deg);
+}
+#convFilterActiveDot[hidden] { display: none !important; }
+@media (max-width: 768px) {
+    #pageConversations .conv-filters-body .conv-advanced-filters {
+        position: static;
+        inset: auto;
+        transform: none;
+        display: none !important;
+        width: auto;
+        max-height: none;
+        box-shadow: none;
+        border-radius: 10px;
+        padding-bottom: 8px;
+    }
+    #pageConversations .conv-filters-body .conv-advanced-filters.show {
+        display: flex !important;
+    }
+    #pageConversations .conv-filters-body .conv-filters-backdrop,
+    #pageConversations .conv-filters-body .conv-filters-sheet-handle {
+        display: none;
+    }
+    #pageConversations .conv-filters-body .conv-quick-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+}
+
+.conv-filters-body .conv-quick-tabs-head { display: none !important; }
+/* Per-user filter disclosure: compact selected-filter summary. */
+.conv-filter-summary {
+    max-width: 10rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    padding-inline-start: 6px;
+    border-inline-start: 1px solid currentColor;
+    font-weight: 400;
+    font-size: 0.75rem;
+}
+.conv-filter-summary[hidden] { display: none !important; }
+@media (max-width: 768px) {
+    .conv-filter-summary { max-width: 7rem; }
+}

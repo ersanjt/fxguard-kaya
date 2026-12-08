@@ -501,3 +501,5 @@ tbody tr:hover td { background: rgba(255, 255, 255, 0.02); }
     .ta-count { margin-inline-start: 0; width: 100%; }
     td { grid-template-columns: 1fr; gap: 4px; }
 }
+
+.ta-lead-message { white-space: pre-wrap; overflow-wrap: anywhere; max-width: 32rem; }
