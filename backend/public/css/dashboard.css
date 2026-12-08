@@ -9857,3 +9857,38 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
     display: none !important;
 }
 
+/* Conversation filters: one inline disclosure for quick and advanced controls. */
+.conv-filters-body:not(.filters-expanded) > .conv-quick-tabs-bar {
+    display: none !important;
+}
+.conv-filters-chevron { flex-shrink: 0; }
+#convFilterToggle[aria-expanded="true"] .conv-filters-chevron {
+    transform: rotate(180deg);
+}
+#convFilterActiveDot[hidden] { display: none !important; }
+@media (max-width: 768px) {
+    #pageConversations .conv-filters-body .conv-advanced-filters {
+        position: static;
+        inset: auto;
+        transform: none;
+        display: none !important;
+        width: auto;
+        max-height: none;
+        box-shadow: none;
+        border-radius: 10px;
+        padding-bottom: 8px;
+    }
+    #pageConversations .conv-filters-body .conv-advanced-filters.show {
+        display: flex !important;
+    }
+    #pageConversations .conv-filters-body .conv-filters-backdrop,
+    #pageConversations .conv-filters-body .conv-filters-sheet-handle {
+        display: none;
+    }
+    #pageConversations .conv-filters-body .conv-quick-tabs {
+        flex-wrap: wrap;
+        overflow-x: visible;
+    }
+}
+
+.conv-filters-body .conv-quick-tabs-head { display: none !important; }

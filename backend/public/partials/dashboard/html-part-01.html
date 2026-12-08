@@ -20,7 +20,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="/css/dashboard.css?v=sales20261205">
+    <link rel="stylesheet" href="/css/dashboard.css?v=__CRM_BUILD__">
     <script src="/js/modules/dashboard-login-bootstrap.js?v=__CRM_BUILD__" charset="utf-8"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
@@ -456,10 +456,11 @@
                                 <span class="conv-search-icon" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35"/></svg></span>
                                 <input type="text" id="convSearch" data-i18n-ph="conv_search_ph" data-i18n-aria-label="conv_search_aria" placeholder="جستجو نام یا شماره مشتری..." aria-label="جستجو نام یا شماره مشتری" class="conv-filter-input conv-search-input">
                             </div>
-                            <button type="button" class="conv-more-filters-btn" id="convFilterToggle" aria-expanded="false" data-i18n-title="more_filters" title="فیلترهای بیشتر">
+                            <button type="button" class="conv-more-filters-btn" id="convFilterToggle" aria-expanded="false" aria-controls="convQuickTabsBar convAdvancedFilters" data-i18n-title="more_filters" title="فیلترهای بیشتر">
                                 <svg class="conv-more-filters-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
                                 <span class="conv-more-filters-label" data-i18n="more_filters">فیلترهای بیشتر</span>
                                 <span class="conv-filter-active-dot" id="convFilterActiveDot" hidden></span>
+                                <svg class="conv-filters-chevron" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
                             </button>
                         </div>
                         <div class="conv-quick-tabs-bar" id="convQuickTabsBar">

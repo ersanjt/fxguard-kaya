@@ -186,7 +186,7 @@
             var dot = document.getElementById('convFilterActiveDot');
             var btn = document.getElementById('convFilterToggle');
             if (!dot && !btn) return;
-            var active = false;
+            var active = convQuickTab !== 'all';
             ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function (id) {
                 var el = document.getElementById(id);
                 if (el && el.value) active = true;
@@ -703,7 +703,13 @@
         function toggleConvAdvancedFilters() {
             const el = document.getElementById('convAdvancedFilters');
             const btn = document.getElementById('convFilterToggle');
-            if (el && btn) { el.classList.toggle('show'); btn.setAttribute('aria-expanded', el.classList.contains('show')); }
+            if (!el || !btn) return;
+            const expanded = btn.getAttribute('aria-expanded') !== 'true';
+            const body = btn.closest('.conv-filters-body');
+            if (body) body.classList.toggle('filters-expanded', expanded);
+            el.classList.toggle('show', expanded);
+            btn.setAttribute('aria-expanded', String(expanded));
+            if (expanded) applyConvQuickTabsCollapsedState(false);
         }
         function canViewArchivedConversations() { const r = (currentUser && currentUser.role) || ''; return ['owner','admin','manager'].indexOf(r) >= 0; }
         function canViewHiddenConversations() {
