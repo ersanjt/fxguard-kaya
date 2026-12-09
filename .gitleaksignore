@@ -16,3 +16,6 @@ c41a8a86f2a2d6b6916a218aaa2003015374c206:backend/tests/payment-gateways.test.js:
 6dd7950669a03bb44aeac013216217821f59a899:docs/WHATSAPP-META-CHECKLIST-KAYA.md:generic-api-key:133
 # Truncated README login-response example; not a usable signed session JWT.
 dbd69b680d8ae1c9a281c38c60f1324f9624c18d:README.md:generic-api-key:499
+# Retired historical gateway bootstrap key: read-only comparison confirmed it is
+# absent from both Kaya deployment configurations. Current example is blank.
+fac62496006382edd4686c49e601cbcbf68842b4:backend/env-production-paste.txt:generic-api-key:20
