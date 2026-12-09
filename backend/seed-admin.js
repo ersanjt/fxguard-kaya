@@ -1,10 +1,13 @@
 require('dotenv').config();
+if ((process.env.ADMIN_PASSWORD || '').length < 16) {
+    throw new Error('Set a unique ADMIN_PASSWORD of at least 16 characters before seeding.');
+}
 const models = require('./models');
 const { User, sequelize } = models;
 const { MAIN_ADMIN_EMAILS } = require('./lib/permissions');
 const { ensureDefaultDepartments } = require('./services/defaultDepartments');
 
-const ADMIN_PASSWORD = '2468097531KayaFx';
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || '';
 
 const ADMIN_CONFIGS = [
     { email: 'admin@kaya.fxguard.io', name: 'Admin', username: 'Admin' },
@@ -33,15 +36,7 @@ async function seed() {
                 });
                 console.log('✅ کاربر ادمین اصلی ایجاد شد: ' + cfg.email);
             } else {
-                existing.name = cfg.name;
-                existing.username = cfg.username;
-                existing.password = ADMIN_PASSWORD;
-                existing.role = 'owner';
-                existing.isActive = true;
-                existing.branchId = null;
-                existing.departmentId = null;
-                await existing.save();
-                console.log('✅ کاربر ادمین اصلی به‌روزرسانی شد: ' + existing.email);
+                console.log('Existing administrator preserved: ' + existing.email);
             }
         }
         process.exit(0);
