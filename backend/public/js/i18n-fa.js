@@ -120,7 +120,7 @@ window.__I18N_FA = {
     currency_aed: 'درهم',
     currency_try: 'لیر',
     currency_gold: 'طلا',
-    msg_reply_short: 'پاسخ',
+    msg_reply_short: 'پاسخ به پیام (ریپلای)',
     msg_forward_short: 'فوروارد',
     nav_services: 'خدمات صرافی',
     nav_more: 'بیشتر',

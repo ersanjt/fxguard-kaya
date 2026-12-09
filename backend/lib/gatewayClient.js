@@ -61,7 +61,7 @@ async function sendCloudMessage(payload, cfg) {
         const res = await whatsappCloud.sendMessage(payload, cfg);
         return { data: { messageId: res.messageId, viaTemplate: !!payload.templateName } };
     } catch (err) {
-        if (!payload.templateName && !payload.media && isMetaReengagementError(err)) {
+        if (!payload.replyTo && !payload.templateName && !payload.media && isMetaReengagementError(err)) {
             const tplPayload = buildTemplatePayload(payload, payload.message, cfg);
             if (tplPayload) {
                 const res = await whatsappCloud.sendMessage(tplPayload, cfg);
@@ -114,6 +114,17 @@ async function sendWhatsAppMessageWithConfig(payload, cfg, options = {}) {
     async function gatewayIfReady(cloudErr) {
         if (gwOk && (await isGatewaySessionReady(cfg))) return postGateway();
         if (cloudErr) throw cloudErr;
+        return postGateway();
+    }
+
+    // A reply belongs to its original provider. Failover must not strip its context.
+    if (payload.replyTo) {
+        if (payload.templateName) throw new Error('ریپلای را نمی‌توان به پیام قالب تبدیل کرد.');
+        if (String(payload.replyTo).startsWith('wamid.')) {
+            if (!cloudOk || forceGateway) throw new Error('اتصال اصلی این پیام برای ریپلای در دسترس نیست.');
+            return sendCloudMessage(payload, cfg);
+        }
+        if (!gwOk) throw new Error('اتصال واتساپ اصلی برای ریپلای در دسترس نیست.');
         return postGateway();
     }
 
@@ -174,7 +185,7 @@ async function sendWhatsAppMessage(payload, options = {}) {
     try {
         const numbersSvc = require('../services/whatsappNumbers');
         chain = await numbersSvc.resolveOutboundNumberChain({
-            preferredNumberId: options.preferredNumberId || payload?.preferredNumberId || null,
+            preferredNumberId: options.replyNumberId || options.preferredNumberId || payload?.preferredNumberId || null,
         });
         markResult = numbersSvc.markNumberResult;
     } catch (_) {
@@ -183,6 +194,14 @@ async function sendWhatsAppMessage(payload, options = {}) {
     }
 
     let lastErr = null;
+    if (payload?.replyTo) {
+        // Only the source number may reply. Legacy messages stay on the default
+        // number rather than trying other business identities after a failure.
+        chain = options.replyNumberId
+            ? chain.filter(entry => entry.number && entry.number.id === options.replyNumberId)
+            : chain.slice(0, 1);
+        if (!chain.length) throw new Error('شماره اصلی پیام برای ریپلای در دسترس نیست.');
+    }
     for (let i = 0; i < chain.length; i += 1) {
         const entry = chain[i];
         const numberId = entry.number && entry.number.id;

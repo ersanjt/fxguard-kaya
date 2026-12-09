@@ -3137,7 +3137,7 @@
 
         window._replyingTo = null;
         function setReplyTo(whatsappId, preview) {
-            window._replyingTo = { whatsappId: whatsappId, preview: preview || '' };
+            window._replyingTo = { whatsappId: whatsappId, preview: preview || '', conversationId: currentConvId };
             const el = document.getElementById('chatReplyPreview');
             const textEl = document.getElementById('chatReplyText');
             if (el && textEl) { textEl.textContent = (preview || '').slice(0, 60) + (preview && preview.length > 60 ? '…' : ''); el.style.display = 'flex'; }
@@ -3146,6 +3146,18 @@
             window._replyingTo = null;
             const el = document.getElementById('chatReplyPreview');
             if (el) el.style.display = 'none';
+        }
+
+        function captureReplyContext() {
+            const reply = window._replyingTo;
+            return { conversationId: currentConvId, reply: reply && reply.conversationId === currentConvId ? reply : null };
+        }
+        function replyBody(body, context) {
+            if (context.reply && context.reply.whatsappId) body.replyTo = context.reply.whatsappId;
+            return body;
+        }
+        function clearDeliveredReply(context) {
+            if (currentConvId === context.conversationId && window._replyingTo === context.reply) cancelReply();
         }
 
         var _waPickerOpen = null;
@@ -3416,11 +3428,12 @@
         }
         async function sendWaGifFromPicker(url) {
             if (!currentConvId || !url) return;
+            const context = captureReplyContext();
             closeWaPickers();
             const media = { url: url, filename: 'gif.gif', mimetype: 'image/gif' };
-            const res = await apiFetch('/api/conversations/' + currentConvId + '/send', { method: 'POST', body: JSON.stringify({ content: '', media: media }) });
+            const res = await apiFetch('/api/conversations/' + context.conversationId + '/send', { method: 'POST', body: JSON.stringify(replyBody({ content: '', media: media }, context)) });
             if (res.needLogin) return;
-            if (res.ok) loadMessages(currentConvId);
+            if (res.ok) { clearDeliveredReply(context); if (currentConvId === context.conversationId) loadMessages(currentConvId); }
             else {
                     var sendErr = (res.data && res.data.error) || res.error || (typeof getApiError === 'function' ? getApiError(res) : null);
                     toast(sendErr || (LANG === 'tr' ? 'Gönderilemedi' : LANG === 'en' ? 'Send failed' : 'خطا در ارسال'), true);
@@ -3632,6 +3645,7 @@
             const content = (input.value || '').trim();
             const file = fileInput && fileInput.files && fileInput.files[0];
             if ((!content && !file) || !currentConvId || _convSendInFlight) return;
+            const context = captureReplyContext();
             _convSendInFlight = true;
             try {
                 let media = null;
@@ -3642,15 +3656,15 @@
                     const uploadData = await uploadRes.json().catch(function() { return {}; });
                     if (!uploadRes.ok || !uploadData.url) { toast((uploadData.error || (LANG === 'en' ? 'Upload failed' : 'خطا در آپلود')), true); return; }
                     media = { url: uploadData.url, filename: uploadData.name || file.name, mimetype: file.type };
-                    fileInput.value = '';
-                    clearFilePreview();
                 }
-                input.value = '';
-                const body = { content: content || '', media: media };
-                if (window._replyingTo && window._replyingTo.whatsappId) { body.replyTo = window._replyingTo.whatsappId; cancelReply(); }
-                const res = await apiFetch('/api/conversations/' + currentConvId + '/send', { method: 'POST', body: JSON.stringify(body) });
+                const body = replyBody({ content: content || '', media: media }, context);
+                const res = await apiFetch('/api/conversations/' + context.conversationId + '/send', { method: 'POST', body: JSON.stringify(body) });
                 if (res.needLogin) return;
                 if (res.ok) {
+                    if (currentConvId !== context.conversationId) { loadConversations(); return; }
+                    if (input.value.trim() === content) input.value = '';
+                    if (file && fileInput.files[0] === file) { fileInput.value = ''; clearFilePreview(); }
+                    clearDeliveredReply(context);
                     const liveId = res.data && res.data.conversationId;
                     if (liveId && liveId !== currentConvId && typeof openChat === 'function') {
                         const item = document.querySelector('.conv-list-item.active');
@@ -3914,8 +3928,14 @@
                 return;
             }
             if (voiceRecorderState.active || voiceRecorderState.starting) return;
+            const recordingContext = captureReplyContext();
             voiceRecorderState.starting = true;
             navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+                if (currentConvId !== recordingContext.conversationId) {
+                    stream.getTracks().forEach(function(track) { track.stop(); });
+                    voiceRecorderState.starting = false;
+                    return;
+                }
                 var mime = pickVoiceMimeType();
                 var recorder;
                 try {
@@ -3955,7 +3975,11 @@
                         toast(t('voice_too_short') || (LANG === 'fa' ? 'صدا خیلی کوتاه بود' : 'Recording too short'), true);
                         return;
                     }
-                    sendVoiceMessage(blob);
+                    if (currentConvId !== recordingContext.conversationId) {
+                        toast(LANG === 'fa' ? 'مکالمه عوض شده است؛ ویس ارسال نشد.' : 'The conversation changed; the recording was not sent.', true);
+                        return;
+                    }
+                    sendVoiceMessage(blob, recordingContext);
                 };
                 try {
                     recorder.start(250);
@@ -3993,8 +4017,9 @@
             }
             startVoiceRecord();
         }
-        async function sendVoiceMessage(blob) {
-            if (!currentConvId || !blob || blob.size === 0 || _convSendInFlight) return;
+        async function sendVoiceMessage(blob, recordingContext) {
+            const context = recordingContext || captureReplyContext();
+            if (!context.conversationId || !blob || blob.size === 0 || _convSendInFlight) return;
             _convSendInFlight = true;
             try {
                 const fd = new FormData();
@@ -4017,9 +4042,9 @@
                     type: 'audio',
                     sendAsVoice: true,
                 };
-                const res = await apiFetch('/api/conversations/' + currentConvId + '/send', { method: 'POST', body: JSON.stringify({ content: '', media: media }) });
+                const res = await apiFetch('/api/conversations/' + context.conversationId + '/send', { method: 'POST', body: JSON.stringify(replyBody({ content: '', media: media }, context)) });
                 if (res.needLogin) return;
-                if (res.ok) loadMessages(currentConvId);
+                if (res.ok) { clearDeliveredReply(context); if (currentConvId === context.conversationId) loadMessages(currentConvId); }
                 else {
                     var sendErr = (res.data && res.data.error) || res.error || (typeof getApiError === 'function' ? getApiError(res) : null);
                     toast(sendErr || (LANG === 'tr' ? 'Gönderilemedi' : LANG === 'en' ? 'Send failed' : 'خطا در ارسال'), true);

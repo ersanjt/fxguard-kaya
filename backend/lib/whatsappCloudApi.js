@@ -45,7 +45,7 @@ async function _getConfig(cfgOverride) {
     return c;
 }
 
-async function sendText(to, text, cfgOverride) {
+async function sendText(to, text, cfgOverride, replyTo) {
     const cfg = await _getConfig(cfgOverride);
     if (!cfg) throw new Error('WhatsApp Cloud API not configured');
     const phone = String(to).replace(/\D/g, '').replace(/^0/, '');
@@ -59,6 +59,7 @@ async function sendText(to, text, cfgOverride) {
             to: phone,
             type: 'text',
             text: { body: text || '' },
+            ...(replyTo ? { context: { message_id: replyTo } } : {}),
         },
         {
             headers: {
@@ -211,7 +212,7 @@ function normalizeCloudMediaMime(mimetype) {
  * ارسال رسانه (تصویر، صوت، ویدئو، سند)
  * Meta Cloud API فقط URL عمومی را می‌پذیرد — برای base64 ابتدا در uploads ذخیره و BACKEND_PUBLIC_URL استفاده کنید
  */
-async function sendMedia(to, media, caption = '', cfgOverride) {
+async function sendMedia(to, media, caption = '', cfgOverride, replyTo) {
     const cfg = await _getConfig(cfgOverride);
     if (!cfg) throw new Error('WhatsApp Cloud API not configured');
     const phone = String(to).replace(/\D/g, '').replace(/^0/, '');
@@ -291,6 +292,7 @@ async function sendMedia(to, media, caption = '', cfgOverride) {
         to: phone,
         type,
         [type]: mediaPayload,
+        ...(replyTo ? { context: { message_id: replyTo } } : {}),
     };
 
     const res = await axios.post(`${API_BASE}/${cfg.cloudPhoneNumberId}/messages`, body, {
@@ -312,8 +314,11 @@ async function sendMedia(to, media, caption = '', cfgOverride) {
  * @param {object} [cfgOverride] - تنظیمات Cloud برای اسلات failover
  */
 async function sendMessage(payload, cfgOverride) {
-    const { to, message, media, templateName, templateLanguage, templateBodyParams, templateComponents } = payload || {};
+    const { to, message, media, replyTo, templateName, templateLanguage, templateBodyParams, templateComponents } = payload || {};
     if (!to) throw new Error('Missing "to"');
+    if (replyTo && (typeof replyTo !== 'string' || !replyTo.startsWith('wamid.') || templateName)) {
+        throw new Error('ریپلای باید از اتصال اصلی پیام و بدون تبدیل به قالب ارسال شود.');
+    }
 
     if (templateName) {
         const components = templateComponents || buildBodyTemplateComponents(
@@ -324,9 +329,9 @@ async function sendMessage(payload, cfgOverride) {
 
     if (media && (media.url || media.data)) {
         const cap = media.sendAsVoice ? '' : (message || '');
-        return sendMedia(to, media, cap, cfgOverride);
+        return sendMedia(to, media, cap, cfgOverride, replyTo);
     }
-    return sendText(to, message || '', cfgOverride);
+    return sendText(to, message || '', cfgOverride, replyTo);
 }
 
 /**

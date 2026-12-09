@@ -9909,6 +9909,7 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
 }
 /* WhatsApp message actions: visible labels and an accessible confirmation dialog. */
 .wa-message-action { border: 1px solid currentColor; border-radius: 6px; padding: 4px 7px; background: transparent; color: inherit; cursor: pointer; font: inherit; min-height: 32px; }
+.wa-message-action:disabled { opacity: .55; cursor: not-allowed; border-style: dashed; }
 .wa-message-state { font-size: 0.72rem; opacity: 0.8; }
 .wa-message-dialog { width: min(540px, calc(100vw - 24px)); max-height: 85vh; overflow-y: auto; border: 1px solid var(--border); border-radius: 14px; padding: 22px; background: var(--bg-card, #16222e); color: var(--text-primary, #fff); font-family: var(--font, sans-serif); }
 .wa-message-dialog::backdrop { background: rgba(0,0,0,0.65); }
