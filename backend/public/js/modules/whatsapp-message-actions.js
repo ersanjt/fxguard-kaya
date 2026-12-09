@@ -16,19 +16,29 @@
         if (meta.waRevokedForEveryone) return '<span class="wa-message-state">' + text('حذف برای همه تأیید شد', 'Deleted for everyone', 'Herkesten silindi') + '</span>';
         const edited = meta.waEditedAt ? '<span class="wa-message-state">' + text('ویرایش‌شده', 'Edited', 'Düzenlendi') + '</span>' : '';
         const user = context.user;
-        if (!user || message.direction !== 'outgoing' || !['sent', 'delivered', 'read'].includes(message.status) || !message.userId || message.isAutoReply ||
-            meta.sendSource !== 'crm_panel' || !message.whatsappId || String(message.whatsappId).startsWith('wamid.') || meta.sentViaTemplate ||
+        if (!user || message.direction !== 'outgoing' || !message.userId || message.isAutoReply ||
             (!systemAdmin(user) && message.userId !== user.id)) return edited;
         const mutation = meta.waMutation;
         const button = (action, label) => '<button type="button" class="wa-message-action" data-wa-action="' + action + '" data-message-id="' + esc(message.id) + '">' + esc(label) + '</button>';
         if (mutation && ['pending', 'unknown'].includes(mutation.state)) return edited + button('status', text('بررسی نتیجه', 'Check result', 'Sonucu kontrol et'));
         const age = Date.now() - new Date(message.timestamp).getTime();
-        if (!Number.isFinite(age) || age < 0) return edited;
+        const disabled = (label, reason) => '<button type="button" class="wa-message-action wa-message-action-unavailable" disabled title="' + esc(reason) + '" aria-label="' + esc(label + ': ' + reason) + '">' + esc(label) + '</button>';
+        const permissionReason = text('این مجوز برای حساب واردشده فعال نیست؛ مدیر سیستم باید آن را برای همین حساب ذخیره کند.', 'This permission is off for the signed-in account. A system administrator must save the grant for this account.');
+        let commonReason = '';
+        if (meta.sendSource !== 'crm_panel') commonReason = text('منشأ ارسال این پیام از پنل قابل تأیید نیست.', 'This message cannot be verified as a panel send.');
+        else if (!['sent', 'delivered', 'read'].includes(message.status) || !message.whatsappId) commonReason = text('ارسال این پیام هنوز در واتساپ تأیید نشده است.', 'WhatsApp delivery has not been confirmed.');
+        else if (String(message.whatsappId).startsWith('wamid.') || meta.sentViaTemplate) commonReason = text('این اتصال از اصلاح این پیام پشتیبانی نمی‌کند.', 'This connection does not support correcting this message.');
+        else if (!Number.isFinite(age) || age < 0) commonReason = text('زمان ارسال پیام قابل تأیید نیست.', 'The send time cannot be verified.');
         let controls = edited;
-        if (user.permissions?.edit_whatsapp_messages === true && age < 900000 && message.type === 'text' && !message.hasMedia)
-            controls += button('edit', text('ویرایش', 'Edit', 'Düzenle'));
-        if (user.permissions?.revoke_whatsapp_messages === true && age < 172800000)
-            controls += button('revoke', text('حذف برای همه', 'Delete for everyone', 'Herkesten sil'));
+        const editLabel = text('ویرایش', 'Edit', 'Düzenle');
+        const revokeLabel = text('حذف برای همه', 'Delete for everyone', 'Herkesten sil');
+        const editReason = user.permissions?.edit_whatsapp_messages !== true ? permissionReason : commonReason ||
+            (age >= 900000 ? text('مهلت ویرایش ۱۵ دقیقه‌ای این پیام گذشته است.', 'The 15-minute edit window has ended.') :
+                message.type !== 'text' || message.hasMedia ? text('ویرایش فقط برای پیام متنی پشتیبانی می‌شود.', 'Only text messages can be edited.') : '');
+        const revokeReason = user.permissions?.revoke_whatsapp_messages !== true ? permissionReason : commonReason ||
+            (age >= 172800000 ? text('مهلت حذف برای همهٔ این پیام گذشته است.', 'The delete-for-everyone window has ended.') : '');
+        controls += editReason ? disabled(editLabel, editReason) : button('edit', editLabel);
+        controls += revokeReason ? disabled(revokeLabel, revokeReason) : button('revoke', revokeLabel);
         return controls;
     }
     function renderPermissions(user, actor) {
@@ -37,6 +47,8 @@
             '<h4>' + text('اصلاح پیام‌های واتساپ', 'WhatsApp message corrections', 'WhatsApp mesaj düzeltmeleri') + '</h4>' +
             '<p>' + text('پیش‌فرض خاموش؛ کارشناس فقط پیام خودش را اصلاح می‌کند. مدیر دارای دسترسی می‌تواند پیام سایر کارکنان را هم اصلاح کند.',
                 'Off by default. Staff can correct their own panel messages; an authorized system administrator can also correct other staff messages.') + '</p>' +
+            '<p>' + text('نقش مالک یا مدیریت کاربران به‌تنهایی این دو مجوز را فعال نمی‌کند. تیک‌ها را برای حسابی که با آن وارد مکالمات می‌شوید انتخاب کنید و «ذخیره دسترسی اصلاح پیام» را بزنید.',
+                'Owner/user-management access does not enable these grants. Select them for the account used in conversations, then click Save message permissions.') + '</p>' +
             ['edit_whatsapp_messages', 'revoke_whatsapp_messages'].map((key, i) =>
                 '<label class="user-edit-perm-item"><input type="checkbox" data-wa-permission="' + key + '"' + (user.permissions?.[key] === true ? ' checked' : '') + '><span>' +
                 (i === 0 ? text('ویرایش متن تا ۱۵ دقیقه', 'Edit text within 15 minutes', '15 dakika içinde düzenle') : text('حذف برای همه تا دو روز، با تأیید', 'Delete for everyone within two days, with confirmation', 'İki gün içinde onayla herkesten sil')) + '</span></label>').join('') +

@@ -8,6 +8,7 @@
 'use strict';
 
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
+const { quotedSendOptions } = require('./quotedMessage');
 const qrcode = require('qrcode-terminal');
 const QRCode = require('qrcode');
 const express = require('express');
@@ -2302,8 +2303,8 @@ app.post('/api/send-message', sendRateLimitMiddleware, async (req, res) => {
         if (!chatId) return res.status(400).json({ error: 'Invalid recipient' });
 
         let sentMsg;
-        const sendOpts = replyTo ? { quotedMessageId: replyTo } : {};
         const doSend = async (targetChatId) => {
+            const sendOpts = await quotedSendOptions(client, targetChatId, replyTo);
             if (media?.localPath) {
                 const built = await messageMediaFromLocalPath(media);
                 applyOutboundMediaSendOpts(
@@ -4644,9 +4645,10 @@ async function sendWhatsAppMessage(data) {
     const { to, message, media, replyTo } = data || {};
     if (!to) throw new Error('Missing "to"');
 
-    const chatId = to.includes('@c.us') || to.includes('@g.us') ? to : `${to}@c.us`;
+    const chatId = await resolveOutboundChatId(to);
+    if (!chatId) throw new Error('Invalid recipient');
 
-    const sendOpts = replyTo ? { quotedMessageId: replyTo } : {};
+    const sendOpts = await quotedSendOptions(client, chatId, replyTo);
     let tmpMediaPath = null;
 
     try {

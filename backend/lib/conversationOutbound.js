@@ -124,8 +124,21 @@ async function ensureLiveConversationForOutbound(conversation) {
  * @returns {{ msg, error?: string, status?: number }}
  */
 async function deliverOutboundConversationMessage(req, conversation, { content, media, replyTo, metadata, skipIntro }) {
+    let providerReplyTo = replyTo;
+    let replyNumberId = null;
     if (!conversation || !conversation.customer) {
         return { msg: null, error: 'مشتری مکالمه یافت نشد', status: 404 };
+    }
+    if (replyTo != null) {
+        if (typeof replyTo !== 'string' || !replyTo || replyTo.length > 512 || /\s/.test(replyTo)) {
+            return { msg: null, error: 'شناسه پیام مورد پاسخ معتبر نیست.', status: 400 };
+        }
+        const original = await Message.findOne({ where: { conversationId: conversation.id, whatsappId: replyTo } });
+        if (!original || original.metadata?.waRevokedForEveryone) {
+            return { msg: null, error: 'پیام مورد پاسخ در همین مکالمه پیدا نشد یا حذف شده است؛ پیامی ارسال نشد.', status: 400 };
+        }
+        providerReplyTo = original.metadata?.waSerializedId || original.whatsappId;
+        replyNumberId = original.metadata?.waNumberId || null;
     }
     if (conversation.status === 'archived' || conversation.isHiddenFromStaff) {
         const live = await ensureLiveConversationForOutbound(conversation);
@@ -411,7 +424,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         // PTT must not carry staff prefix as caption (would break download on recipient phones)
         if (isVoiceNote) payload.message = '';
     }
-    if (replyTo) payload.replyTo = replyTo;
+    if (providerReplyTo) payload.replyTo = providerReplyTo;
 
     const connCfg = await getWhatsappConnectionConfig();
     const cloudActive = connCfg.cloudEnabled !== false
@@ -484,6 +497,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         // باید از timeout ارسال Gateway (~45s) بیشتر باشد تا خطای واقعی برگردد نه abort خالی
         const gwRes = await sendWhatsAppMessage(payload, {
             timeout: payload.media ? 130000 : 55000,
+            replyNumberId,
         });
         const waId = gwRes?.data?.messageId;
         const updateFields = { status: 'sent' };
