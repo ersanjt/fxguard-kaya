@@ -881,21 +881,39 @@
             var key = 'priority_' + priority;
             return t(key) || priority;
         }
+        let convStaffDirectory = [];
+        let convStaffDirectoryOwner = '';
+        function convStaffIdentity(user) {
+            if (!user) return null;
+            const cached = currentUser && convStaffDirectoryOwner === currentUser.id ? convStaffDirectory.find(function(u) { return u.id === user.id; }) : null;
+            const own = currentUser && currentUser.id === user.id ? currentUser : null;
+            const result = Object.assign({}, cached || {}, own || {}, user);
+            result.avatar = user.avatar || (own && own.avatar) || (cached && cached.avatar) || '';
+            return result;
+        }
+        function convStaffName(user) {
+            if (!user) return t('no_assignee');
+            return [user.firstName, user.lastName].filter(Boolean).join(' ').trim() || user.name || user.username || t('no_assignee');
+        }
         function renderConvDetailBadges(d) {
             if (!d) return;
-            var badgesEl = document.getElementById('convDetailBadges');
+            const badgesEl = document.getElementById('convDetailBadges');
             if (!badgesEl) return;
-            var assigneeName = userDisplay(d.assignee) || t('no_assignee');
-            var deptName = (d.department && d.department.name) ? d.department.name : '';
-            var statusLabel = convStatusLabelUi(d.status);
-            var prioLabel = convPriorityLabelUi(d.priority);
-            badgesEl.innerHTML = '<span role="listitem" class="conv-detail-badge"><span class="conv-badge-label">' + escapeHtml(t('conv_form_status')) + '</span>' + escapeHtml(statusLabel) + '</span><span role="listitem" class="conv-detail-badge"><span class="conv-badge-label">' + escapeHtml(t('conv_form_priority')) + '</span>' + escapeHtml(prioLabel) + '</span><span role="listitem" class="conv-detail-badge conv-badge-assignee"><span class="conv-badge-label">' + escapeHtml(t('conv_form_assignee')) + '</span><span class="conv-badge-assignee-wrap">' + (d.assignee ? internalMsgAvatarHtml(d.assignee, 'conv-badge-assignee-avatar') : '') + '<span class="conv-badge-assignee-name">' + escapeHtml(assigneeName) + '</span></span></span>' + (deptName ? '<span role="listitem" class="conv-detail-badge conv-badge-dept"><span class="conv-badge-label">' + escapeHtml(t('label_dept')) + '</span>' + escapeHtml(deptName) + '</span>' : '') + (d.isHiddenFromStaff ? '<span role="listitem" class="conv-detail-badge conv-badge-hidden"><span class="conv-badge-label">' + escapeHtml(t('conv_hidden_badge')) + '</span>' + escapeHtml(t('conv_hidden_yes')) + '</span>' : '');
+            const assignee = convStaffIdentity(d.assignee);
+            const deptName = d.department && d.department.name;
+            const badge = function(label, value, extra) {
+                return '<span role="listitem" class="conv-detail-badge ' + (extra || '') + '"><span class="conv-badge-label">' + escapeHtml(label) + '</span><span class="conv-badge-value">' + escapeHtml(value) + '</span></span>';
+            };
+            let html = badge(t('conv_form_status'), convStatusLabelUi(d.status), 'conv-badge-status') + badge(t('conv_form_priority'), convPriorityLabelUi(d.priority));
+            html += '<span role="listitem" class="conv-detail-badge conv-badge-assignee"><span class="conv-badge-label">' + escapeHtml(t('conv_form_assignee')) + '</span><span class="conv-badge-assignee-wrap">' + (assignee ? internalMsgAvatarHtml(assignee, 'conv-badge-assignee-avatar') : '<span class="conv-unassigned-icon" aria-hidden="true">—</span>') + '<span class="conv-badge-assignee-name" dir="auto">' + escapeHtml(convStaffName(assignee)) + '</span></span></span>';
+            if (deptName) html += badge(t('label_dept'), deptName, 'conv-badge-dept');
+            if (d.isHiddenFromStaff) html += badge(t('conv_hidden_badge'), t('conv_hidden_yes'), 'conv-badge-hidden');
+            badgesEl.innerHTML = html;
             renderChatHeaderSummary(d);
         }
         function renderChatHeaderSummary(d) {
             var el = document.getElementById('chatHeaderSummary');
             if (!el || !d) return;
-            var assigneeName = userDisplay(d.assignee) || t('no_assignee');
             var deptName = (d.department && d.department.name) ? d.department.name : (t('no_dept') || '');
             var statusLabel = convStatusLabelUi(d.status);
             var prioLabel = convPriorityLabelUi(d.priority);
@@ -904,7 +922,7 @@
                 chips += '<span class="chat-hdr-chip chat-hdr-chip--prio">' + escapeHtml(prioLabel) + '</span>';
             }
             if (deptName) chips += '<span class="chat-hdr-chip">' + escapeHtml(deptName) + '</span>';
-            chips += '<span class="chat-hdr-chip chat-hdr-chip--assignee">' + escapeHtml(assigneeName) + '</span>';
+            chips += '<span class="chat-hdr-chip chat-hdr-chip--assignee">' + (d.assignee ? internalMsgAvatarHtml(convStaffIdentity(d.assignee), 'conv-header-staff-avatar') : '') + '<bdi>' + escapeHtml(convStaffName(convStaffIdentity(d.assignee))) + '</bdi></span>';
             el.innerHTML = chips;
             el.removeAttribute('hidden');
             el.classList.add('visible');
@@ -1539,7 +1557,7 @@
                 supPanel.setAttribute('hidden', '');
             }
             apiFetch('/api/conversations/' + id).then(function(res) {
-                if (!res.ok || !res.data) return;
+                if (String(currentConvId) !== String(id) || !res.ok || !res.data) return;
                 currentConvDetail = res.data;
                 const d = res.data;
                 if (!currentConvIsGroup && d.customer) {
@@ -1601,10 +1619,9 @@
                         statusSel.value = d.status || 'open';
                     }
                     if (prioritySel) prioritySel.value = d.priority || 'normal';
-                    loadConvAssignees().then(function() {
-                        if (assigneeSel) assigneeSel.value = d.assignedTo || '';
-                        if (deptSel) deptSel.value = d.departmentId || '';
-                    });
+                    replaceConvSelectOptions(assigneeSel, d.assignee ? [d.assignee] : [], t('no_assignee'), d.assignedTo || '', convStaffName(d.assignee));
+                    replaceConvSelectOptions(deptSel, d.department ? [d.department] : [], t('no_dept'), d.departmentId || '', d.department && d.department.name);
+                    loadConvAssignees();
                 }
                 const archBtn = document.getElementById('btnConvArchive');
                 const delBtn = document.getElementById('btnConvDelete');
@@ -1662,24 +1679,45 @@
                 }
             });
         }
+        // Preserve the live selection when a slow directory request completes.
+        // An assigned user outside the returned directory must never become unassigned.
+        function replaceConvSelectOptions(select, rows, placeholder, selected, fallbackLabel) {
+            if (!select) return;
+            const value = selected === undefined ? select.value : String(selected || '');
+            const old = Array.from(select.options).find(function(o) { return o.value === value; });
+            const choices = [{ id: '', name: placeholder }].concat(rows);
+            if (value && !choices.some(function(row) { return String(row.id) === value; })) {
+                choices.push({ id: value, name: fallbackLabel || (old && old.textContent) || value });
+            }
+            select.replaceChildren();
+            choices.forEach(function(row) {
+                const option = document.createElement('option');
+                option.value = String(row.id || '');
+                option.textContent = row.name || row.username || '';
+                select.appendChild(option);
+            });
+            select.value = value;
+        }
         async function loadConvAssignees() {
             const selFilter = document.getElementById('convFilterAssignee');
             const selDetail = document.getElementById('convDetailAssignee');
             const selDetailDept = document.getElementById('convDetailDept');
             if (!selFilter && !selDetail && !selDetailDept) return;
-            const res = await apiFetch('/api/users');
-            if (!res.ok || !res.data || !res.data.data) return;
-            const users = res.data.data;
-            const opt = '<option value="">' + escapeHtml(t('filter_any_assignee') || t('any_assignee')) + '</option>' + users.map(function(u){ return '<option value="' + u.id + '">' + escapeHtml(u.username || u.name || u.email) + '</option>'; }).join('');
-            if (selFilter) selFilter.innerHTML = opt;
-            const optDetail = '<option value="">' + escapeHtml(t('no_assignee')) + '</option>' + users.map(function(u){ return '<option value="' + u.id + '">' + escapeHtml(u.username || u.name || u.email) + '</option>'; }).join('');
-            if (selDetail) selDetail.innerHTML = optDetail;
-            if (selDetailDept) {
-                const deptRes = await apiFetch('/api/departments');
-                if (deptRes.ok && deptRes.data && deptRes.data.data) {
-                    const depts = deptRes.data.data;
-                    selDetailDept.innerHTML = '<option value="">' + escapeHtml(t('no_dept')) + '</option>' + depts.map(function(d){ return '<option value="' + d.id + '">' + escapeHtml(d.name || '') + '</option>'; }).join('');
-                }
+            const directoryOwner = currentUser && currentUser.id;
+            const results = await Promise.all([apiFetch('/api/users'), apiFetch('/api/departments')]);
+            if (directoryOwner !== (currentUser && currentUser.id)) return;
+            const res = results[0];
+            const deptRes = results[1];
+            if (res.ok && res.data && Array.isArray(res.data.data)) {
+                convStaffDirectory = res.data.data;
+                convStaffDirectoryOwner = directoryOwner;
+                const users = convStaffDirectory.map(function(u) { return { id: u.id, name: convStaffName(u) }; });
+                replaceConvSelectOptions(selFilter, users, t('filter_any_assignee') || t('any_assignee'));
+                replaceConvSelectOptions(selDetail, users, t('no_assignee'));
+                if (currentConvDetail) renderConvDetailBadges(currentConvDetail);
+            }
+            if (deptRes.ok && deptRes.data && Array.isArray(deptRes.data.data)) {
+                replaceConvSelectOptions(selDetailDept, deptRes.data.data, t('no_dept'));
             }
         }
         function applyConvFilters() { updateConvAdvancedFiltersBadge(); convCurrentPage = 1; loadConversations(); }
@@ -1850,9 +1888,7 @@
         };
         async function assignConvToMe() {
             if (!currentConvId || !currentUser) return;
-            const assigneeSel = document.getElementById('convDetailAssignee');
-            if (assigneeSel) assigneeSel.value = currentUser.id;
-            await updateConvFromDetail();
+            await saveConvDetailPatch({ assignedTo: currentUser.id });
         }
         async function updateConvFromDetail() {
             if (!currentConvId) return;
@@ -1870,9 +1906,37 @@
             if (lastActive) body.rating = lastActive;
             const feedbackEl = document.getElementById('convFeedback');
             if (feedbackEl) body.feedback = (feedbackEl.value || '').trim() || null;
-            const res = await apiFetch('/api/conversations/' + currentConvId, { method: 'PATCH', body: JSON.stringify(body) });
-            if (res.needLogin) return;
-            if (res.ok) { toast(t('btn_save') || 'Saved'); if (currentConvDetail) currentConvDetail = res.data; const h = document.getElementById('chatHeader'); const activeItem = document.querySelector('.conv-list-item.active[data-id="' + currentConvId + '"]'); const pic = (activeItem && activeItem.getAttribute('data-profile-pic')) || (currentConvDetail && currentConvDetail.customer && currentConvDetail.customer.profilePic) || ''; const ig = (activeItem && activeItem.getAttribute('data-is-group') === '1') || (res.data && res.data.metadata && res.data.metadata.isGroup); openChat(currentConvId, (currentConvDetail && (currentConvDetail.customer && currentConvDetail.customer.name)) || (h ? h.textContent.replace(/^👥\s*/, '') : ''), (currentConvDetail && currentConvDetail.customer && currentConvDetail.customer.phone) || '', pic, ig); loadConversations(); } else toast((res.data && res.data.error) || t('err_generic'), true);
+            await saveConvDetailPatch(body);
+        }
+        let convDetailSaving = false;
+        async function saveConvDetailPatch(body) {
+            if (!currentConvId || convDetailSaving) return;
+            const id = currentConvId;
+            const controls = Array.from(document.querySelectorAll('#convDetailActions button, #convDetailActions select'));
+            const states = controls.map(function(el) { return el.disabled; });
+            convDetailSaving = true;
+            controls.forEach(function(el) { el.disabled = true; });
+            try {
+                const res = await apiFetch('/api/conversations/' + id, { method: 'PATCH', body: JSON.stringify(body) });
+                if (res.needLogin) return;
+                if (!res.ok) { toast((res.data && res.data.error) || t('err_generic'), true); return; }
+                toast(t('btn_save') || 'Saved');
+                if (String(currentConvId) === String(id)) {
+                    currentConvDetail = res.data;
+                    renderConvDetailBadges(currentConvDetail);
+                    const assignee = document.getElementById('convDetailAssignee');
+                    const directory = currentUser && convStaffDirectoryOwner === currentUser.id ? convStaffDirectory : [];
+                    replaceConvSelectOptions(assignee, directory.map(function(u) { return { id: u.id, name: convStaffName(u) }; }), t('no_assignee'), res.data.assignedTo || '', convStaffName(res.data.assignee));
+                    const assignBtn = document.getElementById('btnAssignToMe');
+                    if (assignBtn) assignBtn.style.display = res.data.assignedTo === (currentUser && currentUser.id) ? 'none' : '';
+                    const archiveBtn = document.getElementById('btnConvArchive');
+                    if (archiveBtn && res.data.status === 'archived') archiveBtn.style.display = 'none';
+                }
+                loadConversations();
+            } finally {
+                convDetailSaving = false;
+                controls.forEach(function(el, i) { el.disabled = states[i]; });
+            }
         }
         async function toggleConvHidden() {
             if (!currentConvId || !canViewHiddenConversations()) {
@@ -3069,6 +3133,7 @@
             if (!el) return;
             el.innerHTML = '<span class="loading-skeleton" style="display:inline-block;width:120px;height:20px;border-radius:4px;"></span>';
             const res = await apiFetch('/api/conversations/' + convId + '/stats');
+            if (String(currentConvId) !== String(convId)) return;
             if (res.needLogin || !res.ok) { el.innerHTML = ''; return; }
             const s = res.data;
             const parts = [];
@@ -3077,7 +3142,7 @@
                 parts.push('<span class="conv-stat-item"><span class="conv-stat-label">' + (LANG === 'fa' ? 'اولین پاسخ' : 'First response') + '</span>' + timeLabel + '</span>');
             }
             if (s.responders && s.responders.length > 0) {
-                parts.push('<span class="conv-stat-item"><span class="conv-stat-label">' + (LANG === 'fa' ? 'پاسخ‌دهندگان' : 'Responders') + '</span>' + s.responders.map(function(r){ return escapeHtml(r.name); }).join(', ') + '</span>');
+                parts.push('<span class="conv-stat-item"><span class="conv-stat-label">' + (LANG === 'fa' ? 'پاسخ‌دهندگان' : 'Responders') + '</span>' + '<span class="conv-responder-list">' + s.responders.map(function(r){ return '<span class="conv-responder">' + internalMsgAvatarHtml(convStaffIdentity(r), 'conv-responder-avatar') + '<bdi>' + escapeHtml(convStaffName(r)) + '</bdi></span>'; }).join('') + '</span>' + '</span>');
             }
             if (s.unreadCount > 0) {
                 parts.push('<span class="conv-stat-item conv-stat-unread"><span class="conv-stat-label">' + (LANG === 'fa' ? 'خوانده‌نشده' : 'Unread') + '</span>' + s.unreadCount + '</span>');

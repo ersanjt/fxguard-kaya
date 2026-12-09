@@ -1298,6 +1298,7 @@ router.get('/:id/stats', async (req, res, next) => {
         const responders = responderRows.map((m) => ({
             id: m.userId,
             name: (m.user && (m.user.name || m.user.username)) || '—',
+            avatar: (m.user && m.user.avatar) || null,
         }));
 
         res.json({
