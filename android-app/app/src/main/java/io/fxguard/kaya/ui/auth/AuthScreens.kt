@@ -139,6 +139,8 @@ fun LoginScreen(
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(t("login_sub"), color = KayaColors.Text2, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                Text(t("migration_login"), color = KayaColors.Text2, fontSize = 13.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 LangSwitch(lang, onLang)
                 Spacer(Modifier.height(18.dp))

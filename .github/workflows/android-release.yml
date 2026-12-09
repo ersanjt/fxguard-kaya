@@ -1,0 +1,73 @@
+name: Sign Android release
+
+on:
+  workflow_dispatch:
+    inputs:
+      ci_run_id:
+        description: Successful CI run containing the unsigned candidate
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sign:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Validate successful CI provenance
+        id: source
+        uses: actions/github-script@v7
+        env:
+          CI_RUN_ID: ${{ inputs.ci_run_id }}
+        with:
+          script: |
+            if (!/^\d+$/.test(process.env.CI_RUN_ID)) throw new Error('Invalid run id');
+            const {data: run} = await github.rest.actions.getWorkflowRun({
+              ...context.repo, run_id: Number(process.env.CI_RUN_ID)
+            });
+            if (run.conclusion !== 'success' || run.path !== '.github/workflows/ci.yml' ||
+                run.head_repository.full_name !== `${context.repo.owner}/${context.repo.repo}`) {
+              throw new Error('Only successful CI candidates from this repository may be signed');
+            }
+            core.setOutput('sha', run.head_sha);
+      - uses: actions/checkout@v5
+        with:
+          # Signing code and pinned identity come from the reviewed dispatch ref.
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: build-tools;35.0.0
+      - uses: actions/download-artifact@v4
+        with:
+          name: kaya-staff-android-unsigned
+          path: candidate
+          run-id: ${{ inputs.ci_run_id }}
+          github-token: ${{ github.token }}
+      - name: Restore private key and sign pinned identity
+        env:
+          RELEASE_KEY_B64: ${{ secrets.KAYA_ANDROID_RELEASE_KEY_B64 }}
+          KAYA_ANDROID_STORE_PASSWORD: ${{ secrets.KAYA_ANDROID_STORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export KAYA_ANDROID_KEYSTORE="$RUNNER_TEMP/kaya-release.p12"
+          trap 'rm -f "$KAYA_ANDROID_KEYSTORE"' EXIT
+          test -n "$RELEASE_KEY_B64" && test -n "$KAYA_ANDROID_STORE_PASSWORD"
+          printf '%s' "$RELEASE_KEY_B64" | base64 --decode > "$KAYA_ANDROID_KEYSTORE"
+          unset RELEASE_KEY_B64
+          python3 android-app/scripts/sign-release.py --input candidate/kaya-staff-unsigned.apk \
+            --output signed/kaya-staff.apk --metadata signed/android-version.json
+          printf '%s\n' '${{ steps.source.outputs.sha }}' > signed/source-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kaya-staff-android-signed
+          path: signed/
+          retention-days: 30
+          if-no-files-found: error

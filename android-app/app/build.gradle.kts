@@ -12,7 +12,8 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "io.fxguard.kaya.staff"
+        // Separate identity preserves the legacy installation while its lost key is unrecoverable.
+        applicationId = "io.fxguard.kaya.staff.secure"
         minSdk = 26
         targetSdk = 35
         versionCode = 3
@@ -48,9 +49,7 @@ android {
             )
             signingConfig = if (keystorePropertiesFile.exists()) {
                 signingConfigs.getByName("release")
-            } else {
-                signingConfigs.getByName("debug")
-            }
+            } else null // CI produces an unsigned candidate; never silently use a disposable key.
             manifestPlaceholders["usesCleartextTraffic"] = "false"
         }
         debug {

@@ -44,7 +44,7 @@ backend /api  (پورت پیش‌فرض 3202 — production: https://kaya.fxguar
 
 ### پوش FCM (اپ بسته)
 
-1. در Firebase یک پروژه بسازید، اپ اندروید `io.fxguard.kaya.staff` را اضافه کنید، `google-services.json` را در `android-app/app/` بگذارید (نمونه: `google-services.json.example`).
+1. در Firebase اپ اندروید با شناسهٔ جاری `io.fxguard.kaya.staff.secure` را اضافه کنید، `google-services.json` متناظر را در `android-app/app/` بگذارید (نمونه: `google-services.json.example`). تنظیم قدیمی برای شناسهٔ دیگر معتبر نیست.
 2. SHA-1 کلید امضا را در Firebase ثبت کنید.
 3. سرویس‌اکانت Firebase را روی سرور بگذارید: `FIREBASE_SERVICE_ACCOUNT_JSON` یا `FIREBASE_SERVICE_ACCOUNT_PATH` در `backend/.env`.
 4. APK/AAB جدید بسازید، روی سرور بک‌اند را ری‌استارت کنید، از اپ خارج شوید و دوباره وارد شوید و اجازهٔ اعلان را بدهید.
@@ -77,7 +77,7 @@ cd android-app
 
 ## دانلود از پروفایل پنل
 
-هر CI موفق روی `main`، APK دیباگ را به‌صورت artifact ذخیره می‌کند و workflow دیپلوی آن را به `backend/uploads/releases/kaya-staff.apk` روی سرور کپی می‌کند. کاشی اندروید در `#profile` به `/uploads/releases/kaya-staff.apk` وصل می‌شود (بدون آپلود دستی در ظاهر پنل). لینک فروشگاه سفارشی در ظاهر پنل بازنویسی نمی‌شود.
+CI خروجی بدون امضا را ذخیره می‌کند؛ فقط خروجی امضاشده با کلید ثابت قابل انتشار است. انتقال به شناسهٔ جدید با نصب موازی و صفحهٔ راهنما انجام می‌شود؛ فایل و متادیتای APK قدیمی نباید بازنویسی شوند. کاشی دانلود کایا به راهنمای انتقال هدایت می‌شود. جزئیات و محدودیت‌ها: `ANDROID-MIGRATION-FA.md`. دیپلوی قدیمی کایا غیرفعال است و نباید برای انتشار اپ دوباره فعال شود.
 
 iOS در GitHub Actions ساخته نمی‌شود. تا وقتی IPA از مک در ظاهر پنل آپلود نشود، کاشی iOS غیرفعال می‌ماند.
 

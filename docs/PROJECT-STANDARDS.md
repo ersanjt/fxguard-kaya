@@ -50,7 +50,7 @@ fxguard-kaya/
 | `npm test` | تست‌های اصلی backend (SQLite in-process) |
 | `npm run test:all` | همان تست‌ها + تست‌های integration سبک |
 
-**اندروید (لوکال):** JDK 17+، سپس داخل `android-app/` اجرای `./gradlew lintDebug assembleRelease`. CI آرتیفکت release می‌سازد (اگر keystore نباشد با امضای debug، بدون cleartext).
+**اندروید (لوکال):** JDK 17+، سپس داخل `android-app/` اجرای `./gradlew lintDebug assembleRelease`. CI آرتیفکت بدون امضا می‌سازد؛ نبود keystore هرگز به امضای Debug در نسخهٔ انتشار منجر نمی‌شود. امضای ثابت و انتقال نصب قدیمی: `docs/ANDROID-MIGRATION-FA.md`.
 
 معادل per-package: `cd backend && npm run lint` و غیره.
 

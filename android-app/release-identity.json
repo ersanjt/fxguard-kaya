@@ -1,0 +1,7 @@
+{
+  "applicationId": "io.fxguard.kaya.staff.secure",
+  "legacyApplicationId": "io.fxguard.kaya.staff",
+  "keyAlias": "kaya-staff-release-2026",
+  "signerSha256": "f1186d76f41fdfa7d50fc884dd0db84d8d384680624311c7352cb261834b728f",
+  "minimumVersionCode": 3
+}
