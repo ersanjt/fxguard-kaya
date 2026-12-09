@@ -1,4 +1,5 @@
-# Reviewed historical false positives only. Never suppress actual credentials.
+# Reviewed historical false positives and verified retired credentials only.
+# Never suppress a currently valid credential or broad path/rule.
 # Synthetic JWT/encryption fixtures in the isolated passive-start test.
 9d78343347c470a3d2b10bc6aa5be477eef016f4:backend/tests/passive-start.test.js:generic-api-key:28
 9d78343347c470a3d2b10bc6aa5be477eef016f4:backend/tests/passive-start.test.js:generic-api-key:29
@@ -19,3 +20,7 @@ dbd69b680d8ae1c9a281c38c60f1324f9624c18d:README.md:generic-api-key:499
 # Retired historical gateway bootstrap key: read-only comparison confirmed it is
 # absent from both Kaya deployment configurations. Current example is blank.
 fac62496006382edd4686c49e601cbcbf68842b4:backend/env-production-paste.txt:generic-api-key:20
+# Historical seed credential retired with owner authorization on 2026-12-10.
+# Matching active account rotated; old password and sessions rejected, replacement
+# login verified. No account identities or credential values belong in this file.
+0317e6433ad36b962563fdc52a495ebae00ceca4:backend/seed-admin.js:generic-api-key:9
