@@ -220,7 +220,8 @@ class ApiClient(private val session: SessionStore) {
                 .addFormDataPart("file", filename.ifBlank { "file" }, part)
                 .build()
             val builder = Request.Builder().url(session.baseUrl + "/api/upload")
-            session.token?.let { builder.header("Authorization", "Bearer $it") }
+            val requestToken = session.token
+            requestToken?.let { builder.header("Authorization", "Bearer $it") }
             builder.header("Accept", "application/json")
             builder.header("User-Agent", "KayaStaff-Android/1.0")
             builder.header("X-Kaya-Client", "staff-app")
@@ -233,7 +234,7 @@ class ApiClient(private val session: SessionStore) {
             res.use {
                 val text = it.body?.string().orEmpty()
                 if (it.code == 401) {
-                    expireSession()
+                    expireSession(requestToken)
                     throw ApiException(extractError(text, "نشست منقضی شد. دوباره وارد شوید."), 401)
                 }
                 if (!it.isSuccessful) {
@@ -914,7 +915,8 @@ class ApiClient(private val session: SessionStore) {
     ): T = withContext(Dispatchers.IO) {
         val url = session.baseUrl + if (path.startsWith("/")) path else "/$path"
         val builder = Request.Builder().url(url)
-        session.token?.let { builder.header("Authorization", "Bearer $it") }
+        val requestToken = session.token
+        requestToken?.let { builder.header("Authorization", "Bearer $it") }
         builder.header("Accept", "application/json")
         builder.header("User-Agent", "KayaStaff-Android/1.0")
         builder.header("X-Kaya-Client", "staff-app")
@@ -937,7 +939,7 @@ class ApiClient(private val session: SessionStore) {
                 val authHandshake = path.startsWith("/api/auth/login") ||
                     path.startsWith("/api/auth/forgot-password") ||
                     path.startsWith("/api/auth/totp/")
-                if (!authHandshake) expireSession()
+                if (!authHandshake) expireSession(requestToken)
                 throw ApiException(
                     extractError(
                         text,
@@ -970,10 +972,9 @@ class ApiClient(private val session: SessionStore) {
         }
     }
 
-    private fun expireSession() {
-        val hadSession = !session.token.isNullOrBlank() || session.readUser() != null
-        session.clearSession()
-        if (hadSession) onSessionExpired?.invoke()
+    private fun expireSession(requestToken: String?) {
+        // A delayed 401 from an old login must not sign out a fresh login.
+        if (session.clearSessionIfToken(requestToken)) onSessionExpired?.invoke()
     }
 
     private fun extractError(text: String, fallback: String): String {

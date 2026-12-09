@@ -96,6 +96,11 @@ jobs:
               https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar
           fi
           chmod +x gradlew
+      - name: Android unit regressions
+        working-directory: android-app
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
+      - name: Signing identity regression checks
+        run: python3 -m unittest discover -s android-app/scripts -p 'test_*.py'
       - name: Assemble release
         working-directory: android-app
         run: ./gradlew :app:assembleRelease --no-daemon
@@ -105,7 +110,7 @@ jobs:
       - name: Stage Android APK for deploy
         run: |
           mkdir -p artifacts/kaya-staff-android
-          cp android-app/app/build/outputs/apk/release/app-release.apk artifacts/kaya-staff-android/kaya-staff.apk
+          cp android-app/app/build/outputs/apk/release/app-release-unsigned.apk artifacts/kaya-staff-android/kaya-staff-unsigned.apk
           node -e '
             const fs = require("fs");
             const src = fs.readFileSync("android-app/app/build.gradle.kts", "utf8");
@@ -117,7 +122,7 @@ jobs:
           '
       - uses: actions/upload-artifact@v4
         with:
-          name: kaya-staff-android-apk
+          name: kaya-staff-android-unsigned
           path: artifacts/kaya-staff-android/
           if-no-files-found: error
           retention-days: 14

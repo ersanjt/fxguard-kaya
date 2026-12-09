@@ -40,6 +40,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import io.fxguard.kaya.data.api.ApiClient
+import io.fxguard.kaya.data.RequestEpoch
+import io.fxguard.kaya.data.normalizeOtp
+import io.fxguard.kaya.data.remainingDraft
+import io.fxguard.kaya.ui.auth.ReconnectScreen
+import kotlinx.coroutines.CancellationException
 import io.fxguard.kaya.data.api.ApiException
 import io.fxguard.kaya.data.models.AnnouncementRow
 import io.fxguard.kaya.data.models.AnnouncementTarget
@@ -127,7 +132,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-enum class Gate { Splash, Login, Totp, App }
+enum class Gate { Splash, Login, Totp, Reconnect, App }
 
 class StaffViewModel(
     val session: SessionStore,
@@ -273,13 +278,20 @@ class StaffViewModel(
     var pendingCallLink by mutableStateOf<String?>(null)
         private set
 
-    private var searchJob: Job? = null
+    private var inboxSearchJob: Job? = null
+    private var customerSearchJob: Job? = null
+    private val inboxRequests = RequestEpoch()
+    private val customerRequests = RequestEpoch()
+    private val chatRequests = RequestEpoch()
+    private val chatContext = RequestEpoch()
+    private val teamRequests = RequestEpoch()
+    private val teamContext = RequestEpoch()
     var inAppPush by mutableStateOf<NotificationHelper.InAppPush?>(null)
         private set
     private var bannerHideJob: Job? = null
 
     init {
-        api.onSessionExpired = { kickExpiredSession() }
+        api.onSessionExpired = { viewModelScope.launch { if (!session.isLoggedIn) kickExpiredSession() } }
         viewModelScope.launch { bootstrap() }
         viewModelScope.launch {
             NotificationHelper.banners.collect { item ->
@@ -442,14 +454,32 @@ class StaffViewModel(
             user = api.me()
             session.userJson = user?.toJson()?.toString()
             enterApp()
-        } catch (_: Exception) {
-            PushRegistrar.onLoggedOut(api)
-            session.clearSession()
-            gate = Gate.Login
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (e is ApiException && e.status == 401) {
+                resetToLogin()
+                setAuthI18n("session_expired")
+            } else {
+                // A transport failure is not evidence that a valid login expired.
+                // Keep the encrypted session, but show no cached privileged pages.
+                authError = L10n.error(e, lang)
+                gate = Gate.Reconnect
+            }
+        }
+    }
+
+    fun retryConnection() {
+        if (authLoading) return
+        authLoading = true
+        gate = Gate.Splash
+        viewModelScope.launch {
+            try { bootstrap() } finally { authLoading = false }
         }
     }
 
     fun login(identifier: String, password: String) {
+        if (authLoading) return
         if (!session.secureStorageOk) {
             setAuthI18n("secure_storage_fail")
             return
@@ -459,8 +489,8 @@ class StaffViewModel(
             return
         }
         if (!persistServer()) return
+        authLoading = true
         viewModelScope.launch {
-            authLoading = true
             setAuthRaw(null)
             try {
                 val res = api.login(identifier, password)
@@ -486,20 +516,22 @@ class StaffViewModel(
     }
 
     fun verifyTotp(code: String) {
+        if (authLoading) return
         if (!session.secureStorageOk) {
             setAuthI18n("secure_storage_fail")
             return
         }
         val tmp = tempToken
-        if (tmp.isNullOrBlank() || code.length != 6) {
+        val normalizedCode = normalizeOtp(code)
+        if (tmp.isNullOrBlank() || normalizedCode.length != 6) {
             setAuthI18n("required")
             return
         }
+        authLoading = true
         viewModelScope.launch {
-            authLoading = true
             setAuthRaw(null)
             try {
-                val res = api.verifyTotp(tmp, code)
+                val res = api.verifyTotp(tmp, normalizedCode)
                 if (!res.token.isNullOrBlank() && res.user != null) {
                     session.saveLogin(res.token, res.user)
                     user = res.user
@@ -518,13 +550,14 @@ class StaffViewModel(
     }
 
     fun forgot(email: String) {
+        if (authLoading) return
         if (email.isBlank()) {
             setAuthI18n("required")
             return
         }
         if (!persistServer()) return
+        authLoading = true
         viewModelScope.launch {
-            authLoading = true
             setAuthRaw(null)
             try {
                 api.forgotPassword(email)
@@ -640,6 +673,9 @@ class StaffViewModel(
     }
 
     private fun resetToLogin() {
+            inboxSearchJob?.cancel()
+            customerSearchJob?.cancel()
+            listOf(inboxRequests, customerRequests, chatRequests, chatContext, teamRequests, teamContext).forEach { it.invalidate() }
             session.clearSession()
             user = null
             inbox = emptyList()
@@ -657,6 +693,15 @@ class StaffViewModel(
             dashModuleError = null
             openChat = null
             openThread = null
+            messages = emptyList()
+            teamMessages = emptyList()
+            draft = ""
+            teamDraft = ""
+            sending = false
+            teamSending = false
+            chatLoading = false
+            inboxLoading = false
+            customersLoading = false
             tab = StaffTab.Dashboard
             moreDest = MoreDest.Menu
             gate = Gate.Login
@@ -664,8 +709,9 @@ class StaffViewModel(
 
     fun onInboxSearch(q: String) {
         inboxSearch = q
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
+        inboxRequests.invalidate()
+        inboxSearchJob?.cancel()
+        inboxSearchJob = viewModelScope.launch {
             delay(350)
             refreshInbox()
         }
@@ -677,24 +723,36 @@ class StaffViewModel(
     }
 
     fun refreshInbox(silent: Boolean = false) {
+        if (gate != Gate.App) return
+        val ticket = inboxRequests.next()
+        val query = inboxSearch
+        val filter = inboxFilter
+        val me = user?.id
         viewModelScope.launch {
             if (!silent) inboxLoading = true
             try {
-                val (rows, unread) = api.conversations(inboxSearch, filter = inboxFilter, mineUserId = user?.id)
+                val (rows, unread) = api.conversations(query, filter = filter, mineUserId = me)
+                if (!inboxRequests.accepts(ticket) || gate != Gate.App) return@launch
                 inbox = rows
                 unreadTotal = unread
                 inboxError = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (!silent || inbox.isEmpty()) {
+                if (inboxRequests.accepts(ticket) && gate == Gate.App && (!silent || inbox.isEmpty())) {
                     inboxError = L10n.error(e, lang)
                 }
             } finally {
-                inboxLoading = false
+                if (inboxRequests.accepts(ticket)) inboxLoading = false
             }
         }
     }
 
     fun openConversation(row: ConversationRow) {
+        chatContext.invalidate()
+        chatRequests.invalidate()
+        draft = ""
+        sending = false
         customerProfile = null
         tab = StaffTab.Inbox
         openChat = row
@@ -704,9 +762,10 @@ class StaffViewModel(
         chatNotice = null
         chatLoading = true
         loadMessages(row.id, silent = false)
+        val context = chatContext.current()
         viewModelScope.launch {
             runCatching { api.conversation(row.id) }.getOrNull()?.let { detail ->
-                if (openChat?.id == row.id) openChat = detail
+                if (chatContext.accepts(context) && openChat?.id == row.id && gate == Gate.App) openChat = detail
             }
         }
     }
@@ -717,6 +776,9 @@ class StaffViewModel(
     }
 
     fun closeChat() {
+        chatContext.invalidate()
+        chatRequests.invalidate()
+        sending = false
         openChat = null
         if (openThread != null) NotificationHelper.watchThread(openThread?.id) else NotificationHelper.clearWatch()
         messages = emptyList()
@@ -729,101 +791,90 @@ class StaffViewModel(
     }
 
     private fun loadMessages(id: String, silent: Boolean) {
+        val ticket = chatRequests.next()
+        val context = chatContext.current()
         viewModelScope.launch {
             try {
-                messages = api.messages(id)
+                val rows = api.messages(id)
+                if (!chatRequests.accepts(ticket) || !chatContext.accepts(context) || openChat?.id != id || gate != Gate.App) return@launch
+                messages = rows
                 chatError = null
                 if (!silent) {
                     runCatching { api.markRead(id) }
                     socket.emitRead(id)
                 }
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (!silent) {
+                if (!silent && chatRequests.accepts(ticket) && chatContext.accepts(context) && openChat?.id == id) {
                     chatError = L10n.error(e, lang)
                 }
             } finally {
-                if (!silent) chatLoading = false
+                if (chatRequests.accepts(ticket) && chatContext.accepts(context) && openChat?.id == id) chatLoading = false
             }
         }
+    }
+
+    private fun sendInChat(
+        submittedDraft: String? = null,
+        perform: suspend (String, () -> Boolean) -> ChatMessage,
+    ): Boolean {
+        val chat = openChat ?: return false
+        if (sending || gate != Gate.App) return false
+        val context = chatContext.current()
+        val stillHere = { chatContext.accepts(context) && openChat?.id == chat.id && gate == Gate.App }
+        // Set before launching: two rapid taps cannot enqueue duplicate sends.
+        sending = true
+        chatError = null
+        viewModelScope.launch {
+            try {
+                val sent = perform(chat.id, stillHere)
+                if (!stillHere()) return@launch
+                chatRequests.invalidate()
+                chatLoading = false
+                if (submittedDraft != null) draft = remainingDraft(draft, submittedDraft)
+                messages = messages.filterNot { it.id == sent.id } + sent
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (stillHere()) chatError = L10n.error(e, lang)
+            } finally {
+                if (stillHere()) sending = false
+            }
+        }
+        return true
     }
 
     fun send() {
-        val chat = openChat ?: return
-        val text = draft.trim()
+        val original = draft
+        val text = original.trim()
         if (text.isEmpty()) return
-        viewModelScope.launch {
-            sending = true
-            chatError = null
-            try {
-                val sent = api.sendMessage(chat.id, text)
-                draft = ""
-                messages = messages + sent
-            } catch (e: Exception) {
-                chatError = L10n.error(e, lang)
-            } finally {
-                sending = false
-            }
-        }
+        sendInChat(original) { id, _ -> api.sendMessage(id, text) }
     }
 
     fun sendFile(bytes: ByteArray, filename: String, mime: String) {
-        val chat = openChat ?: return
         if (bytes.isEmpty()) return
-        viewModelScope.launch {
-            sending = true
-            chatError = null
-            try {
-                val up = api.uploadFile(bytes, filename, mime)
-                val sent = api.sendMedia(chat.id, draft.trim(), up.url, up.name, mime)
-                draft = ""
-                messages = messages + sent
-            } catch (e: Exception) {
-                chatError = L10n.error(e, lang)
-            } finally {
-                sending = false
-            }
+        val original = draft
+        sendInChat(original) { id, stillHere ->
+            val up = api.uploadFile(bytes, filename, mime)
+            if (!stillHere()) throw CancellationException("Conversation changed during upload")
+            api.sendMedia(id, original.trim(), up.url, up.name, mime)
         }
     }
 
     fun sendVoice(file: java.io.File) {
-        val chat = openChat ?: return
-        viewModelScope.launch {
-            sending = true
-            chatError = null
+        val accepted = sendInChat { id, stillHere ->
             try {
-                val bytes = file.readBytes()
-                val up = api.uploadFile(bytes, file.name.ifBlank { "voice.m4a" }, "audio/mp4")
-                val sent = api.sendMedia(
-                    conversationId = chat.id,
-                    url = up.url,
-                    filename = up.name,
-                    mime = "audio/mp4",
-                    sendAsVoice = true,
-                )
-                messages = messages + sent
-            } catch (e: Exception) {
-                chatError = L10n.error(e, lang)
-            } finally {
-                sending = false
-                file.delete()
-            }
+                val up = api.uploadFile(file.readBytes(), file.name.ifBlank { "voice.m4a" }, "audio/mp4")
+                if (!stillHere()) throw CancellationException("Conversation changed during upload")
+                api.sendMedia(conversationId = id, url = up.url, filename = up.name, mime = "audio/mp4", sendAsVoice = true)
+            } finally { file.delete() }
         }
+        if (!accepted) file.delete()
     }
 
     fun sendGif(url: String) {
-        val chat = openChat ?: return
-        viewModelScope.launch {
-            sending = true
-            chatError = null
-            try {
-                val sent = api.sendMedia(chat.id, "", url, "gif.gif", "image/gif")
-                messages = messages + sent
-            } catch (e: Exception) {
-                chatError = L10n.error(e, lang)
-            } finally {
-                sending = false
-            }
-        }
+        sendInChat { id, _ -> api.sendMedia(id, "", url, "gif.gif", "image/gif") }
     }
 
     fun startCall(type: String) {
@@ -863,23 +914,31 @@ class StaffViewModel(
 
     fun onCustomerSearch(q: String) {
         customerSearch = q
-        searchJob?.cancel()
-        searchJob = viewModelScope.launch {
+        customerRequests.invalidate()
+        customerSearchJob?.cancel()
+        customerSearchJob = viewModelScope.launch {
             delay(350)
             refreshCustomers()
         }
     }
 
     fun refreshCustomers() {
+        if (gate != Gate.App) return
+        val ticket = customerRequests.next()
+        val query = customerSearch
+        val archive = customerArchive
         viewModelScope.launch {
             customersLoading = true
             customersError = null
             try {
-                customers = api.customers(customerSearch, archive = customerArchive)
+                val rows = api.customers(query, archive = archive)
+                if (customerRequests.accepts(ticket) && gate == Gate.App) customers = rows
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                customersError = L10n.error(e, lang)
+                if (customerRequests.accepts(ticket) && gate == Gate.App) customersError = L10n.error(e, lang)
             } finally {
-                customersLoading = false
+                if (customerRequests.accepts(ticket)) customersLoading = false
             }
         }
     }
@@ -1243,12 +1302,21 @@ class StaffViewModel(
     }
 
     fun openTeamThread(row: TeamThread) {
+        teamContext.invalidate()
+        teamRequests.invalidate()
+        teamMessages = emptyList()
+        teamDraft = ""
+        teamSending = false
+        teamChatError = null
         openThread = row
         NotificationHelper.watchThread(row.id)
         loadTeamMessages(row.id, silent = false)
     }
 
     fun closeTeamThread() {
+        teamContext.invalidate()
+        teamRequests.invalidate()
+        teamSending = false
         openThread = null
         if (openChat != null) NotificationHelper.watchChat(openChat?.id) else NotificationHelper.clearWatch()
         teamMessages = emptyList()
@@ -1259,31 +1327,44 @@ class StaffViewModel(
 
     private fun loadTeamMessages(id: String, silent: Boolean) {
         val me = user?.id ?: return
+        val ticket = teamRequests.next()
+        val context = teamContext.current()
         viewModelScope.launch {
             try {
-                teamMessages = api.teamMessages(id, me)
+                val rows = api.teamMessages(id, me)
+                if (!teamRequests.accepts(ticket) || !teamContext.accepts(context) || openThread?.id != id || gate != Gate.App) return@launch
+                teamMessages = rows
                 teamChatError = null
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                if (!silent) teamChatError = L10n.error(e, lang)
+                if (!silent && teamRequests.accepts(ticket) && teamContext.accepts(context) && openThread?.id == id) teamChatError = L10n.error(e, lang)
             }
         }
     }
 
     fun sendTeam() {
         val thread = openThread ?: return
-        val text = teamDraft.trim()
-        if (text.isEmpty()) return
+        val original = teamDraft
+        val text = original.trim()
+        if (text.isEmpty() || teamSending || gate != Gate.App) return
+        val context = teamContext.current()
+        val stillHere = { teamContext.accepts(context) && openThread?.id == thread.id && gate == Gate.App }
+        teamSending = true
+        teamChatError = null
         viewModelScope.launch {
-            teamSending = true
-            teamChatError = null
             try {
                 val sent = api.sendTeamMessage(thread.id, text)
-                teamDraft = ""
-                teamMessages = teamMessages + sent
+                if (!stillHere()) return@launch
+                teamRequests.invalidate()
+                teamDraft = remainingDraft(teamDraft, original)
+                teamMessages = teamMessages.filterNot { it.id == sent.id } + sent
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
-                teamChatError = L10n.error(e, lang)
+                if (stillHere()) teamChatError = L10n.error(e, lang)
             } finally {
-                teamSending = false
+                if (stillHere()) teamSending = false
             }
         }
     }
@@ -1350,6 +1431,7 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
             onBack = vm::backToLogin,
             onSubmit = vm::verifyTotp,
         )
+        Gate.Reconnect -> ReconnectScreen(vm.lang, vm.authError, vm::retryConnection, vm::logout)
         Gate.App -> {
             Box(Modifier.fillMaxSize()) {
             BackHandler(

@@ -12,6 +12,7 @@ import java.io.IOException
 
 object L10n {
     private val fa = mapOf(
+        "migration_login" to "نسخهٔ جدید در کنار اپ قبلی نصب می‌شود. با همان حساب وارد شوید؛ اطلاعات ثبت‌شده از سرور خوانده می‌شود. پیش‌نویس‌ها و ضبط ناتمام را ابتدا در اپ قبلی بررسی کنید. آن اپ را فعلاً حذف نکنید.",
         "login_title" to "پورتال کارکنان",
         "login_sub" to "ورود به پورتال از سراسر دنیا",
         "login_email" to "ایمیل یا نام کاربری",
@@ -292,6 +293,7 @@ object L10n {
         "push_test_fail" to "ارسال اعلان آزمایشی ناموفق بود.",
     )
     private val en = mapOf(
+        "migration_login" to "This version installs alongside the previous app. Sign in with the same account to load saved records from the server. Check unsent drafts and unfinished recordings in the old app first; keep it installed for now.",
         "login_title" to "Staff Portal",
         "login_sub" to "Sign in to the portal from anywhere",
         "login_email" to "Email or username",
@@ -572,6 +574,7 @@ object L10n {
         "push_test_fail" to "Test notification failed.",
     )
     private val tr = mapOf(
+        "migration_login" to "Bu sürüm eski uygulamanın yanına kurulur. Sunucudaki kayıtları görmek için aynı hesapla giriş yapın. Önce eski uygulamadaki gönderilmemiş taslakları ve tamamlanmamış kayıtları kontrol edin; şimdilik eski uygulamayı silmeyin.",
         "login_title" to "Personel Portalı",
         "login_sub" to "Dünyanın her yerinden giriş yapın",
         "login_email" to "E-posta veya kullanıcı adı",

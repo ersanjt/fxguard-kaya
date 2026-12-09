@@ -19,6 +19,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.runtime.saveable.rememberSaveable
+import io.fxguard.kaya.data.normalizeOtp
+import io.fxguard.kaya.BuildConfig
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -75,17 +80,19 @@ fun LoginScreen(
     onSubmit: (String, String) -> Unit,
     onForgot: (String) -> Unit,
 ) {
-    var email by remember { mutableStateOf("") }
+    var email by rememberSaveable { mutableStateOf("") }
     var pass by remember { mutableStateOf("") }
     var showPass by remember { mutableStateOf(false) }
-    var forgotMode by remember { mutableStateOf(false) }
+    var forgotMode by rememberSaveable { mutableStateOf(false) }
     val t = { k: String -> L10n.t(lang, k) }
     val keyboard = LocalSoftwareKeyboardController.current
     val uriHandler = LocalUriHandler.current
     val privacyUrl = serverUrl.trimEnd('/') + "/privacy"
     val submitLogin = {
-        keyboard?.hide()
-        onSubmit(email.trim(), pass)
+        if (!loading) {
+            keyboard?.hide()
+            onSubmit(email.trim(), pass)
+        }
     }
 
     KayaBackdrop {
@@ -99,6 +106,7 @@ fun LoginScreen(
         ) {
             Column(
                 Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .clip(KayaCardShape)
                     .background(KayaColors.Card)
@@ -125,12 +133,14 @@ fun LoginScreen(
                 }
                 Spacer(Modifier.height(10.dp))
                 Text(
-                    branding?.displayTitle ?: "KAYA",
+                    branding?.displayTitle ?: t("login_title"),
                     color = KayaColors.Text,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
                 Text(t("login_sub"), color = KayaColors.Text2, fontSize = 13.sp, textAlign = TextAlign.Center)
+                Spacer(Modifier.height(10.dp))
+                Text(t("migration_login"), color = KayaColors.Text2, fontSize = 13.sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(16.dp))
                 LangSwitch(lang, onLang)
                 Spacer(Modifier.height(18.dp))
@@ -177,7 +187,7 @@ fun LoginScreen(
                         submitLogin()
                     }
                     TextButton(onClick = { forgotMode = true }) { Text(t("forgot"), color = KayaColors.Accent) }
-                    KayaField(serverUrl, onServer, t("server"))
+                    KayaField(serverUrl, onServer, t("server"), enabled = BuildConfig.DEBUG && !loading)
                     TextButton(onClick = { uriHandler.openUri(privacyUrl) }) {
                         Text(t("privacy"), color = KayaColors.Text3, fontSize = 12.sp)
                     }
@@ -202,11 +212,14 @@ fun TotpScreen(
         Column(
             Modifier
                 .fillMaxSize()
+                .verticalScroll(rememberScrollState())
                 .padding(20.dp),
             verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 Modifier
+                    .widthIn(max = 520.dp)
                     .fillMaxWidth()
                     .clip(KayaCardShape)
                     .background(KayaColors.Card)
@@ -221,13 +234,13 @@ fun TotpScreen(
                 Spacer(Modifier.height(16.dp))
                 KayaField(
                     code,
-                    { if (it.length <= 6) code = it.filter { ch -> ch.isDigit() } },
+                    { code = normalizeOtp(it) },
                     t("totp_code"),
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
                 )
                 ErrorText(error)
                 Spacer(Modifier.height(16.dp))
-                KayaPrimaryButton(t("totp_btn"), loading) { onSubmit(code) }
+                KayaPrimaryButton(t("totp_btn"), loading) { if (!loading) onSubmit(code) }
                 TextButton(onClick = onBack) { Text(t("back"), color = KayaColors.Text2) }
             }
         }
@@ -247,15 +260,36 @@ private fun LangSwitch(lang: String, onLang: (String) -> Unit) {
             val active = lang == code
             Text(
                 label,
-                color = if (active) Color.White else KayaColors.Text3,
+                color = if (active) KayaColors.OnAccent else KayaColors.Text3,
                 fontSize = 12.sp,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 modifier = Modifier
                     .clip(RoundedCornerShape(999.dp))
                     .background(if (active) KayaColors.Accent else androidx.compose.ui.graphics.Color.Transparent)
                     .clickable { onLang(code) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                    .heightIn(min = 44.dp)
+                    .padding(horizontal = 12.dp, vertical = 12.dp),
             )
+        }
+    }
+}
+
+@Composable
+fun ReconnectScreen(lang: String, error: String?, onRetry: () -> Unit, onLogout: () -> Unit) {
+    KayaBackdrop {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Column(Modifier.widthIn(max = 520.dp).fillMaxWidth().clip(KayaCardShape).background(KayaColors.Card).padding(24.dp)) {
+                Text(L10n.t(lang, "connect_fail"), color = KayaColors.Text, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                Spacer(Modifier.height(12.dp))
+                ErrorText(error)
+                Spacer(Modifier.height(20.dp))
+                KayaPrimaryButton(L10n.t(lang, "retry"), false, onClick = onRetry)
+                TextButton(onClick = onLogout) { Text(L10n.t(lang, "logout"), color = KayaColors.Text2) }
+            }
         }
     }
 }

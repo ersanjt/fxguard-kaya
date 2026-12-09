@@ -1,0 +1,26 @@
+# Reviewed historical false positives and verified retired credentials only.
+# Never suppress a currently valid credential or broad path/rule.
+# Synthetic JWT/encryption fixtures in the isolated passive-start test.
+9d78343347c470a3d2b10bc6aa5be477eef016f4:backend/tests/passive-start.test.js:generic-api-key:28
+9d78343347c470a3d2b10bc6aa5be477eef016f4:backend/tests/passive-start.test.js:generic-api-key:29
+# Stubbed payment responses and deliberately synthetic client-token fixture.
+c41a8a86f2a2d6b6916a218aaa2003015374c206:backend/tests/payment-gateways.test.js:generic-api-key:39
+c41a8a86f2a2d6b6916a218aaa2003015374c206:backend/tests/payment-gateways.test.js:generic-api-key:140
+c41a8a86f2a2d6b6916a218aaa2003015374c206:backend/tests/payment-gateways.test.js:generic-api-key:160
+# Public IndexNow ownership proof: intentionally served as a public text file.
+6ef0c3ed16145d87f4caf763259b9b367916e2fd:.github/workflows/deploy-storefront.yml:generic-api-key:113
+# Configuration variable NAMES, not their values or payment credentials.
+338895a82de49800f5c904e84d7d6a87dbe230b6:backend/lib/cryptoBilling.js:generic-api-key:31
+338895a82de49800f5c904e84d7d6a87dbe230b6:backend/lib/cryptoBilling.js:generic-api-key:39
+338895a82de49800f5c904e84d7d6a87dbe230b6:backend/lib/cryptoBilling.js:generic-api-key:47
+# Illustrative webhook verification placeholder, not a deployed token.
+6dd7950669a03bb44aeac013216217821f59a899:docs/WHATSAPP-META-CHECKLIST-KAYA.md:generic-api-key:133
+# Truncated README login-response example; not a usable signed session JWT.
+dbd69b680d8ae1c9a281c38c60f1324f9624c18d:README.md:generic-api-key:499
+# Retired historical gateway bootstrap key: read-only comparison confirmed it is
+# absent from both Kaya deployment configurations. Current example is blank.
+fac62496006382edd4686c49e601cbcbf68842b4:backend/env-production-paste.txt:generic-api-key:20
+# Historical seed credential retired with owner authorization on 2026-12-10.
+# Matching active account rotated; old password and sessions rejected, replacement
+# login verified. No account identities or credential values belong in this file.
+0317e6433ad36b962563fdc52a495ebae00ceca4:backend/seed-admin.js:generic-api-key:9

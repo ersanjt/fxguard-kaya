@@ -7,7 +7,7 @@
 require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') });
 const path = require('path');
 const fs = require('fs');
-const { execSync, execFileSync } = require('child_process');
+const { execFileSync } = require('child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
 const BACKEND = path.join(__dirname, '..');
@@ -75,7 +75,7 @@ function backupDatabase(ts) {
     const name = `db_${ts}.sqlite`;
     const dest = path.join(backupDir, name);
     try {
-        execSync(`sqlite3 "${dbPath}" "PRAGMA wal_checkpoint(FULL); VACUUM INTO '${dest.replace(/'/g, "''")}';"`, {
+        execFileSync('sqlite3', [dbPath, `PRAGMA wal_checkpoint(FULL); VACUUM INTO '${dest.replace(/'/g, "''")}';`], {
             stdio: 'pipe',
         });
     } catch (e) {
