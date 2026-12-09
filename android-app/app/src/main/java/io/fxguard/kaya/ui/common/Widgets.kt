@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -30,6 +31,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -46,6 +48,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import coil.compose.AsyncImage
 import io.fxguard.kaya.ui.theme.KayaColors
 import io.fxguard.kaya.ui.theme.KayaControlShape
@@ -87,6 +92,7 @@ fun KayaField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
     trailing: @Composable (() -> Unit)? = null,
     singleLine: Boolean = true,
+    enabled: Boolean = true,
 ) {
     Column(modifier.fillMaxWidth()) {
         Text(label, color = KayaColors.Text2, fontSize = 13.sp)
@@ -96,6 +102,7 @@ fun KayaField(
             onValueChange = onValueChange,
             modifier = Modifier.fillMaxWidth(),
             singleLine = singleLine,
+            enabled = enabled,
             visualTransformation = visualTransformation,
             keyboardOptions = keyboardOptions,
             keyboardActions = keyboardActions,
@@ -126,17 +133,18 @@ fun KayaPrimaryButton(
         enabled = !loading,
         modifier = modifier
             .fillMaxWidth()
-            .height(50.dp),
+            .heightIn(min = 52.dp),
         shape = KayaControlShape,
         colors = ButtonDefaults.buttonColors(
             containerColor = KayaColors.Accent,
+            contentColor = KayaColors.OnAccent,
             disabledContainerColor = KayaColors.AccentHover,
         ),
     ) {
         if (loading) {
-            CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.height(22.dp))
+            CircularProgressIndicator(color = KayaColors.OnAccent, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
         } else {
-            Text(text, color = Color.White)
+            Text(text, color = KayaColors.OnAccent)
         }
     }
 }
@@ -148,7 +156,7 @@ fun ErrorText(message: String?, success: Boolean = false) {
             message,
             color = if (success) KayaColors.Accent else KayaColors.Danger,
             fontSize = 13.sp,
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 10.dp).semantics { liveRegion = LiveRegionMode.Polite },
         )
     }
 }
@@ -159,12 +167,9 @@ fun StatusLine(message: String?, onRetry: (() -> Unit)? = null, retryLabel: Stri
     Column(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
         Text(message, color = KayaColors.Danger, fontSize = 13.sp)
         if (onRetry != null) {
-            Text(
-                retryLabel,
-                color = KayaColors.Accent,
-                fontSize = 13.sp,
-                modifier = Modifier.padding(top = 6.dp).clickable(onClick = onRetry),
-            )
+            TextButton(onClick = onRetry, modifier = Modifier.heightIn(min = 48.dp)) {
+                Text(retryLabel, color = KayaColors.Accent, fontSize = 13.sp)
+            }
         }
     }
 }

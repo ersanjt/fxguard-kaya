@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.unit.dp
 
 object KayaColors {
@@ -39,6 +40,9 @@ object KayaColors {
     val Text2 = Color(0xFF8B9DC3)
     val Text3 = Color(0xFF8B9DC3)
     val InputBg = Color(0x0AFFFFFF)
+    // Choose the higher-contrast foreground, including white-label light accents.
+    val OnAccent: Color
+        get() = if (Accent.luminance() > 0.179f) Color.Black else Color.White
     val BubbleIn = Color(0xFF162033)
     val BubbleOut = Color(0xFF0F3D32)
 
@@ -78,7 +82,12 @@ val KayaControlShape = RoundedCornerShape(10.dp)
 fun KayaTheme(content: @Composable () -> Unit) {
     val scheme = darkColorScheme(
         primary = KayaColors.Accent,
-        onPrimary = Color.White,
+        onPrimary = KayaColors.OnAccent,
+        secondary = KayaColors.Accent,
+        onSecondary = KayaColors.OnAccent,
+        surfaceVariant = KayaColors.Bg2,
+        onSurfaceVariant = KayaColors.Text2,
+        outline = KayaColors.Text2,
         background = KayaColors.Bg,
         onBackground = KayaColors.Text,
         surface = KayaColors.Bg2,

@@ -61,6 +61,7 @@ ios-app/**/*.xcuserstate
 *.prebind.*
 *.trace
 android-app/debug-login.png
+android-app/.kotlin/
 
 # env backups
 *.env.bak.*

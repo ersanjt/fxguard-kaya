@@ -96,6 +96,9 @@ jobs:
               https://raw.githubusercontent.com/gradle/gradle/v8.9.0/gradle/wrapper/gradle-wrapper.jar
           fi
           chmod +x gradlew
+      - name: Android unit regressions
+        working-directory: android-app
+        run: ./gradlew :app:testDebugUnitTest --no-daemon
       - name: Assemble release
         working-directory: android-app
         run: ./gradlew :app:assembleRelease --no-daemon

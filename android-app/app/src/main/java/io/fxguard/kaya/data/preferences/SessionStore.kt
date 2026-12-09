@@ -88,6 +88,7 @@ class SessionStore(context: Context) {
 
     val isLoggedIn: Boolean get() = !token.isNullOrBlank()
 
+    @Synchronized
     fun saveLogin(token: String, user: StaffUser) {
         if (!secureStorageOk) return
         this.token = token
@@ -103,9 +104,18 @@ class SessionStore(context: Context) {
         }
     }
 
+    @Synchronized
     fun clearSession() {
         token = null
         userJson = null
+    }
+
+    /** Atomically coordinate a late HTTP response with a newer successful login. */
+    @Synchronized
+    fun clearSessionIfToken(expected: String?): Boolean {
+        if (!io.fxguard.kaya.data.canExpireSession(expected, token)) return false
+        clearSession()
+        return true
     }
 
     companion object {

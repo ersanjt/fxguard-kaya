@@ -31,6 +31,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -107,7 +114,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun InboxScreen(
     lang: String,
@@ -130,7 +137,7 @@ fun InboxScreen(
     onWantNewConsumed: () -> Unit = {},
     avatarUrl: (String?) -> String? = { null },
 ) {
-    var showQuick by remember { mutableStateOf(true) }
+    var showQuick by rememberSaveable { mutableStateOf(true) }
     var showMore by remember { mutableStateOf(false) }
     var showNew by remember { mutableStateOf(false) }
     LaunchedEffect(wantNew) {
@@ -164,6 +171,7 @@ fun InboxScreen(
                         .weight(1f)
                         .clip(RoundedCornerShape(12.dp))
                         .background(KayaColors.Card)
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -190,6 +198,7 @@ fun InboxScreen(
                         .clip(RoundedCornerShape(12.dp))
                         .background(KayaColors.Card)
                         .clickable { showMore = true }
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = 10.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -206,11 +215,15 @@ fun InboxScreen(
                 Modifier.fillMaxWidth().padding(top = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(L10n.t(lang, "conv_quick_filters"), color = KayaColors.Text3, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                Text(
+                    L10n.t(lang, "conv_quick_filters") + " · " + L10n.t(lang, inboxFilterLabel(filter)),
+                    color = KayaColors.Text2, fontSize = 12.sp, modifier = Modifier.weight(1f),
+                )
                 Row(
                     Modifier
                         .clip(RoundedCornerShape(8.dp))
                         .clickable { showQuick = !showQuick }
+                        .heightIn(min = 48.dp)
                         .padding(horizontal = 8.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -220,7 +233,7 @@ fun InboxScreen(
                         fontSize = 12.sp,
                     )
                     Icon(
-                        Icons.Outlined.KeyboardArrowUp,
+                        if (showQuick) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
                         contentDescription = null,
                         tint = KayaColors.Text2,
                         modifier = Modifier.size(16.dp),
@@ -228,9 +241,10 @@ fun InboxScreen(
                 }
             }
             if (showQuick) {
-                Row(
-                    Modifier.horizontalScroll(rememberScrollState()).padding(top = 6.dp, bottom = 4.dp),
+                FlowRow(
+                    Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     listOf(
                         InboxFilter.All to "filter_all",
@@ -244,15 +258,17 @@ fun InboxScreen(
                         InboxFilter.Groups to "conv_tab_groups",
                     ).forEach { (key, label) ->
                         val on = filter == key
-                        Text(
-                            L10n.t(lang, label),
-                            color = if (on) Color.White else KayaColors.Text2,
-                            fontSize = 13.sp,
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(999.dp))
-                                .background(if (on) KayaColors.Accent else KayaColors.Card)
-                                .clickable { onFilter(key) }
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                        FilterChip(
+                            selected = on,
+                            onClick = { onFilter(key) },
+                            label = { Text(L10n.t(lang, label), fontSize = 13.sp) },
+                            modifier = Modifier.heightIn(min = 48.dp),
+                            colors = FilterChipDefaults.filterChipColors(
+                                containerColor = KayaColors.Card,
+                                labelColor = KayaColors.Text2,
+                                selectedContainerColor = KayaColors.AccentSoft,
+                                selectedLabelColor = KayaColors.Accent,
+                            ),
                         )
                     }
                 }
@@ -279,7 +295,7 @@ fun InboxScreen(
         FloatingActionButton(
             onClick = { showNew = true },
             containerColor = KayaColors.Accent,
-            contentColor = Color.White,
+            contentColor = KayaColors.OnAccent,
             modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 16.dp),
         ) {
             Icon(Icons.Outlined.Add, contentDescription = L10n.t(lang, "conv_new"))
@@ -387,6 +403,18 @@ fun InboxScreen(
             }
         }
     }
+}
+
+private fun inboxFilterLabel(filter: InboxFilter): String = when (filter) {
+    InboxFilter.All -> "filter_all"
+    InboxFilter.Unread -> "filter_unread"
+    InboxFilter.Unanswered -> "filter_unanswered"
+    InboxFilter.Unassigned -> "filter_unassigned"
+    InboxFilter.Open -> "filter_open"
+    InboxFilter.Mine -> "conv_tab_mine"
+    InboxFilter.Archived -> "filter_archived"
+    InboxFilter.Restricted -> "filter_restricted"
+    InboxFilter.Groups -> "conv_tab_groups"
 }
 
 @Composable
