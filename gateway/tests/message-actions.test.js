@@ -27,6 +27,7 @@ async function fixture(t) {
         localDeletes: 0,
         ack: true,
         editAccepted: true,
+        protocolAck: false,
     };
     const id = {
         id: 'QA_MESSAGE_123456',
@@ -62,8 +63,16 @@ async function fixture(t) {
                         sendRevokeMsgs: async () => {
                             state.revokeCalls++;
                             if (state.ack) {
-                                message.type = 'revoked';
-                                client.emit('message_revoke_everyone', message);
+                                if (state.protocolAck) {
+                                    client.emit('message_revoke_everyone', {
+                                        type: 'revoked',
+                                        id: { ...id, id: 'REVOCATION_EVENT_123456' },
+                                        protocolMessageKey: { ...id },
+                                    });
+                                } else {
+                                    message.type = 'revoked';
+                                    client.emit('message_revoke_everyone', message);
+                                }
                             }
                         },
                         sendDeleteMsgs: async () => {
@@ -96,7 +105,7 @@ async function fixture(t) {
         expectedBodyHash: hash('Original'),
         content: 'Corrected',
     };
-    return { actions: createMessageActions(options), options, state, message, payload };
+    return { actions: createMessageActions(options), options, state, message, payload, client };
 }
 test('edit confirms actual returned text; concurrent retry/restart does not edit twice', async (t) => {
     const f = await fixture(t);
@@ -138,6 +147,55 @@ test('missing acknowledgment stays unknown, survives restart, reconciles without
         'confirmed'
     );
     assert.equal(f.state.revokeCalls, 1);
+});
+
+test('revocation protocol key confirms the original message even when the event has a new stanza ID', async (t) => {
+    const f = await fixture(t);
+    f.state.protocolAck = true;
+    const result = await f.actions.execute({ ...f.payload, action: 'revoke', content: undefined });
+    assert.equal(result.state, 'confirmed');
+    assert.equal(f.state.revokeCalls, 1);
+    assert.equal(f.state.localDeletes, 0);
+});
+
+test('unknown revocation reconciles from its original protocol key without deleting again', async (t) => {
+    const f = await fixture(t);
+    f.state.ack = false;
+    const payload = { ...f.payload, action: 'revoke', content: undefined };
+    assert.equal((await f.actions.execute(payload)).state, 'unknown');
+    const revoked = {
+        type: 'revoked',
+        id: { ...f.message.id, id: 'REVOCATION_EVENT_123456' },
+        protocolMessageKey: { ...f.message.id },
+    };
+    f.client.getMessageById = async () => null;
+    let cached = { ...revoked, protocolMessageKey: { ...f.message.id, remote: 'other@g.us' } };
+    f.client.getChatById = async () => ({ fetchMessages: async () => [cached] });
+    const restarted = createMessageActions(f.options);
+    assert.equal(
+        (await restarted.status(payload.operationId)).state,
+        'unknown',
+        'Other-chat receipts cannot confirm deletion'
+    );
+    cached = { ...revoked, protocolMessageKey: { ...f.message.id, fromMe: false } };
+    assert.equal(
+        (await restarted.status(payload.operationId)).state,
+        'unknown',
+        'Incoming message keys cannot confirm an owned deletion'
+    );
+    cached = { ...revoked, type: 'chat' };
+    assert.equal(
+        (await restarted.status(payload.operationId)).state,
+        'unknown',
+        'A protocol key without a revocation is insufficient'
+    );
+    cached = {
+        ...revoked,
+        protocolMessageKey: { ...f.message.id, remote: { _serialized: f.message.id.remote } },
+    };
+    assert.equal((await restarted.status(payload.operationId)).state, 'confirmed');
+    assert.equal(f.state.revokeCalls, 1);
+    assert.equal(f.state.localDeletes, 0);
 });
 test('ownership, chat, body, time, media type and unsupported edit are checked before changing WA', async (t) => {
     const f = await fixture(t);

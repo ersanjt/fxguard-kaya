@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, codex/whatsapp-message-actions]
+    branches: [main, codex/whatsapp-message-actions, codex/whatsapp-reply-and-actions]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

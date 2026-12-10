@@ -39,6 +39,8 @@ const {
 } = require('../lib/customerPhoneVisibility');
 const { emitNewMessageToAuthorized } = require('../lib/conversationRealtime');
 const { looksLikeTechnicalWhatsAppLabel } = require('../lib/phoneUtils');
+const { buildCustomerSearchWhere } = require('../lib/customerSearch');
+const { canViewCustomerPhone } = require('../lib/permissions');
 const {
     dedupeChatRows,
     findOrCreateSyncedCustomer,
@@ -771,14 +773,9 @@ router.get('/', async (req, res, next) => {
         const normalizedSearch = search
             ? String(search).replace(/[%_]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120)
             : null;
-        const customerSearchWhere = normalizedSearch
-            ? {
-                  [Op.or]: [
-                      { name: { [Op.like]: '%' + normalizedSearch + '%' } },
-                      { phone: { [Op.like]: '%' + normalizedSearch + '%' } },
-                  ],
-              }
-            : null;
+        const customerSearchWhere = await buildCustomerSearchWhere(normalizedSearch, {
+            alias: 'customer', lookupPhone: canViewCustomerPhone(req.user),
+        });
         const include = [
             {
                 model: Customer,

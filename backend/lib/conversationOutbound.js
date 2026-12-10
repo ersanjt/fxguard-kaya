@@ -126,6 +126,7 @@ async function ensureLiveConversationForOutbound(conversation) {
 async function deliverOutboundConversationMessage(req, conversation, { content, media, replyTo, metadata, skipIntro }) {
     let providerReplyTo = replyTo;
     let replyNumberId = null;
+    let replyReference = null;
     if (!conversation || !conversation.customer) {
         return { msg: null, error: 'مشتری مکالمه یافت نشد', status: 404 };
     }
@@ -139,6 +140,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         }
         providerReplyTo = original.metadata?.waSerializedId || original.whatsappId;
         replyNumberId = original.metadata?.waNumberId || null;
+        replyReference = { messageId: original.id, whatsappId: original.whatsappId };
     }
     if (conversation.status === 'archived' || conversation.isHiddenFromStaff) {
         const live = await ensureLiveConversationForOutbound(conversation);
@@ -233,6 +235,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
     // Correction receipts and provider identities are server-owned, never supplied by a sender.
     const msgMeta = require('./messageActionPermissions').sanitizeOutboundMetadata(metadata);
     msgMeta.sendSource = 'crm_panel';
+    if (replyReference) msgMeta.replyTo = replyReference;
     if (waCaption && waCaption !== text) msgMeta.customerWaText = waCaption;
     if (voiceIntroLine) msgMeta.staffVoiceIntro = voiceIntroLine;
     const msg = await Message.create({

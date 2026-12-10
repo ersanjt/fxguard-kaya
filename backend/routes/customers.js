@@ -15,6 +15,8 @@ const { persistRemoteAvatarIfNeeded } = require('../lib/customerAvatar');
 const { getCustomerAvatar } = require('./customerAvatar');
 const { redactCustomerPhone } = require('../lib/customerPhoneVisibility');
 const { ensureTenantUploadDir, tenantUploadUrl } = require('../lib/tenantUploads');
+const { buildCustomerSearchWhere } = require('../lib/customerSearch');
+const { canViewCustomerPhone } = require('../lib/permissions');
 
 // آپلود اسناد مشتری — داخل پوشهٔ همان سازمان
 const docStorage = multer.diskStorage({
@@ -75,14 +77,8 @@ router.get('/', async (req, res, next) => {
             where.id = { [Op.in]: customerIds };
         }
         if (status && ['active', 'inactive', 'blocked'].includes(status)) where.status = status;
-        if (search && String(search).trim()) {
-            const term = '%' + String(search).trim().replace(/[%_\\]/g, '\\$&') + '%';
-            where[Op.or] = [
-                { name: { [Op.like]: term } },
-                { phone: { [Op.like]: term } },
-                { email: { [Op.like]: term } }
-            ];
-        }
+        const searchWhere = await buildCustomerSearchWhere(search, { includeEmail: true, lookupPhone: canViewCustomerPhone(req.user) });
+        if (searchWhere) where[Op.and] = (where[Op.and] || []).concat([searchWhere]);
         const restrictedOnly =
             req.query.restrictedOnly === '1' || req.query.restrictedOnly === 'true';
         const groupsOnly = req.query.isGroup === '1' || req.query.isGroup === 'true';
