@@ -130,6 +130,7 @@ backend/
 | `/api/devices/push-token` | `routes/devices.js` | ثبت/حذف توکن FCM اپ کارکنان |
 | `/api/conversations/*` | `routes/conversations.js` | `lib/conversationOutbound.js`, `services/autoMessages.js` |
 | `/api/customers/*` | `routes/customers.js` | مدل `Customer` |
+| جستجوی شمارهٔ مشتری/مکالمه | `lib/customerSearch.js` · gateway `src/phoneIdentity.js` | نرمال‌سازی ارقام و شماره؛ نگاشت LID فقط از کش Gateway همان پنل با `GET /api/chats/phone-identity`، بدون ارسال/واکشی واتساپ یا تغییر مشتری؛ دسترسی‌های موجود همچنان روی query اعمال می‌شوند |
 | `/api/customers/:id/avatar` | `routes/customerAvatar.js` | `lib/customerAvatar.js` — محلی یا Store واتساپ |
 | `/api/tickets/*` | `routes/tickets.js` | |
 | `/api/internal/*` | `routes/internal.js` | چت داخلی: ترد، پیام، کاربران، حضور زنده |

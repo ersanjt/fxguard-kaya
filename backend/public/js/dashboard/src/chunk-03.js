@@ -3065,7 +3065,7 @@
                 const forwardBtn = (m.id && !voiceTgHideFooterTime) ? '<button type="button" class="msg-forward-btn" data-msg-id="' + escapeAttr(m.id) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + forwardTitle + '">➦</button>' : '';
                 const statusHtml = (!voiceTgHideFooterTime && isOut && m.status && m.status !== 'pending') ? '<span class="msg-status msg-status-' + m.status + '" title="' + (m.status === 'read' ? (LANG === 'fa' ? 'خوانده شده' : 'Read') : m.status === 'delivered' ? (LANG === 'fa' ? 'تحویل' : 'Delivered') : m.status === 'sent' ? (LANG === 'fa' ? 'ارسال' : 'Sent') : m.status === 'failed' ? (LANG === 'fa' ? 'ارسال نشد' : 'Failed to send') : '') + '">' + waMsgStatusTicks(m.status) + '</span>' : '';
                 const msgWaExtra = voiceTgHideFooterTime ? ' msg-voice-footer-hide-time msg-voice-wa-msg' : '';
-                var contextBanner = buildMessageContextBanner(m, isOut);
+                var contextBanner = buildMessageContextBanner(m, isOut) + renderQuotedReply(m, list);
                 var linkCard = m.hasMedia ? '' : buildLinkPreviewCard(m);
                 return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + saveBtn + forwardBtn + replyBtn + messageActions + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
             }).join('');
@@ -3136,6 +3136,17 @@
         }
 
         window._replyingTo = null;
+        function renderQuotedReply(message, loadedMessages) {
+            const ref = message.metadata && message.metadata.replyTo;
+            if (!ref || typeof ref.messageId !== 'string') return '';
+            const original = loadedMessages.find(function(item) { return item.id === ref.messageId && item.conversationId === message.conversationId; });
+            let preview = LANG === 'fa' ? 'پیام مورد پاسخ' : LANG === 'tr' ? 'Yanıtlanan mesaj' : 'Quoted message';
+            if (original) {
+                if (original.metadata && original.metadata.waRevokedForEveryone) preview = LANG === 'fa' ? 'پیام حذف‌شده' : 'Deleted message';
+                else preview = String(original.content || (original.type === 'audio' ? '🎤' : original.type === 'image' ? '📷' : preview)).slice(0, 200);
+            }
+            return '<blockquote class="msg-quoted-reply">' + escapeHtml(preview) + '</blockquote>';
+        }
         function setReplyTo(whatsappId, preview) {
             window._replyingTo = { whatsappId: whatsappId, preview: preview || '', conversationId: currentConvId };
             const el = document.getElementById('chatReplyPreview');

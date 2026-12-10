@@ -9919,3 +9919,6 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
 .wa-action-buttons button { min-height: 44px; padding: 10px 16px; }
 .wa-action-result { color: var(--text-primary); overflow-wrap: anywhere; }
 .wa-action-grants p { font-size: 0.85rem; line-height: 1.7; }
+
+/* Quote references resolve only within the loaded conversation; no copied message bodies. */
+.msg-quoted-reply { margin: 0 0 .5rem; padding: .45rem .65rem; border-inline-start: 3px solid var(--accent, #00b894); border-radius: .35rem; background: rgba(0, 0, 0, .12); font-size: .85em; white-space: pre-wrap; overflow-wrap: anywhere; }

@@ -9,6 +9,7 @@
 
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const { quotedSendOptions } = require('./quotedMessage');
+const { cachedPhoneIdentity } = require('./phoneIdentity');
 const qrcode = require('qrcode-terminal');
 const QRCode = require('qrcode');
 const express = require('express');
@@ -4438,6 +4439,11 @@ async function resolveChatsOnCurrentSession(ids) {
     });
     return found;
 }
+
+app.get('/api/chats/phone-identity', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    res.json(cachedPhoneIdentity(lastChatsCache.chats, req.query.phone));
+});
 
 app.get('/api/chats', async (req, res) => {
     beginWaOps();
