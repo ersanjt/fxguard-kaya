@@ -72,19 +72,32 @@ function createMessageActions({
     async function locate(receipt) {
         const client = getClient();
         let msg = receipt.serializedId ? await client.getMessageById(receipt.serializedId) : null;
-        if (!msg) {
+        const matches = (message) =>
+            !!message &&
+            ((receipt.action === 'revoke' && matchesRevocation(message, receipt)) ||
+                (message.id?.id === receipt.messageId &&
+                    remoteId(message.id?.remote) === receipt.chatId &&
+                    message.fromMe === true));
+        if (!matches(msg)) {
             const chat = await client.getChatById(receipt.chatId);
             const messages = await chat.fetchMessages({ limit: 500 });
-            msg = messages.find((m) => m.id?.id === receipt.messageId);
+            msg = messages.find(matches);
         }
-        if (
-            !msg ||
-            msg.id?.id !== receipt.messageId ||
-            msg.id?.remote !== receipt.chatId ||
-            msg.fromMe !== true
-        )
-            return null;
-        return msg;
+        return matches(msg) ? msg : null;
+    }
+    function remoteId(value) {
+        return typeof value === 'string' ? value : value?._serialized;
+    }
+    function matchesRevocation(message, receipt) {
+        if (message?.type !== 'revoked') return false;
+        // Newer WhatsApp revocation events have their own stanza ID. The driver
+        // exposes the original owned message key as protocolMessageKey.
+        return [message.id, message.protocolMessageKey, message._data?.protocolMessageKey].some(
+            (key) =>
+                key?.id === receipt.messageId &&
+                remoteId(key.remote) === receipt.chatId &&
+                (key.fromMe === true || (key === message.id && message.fromMe === true))
+        );
     }
     async function reconcile(receipt) {
         if (['confirmed', 'rejected'].includes(receipt.state) || !isReady()) return receipt;
@@ -93,7 +106,7 @@ function createMessageActions({
             if (
                 msg &&
                 ((receipt.action === 'edit' && digest(msg.body || '') === receipt.newBodyHash) ||
-                    (receipt.action === 'revoke' && msg.type === 'revoked'))
+                    (receipt.action === 'revoke' && matchesRevocation(msg, receipt)))
             ) {
                 receipt = { ...receipt, state: 'confirmed' };
                 await persist(receipt);
@@ -173,8 +186,7 @@ function createMessageActions({
             } else {
                 const confirmation = new Promise((resolve) => {
                     onRevoke = (after) => {
-                        if (after?.id?.id === messageId && after.id?.remote === chatId)
-                            resolve(true);
+                        if (matchesRevocation(after, receipt)) resolve(true);
                     };
                     client.on('message_revoke_everyone', onRevoke);
                     timer = setTimeout(() => resolve(false), timeoutMs);
