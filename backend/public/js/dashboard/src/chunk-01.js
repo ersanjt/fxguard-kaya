@@ -167,6 +167,35 @@
             _dashboardStatsInflight = run().finally(function () { _dashboardStatsInflight = null; });
             return _dashboardStatsInflight;
         }
+        function inboxCount(value) {
+            const n = Number(value);
+            return Number.isFinite(n) ? Math.min(1000000, Math.max(0, Math.floor(n))) : 0;
+        }
+        var inboxNoticeSeen = new Map();
+        function isNewIncomingInboxNotice(data) {
+            if (!data || data.isHiddenFromStaff || (data.conversation && data.conversation.isHiddenFromStaff)) return false;
+            const message = data.message || {};
+            if ((message.direction || data.direction) !== 'incoming') return false;
+            const convId = data.conversationId || (data.conversation && data.conversation.id);
+            const id = message.id || message.whatsappId;
+            if (!convId || !id) return false;
+            const key = String(convId) + ':' + String(id);
+            if (inboxNoticeSeen.has(key)) return false;
+            inboxNoticeSeen.set(key, true);
+            if (inboxNoticeSeen.size > 300) inboxNoticeSeen.delete(inboxNoticeSeen.keys().next().value);
+            return true;
+        }
+        var inboxCountersTimer = null;
+        function refreshInboxCountersSoon() {
+            clearTimeout(inboxCountersTimer);
+            inboxCountersTimer = setTimeout(function() {
+                fetchDashboardStats({ force: true }).then(function(r) {
+                    if (r.ok && r.data) updateNavBadges(r.data);
+                }).catch(function() {});
+                const header = document.querySelector('header.header');
+                if (header && header.classList.contains('notify-dropdown-open') && typeof window.loadNotifyInbox === 'function') window.loadNotifyInbox();
+            }, 800);
+        }
         function updateNavBadges(stats) {
             if (stats) {
                 window.navBadgeCounts.conversations = (stats.unreadConversations || 0);
@@ -177,7 +206,13 @@
             if (window.hasNewInternalChat) window.navBadgeCounts['internal-chat'] = 1;
             const notifyBadge = document.getElementById('headerNotifyBadge');
             const notifyBadgeMobile = document.getElementById('headerNotifyBadgeMobile');
-            const n = (window.navBadgeCounts.announcements || 0);
+            const n = ['conversations', 'announcements', 'tickets'].reduce(function(sum, section) {
+                return sum + ((typeof canAccessSection !== 'function' || canAccessSection(section)) ? inboxCount(window.navBadgeCounts[section]) : 0);
+            }, 0);
+            ['headerNotifyBtn', 'headerNotifyBtnMobile'].forEach(function(id) {
+                const button = document.getElementById(id);
+                if (button) button.setAttribute('aria-label', t('notification_center') + (n ? ' · ' + n + ' ' + t('inbox_attention') : ''));
+            });
             if (notifyBadge) { notifyBadge.style.display = n > 0 ? '' : 'none'; notifyBadge.textContent = n > 99 ? '99+' : String(n); }
             if (notifyBadgeMobile) { notifyBadgeMobile.style.display = n > 0 ? '' : 'none'; notifyBadgeMobile.textContent = n > 99 ? '99+' : String(n); }
             document.querySelectorAll('.nav-link[data-page]').forEach(function(link) {
@@ -2268,11 +2303,13 @@
                         const active = document.querySelector('.nav-link.active');
                         const onConv = active && active.getAttribute('data-page') === 'conversations';
                         const convId = data.conversationId || (data.conversation && data.conversation.id);
-                        const viewingConv = onConv && currentConvId === convId;
-                        if (onConv) { debouncedLoadConversations(800); updateNavBadges(); }
+                        const viewingConv = onConv && currentConvId === convId && !document.hidden && document.hasFocus() && !!document.querySelector('.chat-area.show');
+                        const notifyIncoming = isNewIncomingInboxNotice(data);
+                        if (onConv) debouncedLoadConversations(800);
+                        refreshInboxCountersSoon();
                         if (viewingConv && convId) loadMessages(convId);
-                        else if (data.customer && !viewingConv) toast((LANG === 'fa' ? 'پیام جدید از ' : 'New message from ') + (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || t('customer'))), false);
-                        if (document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data);
+                        else if (notifyIncoming && data.customer && !viewingConv) toast((LANG === 'fa' ? 'پیام جدید از ' : LANG === 'tr' ? 'Yeni mesaj: ' : 'New message from ') + (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || t('customer'))), false);
+                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data);
                     });
                     socket.on('user_login', function(data) {
                         if (data && typeof handleStaffPresence === 'function') {

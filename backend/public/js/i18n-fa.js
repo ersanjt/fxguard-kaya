@@ -1,5 +1,13 @@
 /* ترجمه‌های فارسی پنل - بارگذاری قبل از dashboard.js */
 window.__I18N_FA = {
+    notification_center: "مرکز اعلان‌ها",
+    inbox_unread_title: "مکالمات خوانده‌نشده",
+    inbox_unread_messages: "پیام خوانده‌نشده",
+    inbox_view_unread: "مشاهدهٔ مکالمات خوانده‌نشده",
+    inbox_show_banner: "نمایش نوار اطلاعیه‌ها",
+    inbox_empty: "پیام خوانده‌نشده‌ای ندارید",
+    inbox_load_error: "بارگذاری پیام‌های خوانده‌نشده ناموفق بود",
+    inbox_attention: "مورد نیازمند توجه",
     page_title: 'کایا CRM | پورتال کارکنان',
     login_title: 'پورتال کارکنان کایا',
     login_sub: 'ورود به پورتال از سراسر دنیا',

@@ -167,6 +167,35 @@
             _dashboardStatsInflight = run().finally(function () { _dashboardStatsInflight = null; });
             return _dashboardStatsInflight;
         }
+        function inboxCount(value) {
+            const n = Number(value);
+            return Number.isFinite(n) ? Math.min(1000000, Math.max(0, Math.floor(n))) : 0;
+        }
+        var inboxNoticeSeen = new Map();
+        function isNewIncomingInboxNotice(data) {
+            if (!data || data.isHiddenFromStaff || (data.conversation && data.conversation.isHiddenFromStaff)) return false;
+            const message = data.message || {};
+            if ((message.direction || data.direction) !== 'incoming') return false;
+            const convId = data.conversationId || (data.conversation && data.conversation.id);
+            const id = message.id || message.whatsappId;
+            if (!convId || !id) return false;
+            const key = String(convId) + ':' + String(id);
+            if (inboxNoticeSeen.has(key)) return false;
+            inboxNoticeSeen.set(key, true);
+            if (inboxNoticeSeen.size > 300) inboxNoticeSeen.delete(inboxNoticeSeen.keys().next().value);
+            return true;
+        }
+        var inboxCountersTimer = null;
+        function refreshInboxCountersSoon() {
+            clearTimeout(inboxCountersTimer);
+            inboxCountersTimer = setTimeout(function() {
+                fetchDashboardStats({ force: true }).then(function(r) {
+                    if (r.ok && r.data) updateNavBadges(r.data);
+                }).catch(function() {});
+                const header = document.querySelector('header.header');
+                if (header && header.classList.contains('notify-dropdown-open') && typeof window.loadNotifyInbox === 'function') window.loadNotifyInbox();
+            }, 800);
+        }
         function updateNavBadges(stats) {
             if (stats) {
                 window.navBadgeCounts.conversations = (stats.unreadConversations || 0);
@@ -177,7 +206,13 @@
             if (window.hasNewInternalChat) window.navBadgeCounts['internal-chat'] = 1;
             const notifyBadge = document.getElementById('headerNotifyBadge');
             const notifyBadgeMobile = document.getElementById('headerNotifyBadgeMobile');
-            const n = (window.navBadgeCounts.announcements || 0);
+            const n = ['conversations', 'announcements', 'tickets'].reduce(function(sum, section) {
+                return sum + ((typeof canAccessSection !== 'function' || canAccessSection(section)) ? inboxCount(window.navBadgeCounts[section]) : 0);
+            }, 0);
+            ['headerNotifyBtn', 'headerNotifyBtnMobile'].forEach(function(id) {
+                const button = document.getElementById(id);
+                if (button) button.setAttribute('aria-label', t('notification_center') + (n ? ' · ' + n + ' ' + t('inbox_attention') : ''));
+            });
             if (notifyBadge) { notifyBadge.style.display = n > 0 ? '' : 'none'; notifyBadge.textContent = n > 99 ? '99+' : String(n); }
             if (notifyBadgeMobile) { notifyBadgeMobile.style.display = n > 0 ? '' : 'none'; notifyBadgeMobile.textContent = n > 99 ? '99+' : String(n); }
             document.querySelectorAll('.nav-link[data-page]').forEach(function(link) {
@@ -2268,11 +2303,13 @@
                         const active = document.querySelector('.nav-link.active');
                         const onConv = active && active.getAttribute('data-page') === 'conversations';
                         const convId = data.conversationId || (data.conversation && data.conversation.id);
-                        const viewingConv = onConv && currentConvId === convId;
-                        if (onConv) { debouncedLoadConversations(800); updateNavBadges(); }
+                        const viewingConv = onConv && currentConvId === convId && !document.hidden && document.hasFocus() && !!document.querySelector('.chat-area.show');
+                        const notifyIncoming = isNewIncomingInboxNotice(data);
+                        if (onConv) debouncedLoadConversations(800);
+                        refreshInboxCountersSoon();
                         if (viewingConv && convId) loadMessages(convId);
-                        else if (data.customer && !viewingConv) toast((LANG === 'fa' ? 'پیام جدید از ' : 'New message from ') + (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || t('customer'))), false);
-                        if (document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data);
+                        else if (notifyIncoming && data.customer && !viewingConv) toast((LANG === 'fa' ? 'پیام جدید از ' : LANG === 'tr' ? 'Yeni mesaj: ' : 'New message from ') + (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || t('customer'))), false);
+                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data);
                     });
                     socket.on('user_login', function(data) {
                         if (data && typeof handleStaffPresence === 'function') {
@@ -6667,6 +6704,7 @@
             convCurrentPage = 1;
             document.querySelectorAll('#convQuickTabsBar .conv-tab, #convQuickTabsPanel .conv-tab').forEach(function(b){
                 b.classList.toggle('active', b.getAttribute('data-tab') === convQuickTab);
+                b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === convQuickTab));
             });
         }
         window.applyPendingConvQuickTab = applyPendingConvQuickTab;
@@ -6677,6 +6715,39 @@
         function convFiltersStorageKey() {
             if (!currentUser || !currentUser.id) return null;
             return 'crm_conv_filters_expanded:' + (currentUser.tenantId || 'panel') + ':' + currentUser.id;
+        }
+        function convSelectionStorageKey() {
+            const key = convFiltersStorageKey();
+            return key ? key.replace('filters_expanded:', 'filter_selection:') : null;
+        }
+        function saveConvFilterSelection() {
+            const key = convSelectionStorageKey();
+            if (!key) return;
+            const state = { tab: convQuickTab, fields: {} };
+            ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function(id) {
+                const el = document.getElementById(id);
+                if (el) state.fields[id] = el.value;
+            });
+            try { localStorage.setItem(key, JSON.stringify(state)); } catch (_e) { /* private browsing */ }
+        }
+        function restoreConvFilterSelection() {
+            const key = convSelectionStorageKey();
+            if (!key) return;
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw || raw.length > 4096) return;
+                const state = JSON.parse(raw);
+                if (!state || typeof state !== 'object') return;
+                const tabs = ['all', 'unread', 'unanswered', 'unassigned', 'open', 'mine', 'groups'];
+                if (canViewHiddenConversations()) tabs.push('archived', 'restricted');
+                applyPendingConvQuickTab(tabs.indexOf(state.tab) >= 0 ? state.tab : 'all');
+                ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function(id) {
+                    const el = document.getElementById(id);
+                    const value = state.fields && state.fields[id];
+                    if (el && typeof value === 'string' && Array.from(el.options).some(function(o) { return o.value === value; })) el.value = value;
+                });
+                updateConvAdvancedFiltersBadge();
+            } catch (_e) { /* malformed or unavailable storage must not block the inbox */ }
         }
         function applyConvFiltersExpandedState(expanded) {
             const el = document.getElementById('convAdvancedFilters');
@@ -6798,8 +6869,9 @@
             loadCustomers();
         }
         async function loadConvFiltersInit() {
+            restoreConvFilterSelection();
             await loadConvAssignees();
-            loadBranchesForSelect(['convFilterBranch']);
+            await loadBranchesForSelect(['convFilterBranch']);
             const res = await apiFetch('/api/departments');
             if (res.ok && res.data && res.data.data) {
                 const sel = document.getElementById('convFilterDept');
@@ -6814,6 +6886,7 @@
                 const hasArchived = Array.from(statusFilter.options).some(function(o){ return o.value === 'archived'; });
                 if (!hasArchived) { var opt = document.createElement('option'); opt.value = 'archived'; opt.setAttribute('data-i18n', 'status_archived'); opt.textContent = t('filter_archived') || t('status_archived') || 'Archived'; statusFilter.appendChild(opt); }
             }
+            restoreConvFilterSelection();
         }
         async function syncWhatsAppGroups() {
             const btn = document.getElementById('btnSyncGroups');
@@ -7165,7 +7238,7 @@
                 }
                 const statusBadge = '<span class="badge ' + (c.status || 'open') + '">' + escapeHtml(convStatusLabelUi(c.status)) + '</span>';
                 const priorityBadge = c.priority && c.priority !== 'normal' ? '<span class="badge ' + c.priority + '">' + (t('priority_' + c.priority) || c.priority) + '</span>' : '';
-                const unreadPill = (c.unreadCount > 0) ? '<span class="conv-unread-pill">' + (c.unreadCount > 99 ? '99+' : c.unreadCount) + '</span>' : '';
+                const unreadPill = (c.unreadCount > 0) ? '<span class="conv-unread-pill" aria-label="' + escapeAttr(String(c.unreadCount) + ' ' + t('inbox_unread_messages')) + '">' + (c.unreadCount > 99 ? '99+' : c.unreadCount) + '</span>' : '';
                 const preview = convListPreviewText((c.lastMessagePreview || '').trim());
                 const timeStr = c.lastMessageAt ? fmtTZ(c.lastMessageAt, 'time') : '';
                 let unansweredBadge = '';
@@ -7178,7 +7251,7 @@
                 const activeClass = (c.id === currentConvId) ? ' active' : '';
                 const previewLine = preview || metaPhone || '';
                 const namePrefix = (isGroup ? '<span class="conv-group-badge" title="' + (LANG === 'fa' ? 'گروه' : 'Group') + '">👥</span> ' : '') + (c.isHiddenFromStaff ? '<span class="conv-hidden-inline" title="' + escapeHtml(t('conv_hidden_badge')) + '">🔒</span> ' : '');
-                return '<div class="conv-list-item' + activeClass + (isGroup ? ' conv-is-group' : '') + (c.isHiddenFromStaff ? ' conv-is-hidden' : '') + '" data-id="' + c.id + '" data-customer-id="' + escapeHtml(cust.id || '') + '" data-name="' + escapeHtml(name || '') + '" data-phone="' + escapeHtml(phone || '') + '" data-profile-pic="' + escapeHtml(profilePic || '') + '" data-is-group="' + (isGroup ? '1' : '0') + '" style="cursor:pointer;"><div class="' + convAvatarClass + '">' + avatarHtml + '</div><div class="conv-item-body"><div class="conv-item-top"><span class="name" title="' + escapeHtml(name) + '">' + namePrefix + isolateBidiHtml(name) + '</span><span class="conv-item-top-end"><span class="conv-item-time">' + timeStr + '</span>' + unreadPill + '</span></div>' + (previewLine ? '<div class="conv-item-preview" title="' + escapeHtml(previewLine) + '">' + isolateBidiHtml(previewLine) + '</div>' : '') + '<div class="conv-item-meta" title="' + escapeHtml(metaPhone + (assigneeName ? ' · ' + assigneeName : '')) + '">' + isolateBidiHtml(metaPhone) + assigneeMetaSuffix + '</div></div><div class="conv-item-badges">' + hiddenBadge + unansweredBadge + priorityBadge + statusBadge + '</div></div>';
+                return '<div class="conv-list-item' + activeClass + (c.unreadCount > 0 ? ' has-unread' : '') + (isGroup ? ' conv-is-group' : '') + (c.isHiddenFromStaff ? ' conv-is-hidden' : '') + '" data-id="' + c.id + '" data-customer-id="' + escapeHtml(cust.id || '') + '" data-name="' + escapeHtml(name || '') + '" data-phone="' + escapeHtml(phone || '') + '" data-profile-pic="' + escapeHtml(profilePic || '') + '" data-is-group="' + (isGroup ? '1' : '0') + '" style="cursor:pointer;"><div class="' + convAvatarClass + '">' + avatarHtml + '</div><div class="conv-item-body"><div class="conv-item-top"><span class="name" title="' + escapeHtml(name) + '">' + namePrefix + isolateBidiHtml(name) + '</span><span class="conv-item-top-end"><span class="conv-item-time">' + timeStr + '</span>' + unreadPill + '</span></div>' + (previewLine ? '<div class="conv-item-preview" title="' + escapeHtml(previewLine) + '">' + isolateBidiHtml(previewLine) + '</div>' : '') + '<div class="conv-item-meta" title="' + escapeHtml(metaPhone + (assigneeName ? ' · ' + assigneeName : '')) + '">' + isolateBidiHtml(metaPhone) + assigneeMetaSuffix + '</div></div><div class="conv-item-badges">' + hiddenBadge + unansweredBadge + priorityBadge + statusBadge + '</div></div>';
             }).join('');
             if (appendMode) {
                 // آیتم‌های جدید به انتهای لیست اضافه می‌شن
@@ -7686,7 +7759,7 @@
                 }
             }
         }
-        function applyConvFilters() { updateConvAdvancedFiltersBadge(); convCurrentPage = 1; loadConversations(); }
+        function applyConvFilters() { updateConvAdvancedFiltersBadge(); saveConvFilterSelection(); convCurrentPage = 1; loadConversations(); }
         function escapeAttr(s) {
             if (s == null || s === '') return '';
             return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -13032,13 +13105,16 @@
             if (content) { content.classList.toggle('page-conversations', page === 'conversations'); }
             if (page === 'dashboard') runPageInit('dashboard', function() { loadDashboard(); });
             if (page === 'conversations') runPageInit('conversations', function() {
-                loadConvFiltersInit();
-                if (typeof refreshConvAdminTabs === 'function') refreshConvAdminTabs();
-                if (window._pendingConvQuickTab && typeof applyPendingConvQuickTab === 'function') {
-                    applyPendingConvQuickTab(window._pendingConvQuickTab);
-                    window._pendingConvQuickTab = null;
-                }
-                loadConversations();
+                loadConvFiltersInit().catch(function() {}).then(function() {
+                    if (!document.getElementById('pageConversations').classList.contains('show')) return;
+                    if (typeof refreshConvAdminTabs === 'function') refreshConvAdminTabs();
+                    if (window._pendingConvQuickTab && typeof applyPendingConvQuickTab === 'function') {
+                        applyPendingConvQuickTab(window._pendingConvQuickTab);
+                        saveConvFilterSelection();
+                        window._pendingConvQuickTab = null;
+                    }
+                    loadConversations();
+                });
                 setTimeout(function() {
                     removeAllInlineHandlers();
                     setupConversationEventHandlers();
@@ -18956,6 +19032,20 @@
                             setTimeout(function() {
                                 if (typeof loadTicketDetail === 'function') loadTicketDetail(id);
                             }, 200);
+                        } else if (action === 'see-unread') {
+                            closeNotifyDropdown();
+                            showPage('conversations');
+                            setConvQuickTab('unread');
+                        } else if (action === 'open-notify-conv' && id) {
+                            const row = notifyInboxRows.get(id);
+                            if (!row || notifyInboxUserId !== String(currentUser && currentUser.id)) return;
+                            const customer = row.customer || {};
+                            closeNotifyDropdown();
+                            showPage('conversations');
+                            openChat(row.id, customerUiName(customer), customerUiPhone(customer), customer.profilePic, !!(row.isGroup || customer.isGroup || /@g\.us$/i.test(customer.phone || '')), customer.id);
+                        } else if (action === 'show-ann-banner') {
+                            closeNotifyDropdown();
+                            showAnnouncementMarquee();
                         } else if (action === 'close-notify') {
                             closeNotifyDropdown();
                         } else if (action === 'see-all-ann') {
@@ -19022,7 +19112,50 @@
                 if (_notifyCloseOnOutside) { document.removeEventListener('click', _notifyCloseOnOutside); _notifyCloseOnOutside = null; }
                 fetchDashboardStats().then(function(r) { if (r.ok && r.data && typeof updateNavBadges === 'function') updateNavBadges(r.data); }).catch(function(){});
             };
+            var notifyInboxRows = new Map();
+            var notifyInboxUserId = '';
+            var notifyInboxInflight = false;
+            window.loadNotifyInbox = async function() {
+                const list = document.getElementById('notifyInboxList');
+                if (!list || notifyInboxInflight) return;
+                if (typeof canAccessSection === 'function' && !canAccessSection('conversations')) {
+                    list.textContent = ''; notifyInboxRows.clear(); return;
+                }
+                const userId = String(currentUser && currentUser.id);
+                notifyInboxRows.clear(); notifyInboxUserId = userId;
+                notifyInboxInflight = true;
+                list.setAttribute('aria-busy', 'true');
+                try {
+                    const result = await apiFetch('/api/conversations?unread=true&limit=5&page=1');
+                    if (String(currentUser && currentUser.id) !== userId) { list.textContent = ''; return; }
+                    if (!result.ok || !result.data || !Array.isArray(result.data.data)) throw new Error('Inbox unavailable');
+                    const count = inboxCount(result.data.total);
+                    const countEl = document.getElementById('notifyInboxCount');
+                    const summary = document.getElementById('notifyInboxSummary');
+                    if (countEl) countEl.textContent = count > 99 ? '99+' : String(count);
+                    if (summary) summary.textContent = count ? inboxCount(result.data.unreadCount) + ' ' + t('inbox_unread_messages') : '';
+                    list.innerHTML = result.data.data.slice(0, 5).filter(function(row) { return row && row.id && !row.isHiddenFromStaff; }).map(function(row) {
+                        notifyInboxRows.set(String(row.id), row);
+                        const customer = row.customer || {};
+                        const name = customerUiName(customer);
+                        const time = row.lastMessageAt && typeof fmtTZ === 'function' ? fmtTZ(row.lastMessageAt, 'datetime') : '';
+                        return '<button type="button" class="notify-item notify-item-unread" data-action="open-notify-conv" data-id="' + escapeHtml(String(row.id)) + '"><span class="notify-unread-dot" aria-hidden="true"></span><span class="notify-item-body"><span class="notify-item-title">' + escapeHtml(name) + '</span><span class="notify-item-meta">' + inboxCount(row.unreadCount) + ' ' + escapeHtml(t('inbox_unread_messages')) + (time ? ' · ' + escapeHtml(time) : '') + '</span></span></button>';
+                    }).join('') || '<p class="notify-inbox-empty">' + escapeHtml(t('inbox_empty')) + '</p>';
+                } catch (_e) {
+                    notifyInboxRows.clear();
+                    list.textContent = t('inbox_load_error');
+                    const summary = document.getElementById('notifyInboxSummary');
+                    if (summary) summary.textContent = '';
+                    const count = document.getElementById('notifyInboxCount');
+                    if (count) count.textContent = '—';
+                } finally {
+                    list.setAttribute('aria-busy', 'false'); notifyInboxInflight = false;
+                }
+            };
             window.loadNotifyDropdownData = async function() {
+                window.loadNotifyInbox();
+                const bannerButton = document.querySelector('[data-action="show-ann-banner"]');
+                if (bannerButton) bannerButton.hidden = !(window._marqueeAnnouncements && window._marqueeAnnouncements.length);
                 const perms = (currentUser && currentUser.permissions) || {};
                 const canAnn = perms.announcements !== false;
                 const canTickets = perms.tickets !== false;

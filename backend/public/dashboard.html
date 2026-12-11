@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="KAYA">
     <link rel="manifest" href="/manifest.json">
     <meta name="description" content="پورتال کارکنان کایا — ورود از سراسر دنیا، مدیریت مکالمات واتساپ و نظارت">
-    <meta name="crm-build" content="4e3d0be054b1">
+    <meta name="crm-build" content="e11c722646ff">
     <title>پورتال کارکنان کایا | KAYA</title>
     <link rel="icon" id="favicon" type="image/png" href="/brand/kaya-favicon-32.png?v=2">
     <link rel="apple-touch-icon" id="appleTouchIcon" href="/brand/kaya-apple-touch.png?v=2">
@@ -20,8 +20,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="/css/dashboard.css?v=4e3d0be054b1">
-    <script src="/js/modules/dashboard-login-bootstrap.js?v=4e3d0be054b1" charset="utf-8"></script>
+    <link rel="stylesheet" href="/css/dashboard.css?v=e11c722646ff">
+    <script src="/js/modules/dashboard-login-bootstrap.js?v=e11c722646ff" charset="utf-8"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -73,8 +73,7 @@
                 <button type="button" class="header-menu-btn" id="headerMenuBtn" aria-label="منو" data-i18n-aria-label="header_menu" aria-expanded="false" aria-controls="sidebar" title="منو" data-i18n-title="header_menu" onclick="toggleSidebarMobile()"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg></button>
                 <h1 class="header-mobile-title" id="headerMobileTitle">داشبورد</h1>
                 <div class="header-mobile-actions">
-                    <button type="button" class="header-ann-toggle-btn" id="headerAnnToggleBtn" style="display:none;" aria-label="نمایش اعلان‌ها" title="نمایش اعلان‌ها" onclick="toggleAnnouncementMarquee()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M6 17h12v2H6z"/></svg></button>
-                    <button type="button" class="header-notify-btn header-mobile-notify" id="headerNotifyBtnMobile" data-action="toggle-notify" aria-haspopup="true" aria-expanded="false" aria-label="اعلان‌ها و تیکت‌ها" data-i18n-aria-label="nav_announcements_and_tickets" data-i18n-title="nav_announcements_and_tickets" title="اعلان‌ها و تیکت‌ها">
+                    <button type="button" class="header-notify-btn header-mobile-notify" id="headerNotifyBtnMobile" data-action="toggle-notify" aria-haspopup="true" aria-expanded="false" aria-label="اعلان‌ها و تیکت‌ها" data-i18n-aria-label="notification_center" data-i18n-title="notification_center" title="اعلان‌ها و تیکت‌ها">
                         <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                         <span class="header-notify-badge" id="headerNotifyBadgeMobile" style="display:none;">0</span>
                     </button>
@@ -111,7 +110,7 @@
                     <div class="header-status-wrap">
                         <span class="header-whatsapp-status" id="headerWhatsappStatus" data-perm="whatsapp" title="وضعیت واتساپ"><span class="status-dot"></span><span class="status-label" data-i18n="nav_whatsapp">واتساپ</span></span>
                         <div class="header-notify-wrap" id="headerNotifyWrap">
-                            <button type="button" class="header-notify-btn" id="headerNotifyBtn" data-action="toggle-notify" aria-haspopup="true" aria-expanded="false" aria-label="اعلان‌ها و تیکت‌ها" data-i18n-aria-label="nav_announcements_and_tickets" data-i18n-title="nav_announcements_and_tickets" title="اعلان‌ها و تیکت‌ها">
+                            <button type="button" class="header-notify-btn" id="headerNotifyBtn" data-action="toggle-notify" aria-haspopup="true" aria-expanded="false" aria-label="اعلان‌ها و تیکت‌ها" data-i18n-aria-label="notification_center" data-i18n-title="notification_center" title="اعلان‌ها و تیکت‌ها">
                                 <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
                                 <span class="header-notify-badge" id="headerNotifyBadge" style="display:none;">0</span>
                             </button>
@@ -152,14 +151,21 @@
             <div class="header-notify-dropdown" id="headerNotifyDropdown" role="dialog" aria-hidden="true">
                 <!-- هدر پنل -->
                 <div class="notify-panel-header">
-                    <span class="notify-panel-title" data-i18n="nav_announcements_and_tickets">اعلان‌ها</span>
+                    <span class="notify-panel-title" data-i18n="notification_center">مرکز اعلان‌ها</span>
                     <button type="button" class="notify-panel-close" data-action="close-notify" aria-label="بستن" data-i18n-aria-label="btn_close">
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M18 6L6 18M6 6l12 12"/></svg>
                     </button>
                 </div>
                 <div class="notify-dropdown-inner">
+                    <section class="notify-section notify-section-conversations" data-perm="conversations" aria-labelledby="notifyInboxHeading">
+                        <div class="notify-section-header"><h4 class="notify-section-title" id="notifyInboxHeading" data-i18n="inbox_unread_title">مکالمات خوانده‌نشده</h4><span class="notify-pending-badge" id="notifyInboxCount">0</span></div>
+                        <div id="notifyInboxSummary" class="notify-inbox-summary" aria-live="polite"></div>
+                        <div class="notify-section-list" id="notifyInboxList"></div>
+                        <button type="button" class="notify-see-all" data-action="see-unread" data-i18n="inbox_view_unread">مشاهدهٔ مکالمات خوانده‌نشده</button>
+                    </section>
                     <!-- بخش اعلان‌ها -->
                     <div class="notify-section notify-section-announcements" data-perm="announcements">
+                        <button type="button" class="notify-banner-toggle" data-action="show-ann-banner" data-i18n="inbox_show_banner">نمایش نوار اطلاعیه‌ها</button>
                         <div class="notify-section-header">
                             <div class="notify-section-header-left">
                                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
@@ -4839,11 +4845,11 @@
         </div>
     </div>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/modules/constants.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/modules/utils.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/modules/api-client.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/modules/clinic-ui.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/i18n-fa.js?v=4e3d0be054b1" charset="utf-8"></script>
+    <script src="/js/modules/constants.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/modules/utils.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/modules/api-client.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/modules/clinic-ui.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/i18n-fa.js?v=e11c722646ff" charset="utf-8"></script>
     <div id="onboardingTourModal" class="modal-overlay onboarding-tour-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="onboardingTourTitle">
         <div class="modal-box onboarding-tour-box" dir="auto">
             <div class="onboarding-tour-header">
@@ -4870,12 +4876,12 @@
         </div>
     </div>
 
-    <script src="/js/i18n-en.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/i18n-tr.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/i18n-engine.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/modules/dashboard-i18n.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/modules/whatsapp-message-actions.js?v=4e3d0be054b1" charset="utf-8"></script>
-    <script src="/js/dashboard.js?v=4e3d0be054b1" charset="utf-8"></script>
+    <script src="/js/i18n-en.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/i18n-tr.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/i18n-engine.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/modules/dashboard-i18n.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/modules/whatsapp-message-actions.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/dashboard.js?v=e11c722646ff" charset="utf-8"></script>
     <script>
     (function () {
         if (typeof window.showPage === 'function') return;
