@@ -954,6 +954,8 @@
             el.innerHTML = chips;
             el.removeAttribute('hidden');
             el.classList.add('visible');
+            var managementPanel = document.getElementById('convMgmtPanel');
+            el.setAttribute('aria-expanded', managementPanel && managementPanel.classList.contains('open') ? 'true' : 'false');
         }
         function isConvMgmtMobile() {
             return window.matchMedia('(max-width: 900px)').matches;
@@ -973,6 +975,8 @@
                 backdrop.setAttribute('aria-hidden', 'true');
             }
             if (btn) btn.classList.remove('active');
+            var summary = document.getElementById('chatHeaderSummary');
+            if (summary) summary.setAttribute('aria-expanded', 'false');
             if (layout) layout.classList.remove('mgmt-open');
         }
         function openConvMgmtPanel() {
@@ -993,6 +997,8 @@
                 backdrop.setAttribute('aria-hidden', 'false');
             }
             if (btn) btn.classList.add('active');
+            var summary = document.getElementById('chatHeaderSummary');
+            if (summary) summary.setAttribute('aria-expanded', 'true');
         }
         window.refreshConversationDetailBadges = function() {
             if (currentConvDetail) renderConvDetailBadges(currentConvDetail);
@@ -1537,7 +1543,7 @@
             if (headerSubEl) {
                 if (currentConvIsGroup) {
                     headerSubEl.textContent = (LANG === 'fa' ? 'گروه · واتساپ' : LANG === 'tr' ? 'Grup · WhatsApp' : 'Group · WhatsApp');
-                } else if (visiblePhone) {
+                } else if (visiblePhone && !/(?:^lid@|@lid$)/i.test(String(visiblePhone))) {
                     headerSubEl.innerHTML = isolateBidiHtml(visiblePhone);
                 } else {
                     headerSubEl.textContent = typeof t === 'function' ? (t('wa_subtitle') || 'WhatsApp') : 'WhatsApp';
@@ -2948,7 +2954,7 @@
                         var voiceWaStatus = '';
                         if (voiceBubbleCompact && isOut && m.status && m.status !== 'pending') {
                             var voiceStsTit = (m.status === 'read' ? (LANG === 'fa' ? 'خوانده شده' : 'Read') : m.status === 'delivered' ? (LANG === 'fa' ? 'تحویل' : 'Delivered') : m.status === 'sent' ? (LANG === 'fa' ? 'ارسال' : 'Sent') : m.status === 'failed' ? (LANG === 'fa' ? 'ارسال نشد' : 'Failed to send') : '');
-                            voiceWaStatus = '<span class="msg-voice-wa-inline-status msg-status msg-status-' + m.status + '" title="' + escapeAttr(voiceStsTit) + '">' + waMsgStatusTicks(m.status) + '</span>';
+                            voiceWaStatus = '<span class="msg-voice-wa-inline-status msg-status msg-status-' + m.status + '" title="' + escapeAttr(voiceStsTit) + '">' + (m.status === 'failed' ? '<span class="msg-failure-label">' + escapeHtml(LANG === 'fa' ? 'ارسال نشد' : LANG === 'tr' ? 'Gönderilemedi' : 'Not sent') + '</span>' : waMsgStatusTicks(m.status)) + '</span>';
                         }
                         var voiceMetaSent = voiceBubbleCompact
                             ? '<span class="msg-voice-sent-wrap"><span class="msg-voice-sent-time">' + escapeHtml(time) + '</span>' + voiceWaStatus + '</span>'
@@ -3058,12 +3064,12 @@
                 const replyTitle = escapeAttr((typeof t === 'function' && t('msg_reply_short')) || (LANG === 'fa' ? 'پاسخ' : LANG === 'tr' ? 'Yanıtla' : 'Reply'));
                 const forwardTitle = escapeAttr((typeof t === 'function' && t('msg_forward_short')) || (LANG === 'fa' ? 'فوروارد' : LANG === 'tr' ? 'İlet' : 'Forward'));
                 const saveTitle = escapeAttr((typeof t === 'function' && t('msg_save_device')) || (LANG === 'fa' ? 'ذخیره روی دستگاه من' : 'Save to my device'));
-                const replyBtn = m.whatsappId ? '<button type="button" class="msg-reply-btn" data-wa-id="' + escapeAttr(m.whatsappId) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + replyTitle + '">↩</button>' : '';
+                const replyBtn = m.whatsappId ? '<button type="button" class="msg-reply-btn" data-wa-id="' + escapeAttr(m.whatsappId) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + replyTitle + '" aria-label="' + replyTitle + '">↩</button>' : '';
                 const voiceTgHideFooterTime = (resolvedMediaType === 'audio' && !displayContent);
                 // فوروارد ویس روی خود حباب است؛ در فوتر تکرار نشود
                 const saveBtn = m.id ? '<button type="button" class="msg-save-btn" data-msg-id="' + escapeAttr(m.id) + '" title="' + saveTitle + '" aria-label="' + saveTitle + '">⤓</button>' : '';
-                const forwardBtn = (m.id && !voiceTgHideFooterTime) ? '<button type="button" class="msg-forward-btn" data-msg-id="' + escapeAttr(m.id) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + forwardTitle + '">➦</button>' : '';
-                const statusHtml = (!voiceTgHideFooterTime && isOut && m.status && m.status !== 'pending') ? '<span class="msg-status msg-status-' + m.status + '" title="' + (m.status === 'read' ? (LANG === 'fa' ? 'خوانده شده' : 'Read') : m.status === 'delivered' ? (LANG === 'fa' ? 'تحویل' : 'Delivered') : m.status === 'sent' ? (LANG === 'fa' ? 'ارسال' : 'Sent') : m.status === 'failed' ? (LANG === 'fa' ? 'ارسال نشد' : 'Failed to send') : '') + '">' + waMsgStatusTicks(m.status) + '</span>' : '';
+                const forwardBtn = (m.id && !voiceTgHideFooterTime) ? '<button type="button" class="msg-forward-btn" data-msg-id="' + escapeAttr(m.id) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + forwardTitle + '" aria-label="' + forwardTitle + '">➦</button>' : '';
+                const statusHtml = (!voiceTgHideFooterTime && isOut && m.status && m.status !== 'pending') ? '<span class="msg-status msg-status-' + m.status + '" title="' + (m.status === 'read' ? (LANG === 'fa' ? 'خوانده شده' : 'Read') : m.status === 'delivered' ? (LANG === 'fa' ? 'تحویل' : 'Delivered') : m.status === 'sent' ? (LANG === 'fa' ? 'ارسال' : 'Sent') : m.status === 'failed' ? (LANG === 'fa' ? 'ارسال نشد' : 'Failed to send') : '') + '">' + (m.status === 'failed' ? '<span class="msg-failure-label">' + escapeHtml(LANG === 'fa' ? 'ارسال نشد' : LANG === 'tr' ? 'Gönderilemedi' : 'Not sent') + '</span>' : waMsgStatusTicks(m.status)) + '</span>' : '';
                 const msgWaExtra = voiceTgHideFooterTime ? ' msg-voice-footer-hide-time msg-voice-wa-msg' : '';
                 var contextBanner = buildMessageContextBanner(m, isOut) + renderQuotedReply(m, list);
                 var linkCard = m.hasMedia ? '' : buildLinkPreviewCard(m);
