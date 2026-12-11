@@ -189,10 +189,11 @@ test('unknown create never recreates, partial membership is explicit and inputs 
 test('bounded HTTP wait allows late receipt completion without resending', async (t) => {
     const f = await fixture(t, { timeoutMs: 5 });
     let release;
+    const blocked = new Promise((r) => {
+        release = r;
+    });
     f.chat.removeParticipants = async () => {
-        await new Promise((r) => {
-            release = r;
-        });
+        await blocked;
         f.chat.participants = [f.chat.participants[0]];
     };
     const p = await f.payload('remove', { memberId: other });
