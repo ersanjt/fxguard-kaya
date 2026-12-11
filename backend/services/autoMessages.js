@@ -6,12 +6,10 @@ const { sendWhatsAppMessage, isCloudApiConfigured } = require('../lib/gatewayCli
 const { getCustomerSendTarget } = require('../lib/phoneUtils');
 const { Message, Customer, Conversation, WhatsappConfig, User, Department } = require('../models');
 const logger = require('../config/logger');
+const { renderAutomaticMessage, automaticMessageVariants } = require('../lib/automaticMessageLanguage');
 const { getPanelSettingsKey } = require('../lib/tenantContext');
 const { publishOutgoingMessage } = require('../lib/outgoingQueue');
 
-const DEFAULT_DEPT_ASSIGNED = 'شما به دپارتمان {{deptName}} وصل شدید. به زودی پاسخگوی شما خواهیم بود.';
-const DEFAULT_EMPLOYEE_INTRO = '{{name}} از دپارتمان {{deptName}} الان به شما وصل شده و پاسخ می‌دهد.';
-const DEFAULT_CONVERSATION_ENDED = 'گفتگوی شما با کارشناس {{name}} از دپارتمان {{deptName}} به پایان رسید. در صورت نیاز دوباره برای ما پیام بفرستید.';
 
 let rabbitChannel = null;
 
@@ -78,6 +76,14 @@ async function sendOutgoingAutoMessage(conversation, text) {
     }
 }
 
+async function findExistingAutoMessage(conversationId, candidates) {
+    for (const content of candidates) {
+        const existing = await Message.findOne({ where: { conversationId, direction: 'outgoing', isAutoReply: true, content } });
+        if (existing) return existing;
+    }
+    return null;
+}
+
 /** پیام خودکار: شما به دپارتمان X وصل شدید — فقط یک‌بار هنگام تخصیص/تغییر دپارتمان */
 async function sendDeptAssignedMessage(conversation, department) {
     try {
@@ -89,23 +95,18 @@ async function sendDeptAssignedMessage(conversation, department) {
         const newDeptId = department ? String(department.id) : null;
         if (lastDeptId === newDeptId && meta.deptAssignedMsgSent) return;
         const deptName = department && department.name ? department.name : 'پشتیبانی';
-        let template = DEFAULT_DEPT_ASSIGNED;
+        const customer = await Customer.findByPk(conv.customerId);
+        if (!customer) return;
+        let template = null;
         try {
             const cfg = await loadWhatsappConfigRow().catch(() => null);
             if (cfg && cfg.deptAssignedMessage && String(cfg.deptAssignedMessage).trim()) {
                 template = String(cfg.deptAssignedMessage).trim();
             }
         } catch (_) {}
-        const text = template.replace(/\{\{deptName\}\}/g, deptName);
+        const text = renderAutomaticMessage('department', customer, conv, template, { deptName });
         // بررسی وجود پیام مشابه (fallback برای جلوگیری از ارسال تکراری)
-        const existing = await Message.findOne({
-            where: {
-                conversationId: conversation.id,
-                direction: 'outgoing',
-                isAutoReply: true,
-                content: text
-            }
-        });
+        const existing = await findExistingAutoMessage(conversation.id, automaticMessageVariants('department', customer, conv, template, { deptName }));
         if (existing) return;
         if (await sendOutgoingAutoMessage(conv, text)) {
             const newMeta = { ...meta, deptAssignedMsgSent: true, deptAssignedForDeptId: newDeptId };
@@ -133,22 +134,17 @@ async function maybeSendEmployeeIntro(conversation, userId, user, department) {
 
         const name = require('../lib/outboundMessagePrefix').getUserWhatsAppSenderName(user) || 'کارشناس';
         const deptName = department && department.name ? department.name : 'پشتیبانی';
-        let template = DEFAULT_EMPLOYEE_INTRO;
+        const customer = await Customer.findByPk(conv.customerId);
+        if (!customer) return;
+        let template = null;
         try {
             const cfg = await loadWhatsappConfigRow().catch(() => null);
             if (cfg && cfg.employeeIntroMessage && String(cfg.employeeIntroMessage).trim()) {
                 template = String(cfg.employeeIntroMessage).trim();
             }
         } catch (_) {}
-        const text = template.replace(/\{\{name\}\}/g, name).replace(/\{\{deptName\}\}/g, deptName);
-        const existing = await Message.findOne({
-            where: {
-                conversationId: conv.id,
-                direction: 'outgoing',
-                isAutoReply: true,
-                content: text,
-            },
-        });
+        const text = renderAutomaticMessage('employee', customer, conv, template, { name, deptName });
+        const existing = await findExistingAutoMessage(conv.id, automaticMessageVariants('employee', customer, conv, template, { name, deptName }));
         if (existing) {
             await conv.update({ metadata: { ...meta, lastActiveOutgoingUserId: currentId } });
             return;
@@ -185,14 +181,16 @@ async function sendConversationEndedMessage(conversationId) {
             (handler && handler.department && handler.department.name) ||
             'پشتیبانی';
 
-        let template = DEFAULT_CONVERSATION_ENDED;
+        const customer = await Customer.findByPk(conv.customerId);
+        if (!customer) return;
+        let template = null;
         try {
             const cfg = await loadWhatsappConfigRow().catch(() => null);
             if (cfg && cfg.conversationEndedMessage && String(cfg.conversationEndedMessage).trim()) {
                 template = String(cfg.conversationEndedMessage).trim();
             }
         } catch (_) {}
-        const text = template.replace(/\{\{name\}\}/g, name).replace(/\{\{deptName\}\}/g, deptName);
+        const text = renderAutomaticMessage('ended', customer, conv, template, { name, deptName });
 
         if (await sendOutgoingAutoMessage(conv, text)) {
             await conv.update({ metadata: { ...meta, endedNotifiedAt: new Date().toISOString() } });
