@@ -2405,13 +2405,16 @@
             if (content) { content.classList.toggle('page-conversations', page === 'conversations'); }
             if (page === 'dashboard') runPageInit('dashboard', function() { loadDashboard(); });
             if (page === 'conversations') runPageInit('conversations', function() {
-                loadConvFiltersInit();
-                if (typeof refreshConvAdminTabs === 'function') refreshConvAdminTabs();
-                if (window._pendingConvQuickTab && typeof applyPendingConvQuickTab === 'function') {
-                    applyPendingConvQuickTab(window._pendingConvQuickTab);
-                    window._pendingConvQuickTab = null;
-                }
-                loadConversations();
+                loadConvFiltersInit().catch(function() {}).then(function() {
+                    if (!document.getElementById('pageConversations').classList.contains('show')) return;
+                    if (typeof refreshConvAdminTabs === 'function') refreshConvAdminTabs();
+                    if (window._pendingConvQuickTab && typeof applyPendingConvQuickTab === 'function') {
+                        applyPendingConvQuickTab(window._pendingConvQuickTab);
+                        saveConvFilterSelection();
+                        window._pendingConvQuickTab = null;
+                    }
+                    loadConversations();
+                });
                 setTimeout(function() {
                     removeAllInlineHandlers();
                     setupConversationEventHandlers();

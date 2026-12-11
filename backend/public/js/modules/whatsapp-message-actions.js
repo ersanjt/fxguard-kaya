@@ -57,10 +57,11 @@
     function dialogFor(entry, action) {
         const dialog = document.createElement('dialog');
         dialog.className = 'wa-message-dialog';
+        dialog.setAttribute('data-wa-kind', action);
         dialog.setAttribute('aria-labelledby', 'waActionDialogTitle');
         dialog.innerHTML = '<form method="dialog"><h3 id="waActionDialogTitle"></h3><p class="wa-action-conversation"></p><pre class="wa-action-preview"></pre><p class="wa-action-warning"></p>' +
             (action === 'edit' ? '<label>' + text('متن جایگزین', 'Replacement text', 'Yeni metin') + '<textarea maxlength="4000" rows="6" required></textarea></label>' : '') +
-            '<p class="wa-action-result" role="status"></p><div class="wa-action-buttons"><button type="button" data-wa-cancel>' + text('انصراف', 'Cancel', 'Vazgeç') + '</button><button type="submit" class="btn-primary"></button></div></form>';
+            '<p class="wa-action-result" role="status"></p><div class="wa-action-buttons"><button type="button" class="btn-secondary wa-action-cancel" data-wa-cancel>' + text('انصراف', 'Cancel', 'Vazgeç') + '</button><button type="submit" class="btn-primary"></button></div></form>';
         const isDelete = action === 'revoke';
         dialog.querySelector('h3').textContent = isDelete ? text('تأیید حذف پیام برای همه', 'Confirm deletion for everyone', 'Herkesten silmeyi onayla') : action === 'edit' ? text('ویرایش پیام واتساپ', 'Edit WhatsApp message', 'WhatsApp mesajını düzenle') : text('بررسی نتیجه عملیات', 'Check operation result', 'İşlem sonucunu kontrol et');
         dialog.querySelector('.wa-action-conversation').textContent = text('مکالمه: ', 'Conversation: ', 'Sohbet: ') + (entry.conversationName || entry.conversationId);

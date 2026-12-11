@@ -1,5 +1,13 @@
 /* English translations - loaded before dashboard.js */
 window.__I18N_EN = {
+    notification_center: "Notification center",
+    inbox_unread_title: "Unread conversations",
+    inbox_unread_messages: "unread messages",
+    inbox_view_unread: "View unread conversations",
+    inbox_show_banner: "Show announcement banner",
+    inbox_empty: "No unread messages",
+    inbox_load_error: "Could not load unread conversations",
+    inbox_attention: "items needing attention",
     page_title: 'Kaya CRM | Staff Portal',
     login_title: 'Kaya Staff Portal',
     login_sub: 'Sign in to the portal from anywhere in the world',

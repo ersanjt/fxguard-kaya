@@ -1,5 +1,13 @@
 /* Türkçe çeviriler (İstanbul) - dashboard.js'den önce yüklenir */
 window.__I18N_TR = {
+    notification_center: "Bildirim merkezi",
+    inbox_unread_title: "Okunmamış sohbetler",
+    inbox_unread_messages: "okunmamış mesaj",
+    inbox_view_unread: "Okunmamış sohbetleri gör",
+    inbox_show_banner: "Duyuru bandını göster",
+    inbox_empty: "Okunmamış mesaj yok",
+    inbox_load_error: "Okunmamış sohbetler yüklenemedi",
+    inbox_attention: "ilgilenilmesi gereken öğe",
     page_title: 'Kaya CRM | Personel portalı',
     login_title: 'Kaya Personel Portalı',
     login_sub: 'Dünyanın her yerinden portala giriş yapın',

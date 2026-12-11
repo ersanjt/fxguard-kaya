@@ -715,6 +715,7 @@
             convCurrentPage = 1;
             document.querySelectorAll('#convQuickTabsBar .conv-tab, #convQuickTabsPanel .conv-tab').forEach(function(b){
                 b.classList.toggle('active', b.getAttribute('data-tab') === convQuickTab);
+                b.setAttribute('aria-selected', String(b.getAttribute('data-tab') === convQuickTab));
             });
         }
         window.applyPendingConvQuickTab = applyPendingConvQuickTab;
@@ -725,6 +726,39 @@
         function convFiltersStorageKey() {
             if (!currentUser || !currentUser.id) return null;
             return 'crm_conv_filters_expanded:' + (currentUser.tenantId || 'panel') + ':' + currentUser.id;
+        }
+        function convSelectionStorageKey() {
+            const key = convFiltersStorageKey();
+            return key ? key.replace('filters_expanded:', 'filter_selection:') : null;
+        }
+        function saveConvFilterSelection() {
+            const key = convSelectionStorageKey();
+            if (!key) return;
+            const state = { tab: convQuickTab, fields: {} };
+            ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function(id) {
+                const el = document.getElementById(id);
+                if (el) state.fields[id] = el.value;
+            });
+            try { localStorage.setItem(key, JSON.stringify(state)); } catch (_e) { /* private browsing */ }
+        }
+        function restoreConvFilterSelection() {
+            const key = convSelectionStorageKey();
+            if (!key) return;
+            try {
+                const raw = localStorage.getItem(key);
+                if (!raw || raw.length > 4096) return;
+                const state = JSON.parse(raw);
+                if (!state || typeof state !== 'object') return;
+                const tabs = ['all', 'unread', 'unanswered', 'unassigned', 'open', 'mine', 'groups'];
+                if (canViewHiddenConversations()) tabs.push('archived', 'restricted');
+                applyPendingConvQuickTab(tabs.indexOf(state.tab) >= 0 ? state.tab : 'all');
+                ['convFilterStatus', 'convFilterPriority', 'convFilterBranch', 'convFilterDept', 'convFilterAssignee'].forEach(function(id) {
+                    const el = document.getElementById(id);
+                    const value = state.fields && state.fields[id];
+                    if (el && typeof value === 'string' && Array.from(el.options).some(function(o) { return o.value === value; })) el.value = value;
+                });
+                updateConvAdvancedFiltersBadge();
+            } catch (_e) { /* malformed or unavailable storage must not block the inbox */ }
         }
         function applyConvFiltersExpandedState(expanded) {
             const el = document.getElementById('convAdvancedFilters');
@@ -846,8 +880,9 @@
             loadCustomers();
         }
         async function loadConvFiltersInit() {
+            restoreConvFilterSelection();
             await loadConvAssignees();
-            loadBranchesForSelect(['convFilterBranch']);
+            await loadBranchesForSelect(['convFilterBranch']);
             const res = await apiFetch('/api/departments');
             if (res.ok && res.data && res.data.data) {
                 const sel = document.getElementById('convFilterDept');
@@ -862,6 +897,7 @@
                 const hasArchived = Array.from(statusFilter.options).some(function(o){ return o.value === 'archived'; });
                 if (!hasArchived) { var opt = document.createElement('option'); opt.value = 'archived'; opt.setAttribute('data-i18n', 'status_archived'); opt.textContent = t('filter_archived') || t('status_archived') || 'Archived'; statusFilter.appendChild(opt); }
             }
+            restoreConvFilterSelection();
         }
         async function syncWhatsAppGroups() {
             const btn = document.getElementById('btnSyncGroups');
@@ -1213,7 +1249,7 @@
                 }
                 const statusBadge = '<span class="badge ' + (c.status || 'open') + '">' + escapeHtml(convStatusLabelUi(c.status)) + '</span>';
                 const priorityBadge = c.priority && c.priority !== 'normal' ? '<span class="badge ' + c.priority + '">' + (t('priority_' + c.priority) || c.priority) + '</span>' : '';
-                const unreadPill = (c.unreadCount > 0) ? '<span class="conv-unread-pill">' + (c.unreadCount > 99 ? '99+' : c.unreadCount) + '</span>' : '';
+                const unreadPill = (c.unreadCount > 0) ? '<span class="conv-unread-pill" aria-label="' + escapeAttr(String(c.unreadCount) + ' ' + t('inbox_unread_messages')) + '">' + (c.unreadCount > 99 ? '99+' : c.unreadCount) + '</span>' : '';
                 const preview = convListPreviewText((c.lastMessagePreview || '').trim());
                 const timeStr = c.lastMessageAt ? fmtTZ(c.lastMessageAt, 'time') : '';
                 let unansweredBadge = '';
@@ -1226,7 +1262,7 @@
                 const activeClass = (c.id === currentConvId) ? ' active' : '';
                 const previewLine = preview || metaPhone || '';
                 const namePrefix = (isGroup ? '<span class="conv-group-badge" title="' + (LANG === 'fa' ? 'گروه' : 'Group') + '">👥</span> ' : '') + (c.isHiddenFromStaff ? '<span class="conv-hidden-inline" title="' + escapeHtml(t('conv_hidden_badge')) + '">🔒</span> ' : '');
-                return '<div class="conv-list-item' + activeClass + (isGroup ? ' conv-is-group' : '') + (c.isHiddenFromStaff ? ' conv-is-hidden' : '') + '" data-id="' + c.id + '" data-customer-id="' + escapeHtml(cust.id || '') + '" data-name="' + escapeHtml(name || '') + '" data-phone="' + escapeHtml(phone || '') + '" data-profile-pic="' + escapeHtml(profilePic || '') + '" data-is-group="' + (isGroup ? '1' : '0') + '" style="cursor:pointer;"><div class="' + convAvatarClass + '">' + avatarHtml + '</div><div class="conv-item-body"><div class="conv-item-top"><span class="name" title="' + escapeHtml(name) + '">' + namePrefix + isolateBidiHtml(name) + '</span><span class="conv-item-top-end"><span class="conv-item-time">' + timeStr + '</span>' + unreadPill + '</span></div>' + (previewLine ? '<div class="conv-item-preview" title="' + escapeHtml(previewLine) + '">' + isolateBidiHtml(previewLine) + '</div>' : '') + '<div class="conv-item-meta" title="' + escapeHtml(metaPhone + (assigneeName ? ' · ' + assigneeName : '')) + '">' + isolateBidiHtml(metaPhone) + assigneeMetaSuffix + '</div></div><div class="conv-item-badges">' + hiddenBadge + unansweredBadge + priorityBadge + statusBadge + '</div></div>';
+                return '<div class="conv-list-item' + activeClass + (c.unreadCount > 0 ? ' has-unread' : '') + (isGroup ? ' conv-is-group' : '') + (c.isHiddenFromStaff ? ' conv-is-hidden' : '') + '" data-id="' + c.id + '" data-customer-id="' + escapeHtml(cust.id || '') + '" data-name="' + escapeHtml(name || '') + '" data-phone="' + escapeHtml(phone || '') + '" data-profile-pic="' + escapeHtml(profilePic || '') + '" data-is-group="' + (isGroup ? '1' : '0') + '" style="cursor:pointer;"><div class="' + convAvatarClass + '">' + avatarHtml + '</div><div class="conv-item-body"><div class="conv-item-top"><span class="name" title="' + escapeHtml(name) + '">' + namePrefix + isolateBidiHtml(name) + '</span><span class="conv-item-top-end"><span class="conv-item-time">' + timeStr + '</span>' + unreadPill + '</span></div>' + (previewLine ? '<div class="conv-item-preview" title="' + escapeHtml(previewLine) + '">' + isolateBidiHtml(previewLine) + '</div>' : '') + '<div class="conv-item-meta" title="' + escapeHtml(metaPhone + (assigneeName ? ' · ' + assigneeName : '')) + '">' + isolateBidiHtml(metaPhone) + assigneeMetaSuffix + '</div></div><div class="conv-item-badges">' + hiddenBadge + unansweredBadge + priorityBadge + statusBadge + '</div></div>';
             }).join('');
             if (appendMode) {
                 // آیتم‌های جدید به انتهای لیست اضافه می‌شن
@@ -1734,7 +1770,7 @@
                 }
             }
         }
-        function applyConvFilters() { updateConvAdvancedFiltersBadge(); convCurrentPage = 1; loadConversations(); }
+        function applyConvFilters() { updateConvAdvancedFiltersBadge(); saveConvFilterSelection(); convCurrentPage = 1; loadConversations(); }
         function escapeAttr(s) {
             if (s == null || s === '') return '';
             return String(s).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

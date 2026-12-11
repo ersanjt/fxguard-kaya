@@ -3137,6 +3137,20 @@
                             setTimeout(function() {
                                 if (typeof loadTicketDetail === 'function') loadTicketDetail(id);
                             }, 200);
+                        } else if (action === 'see-unread') {
+                            closeNotifyDropdown();
+                            showPage('conversations');
+                            setConvQuickTab('unread');
+                        } else if (action === 'open-notify-conv' && id) {
+                            const row = notifyInboxRows.get(id);
+                            if (!row || notifyInboxUserId !== String(currentUser && currentUser.id)) return;
+                            const customer = row.customer || {};
+                            closeNotifyDropdown();
+                            showPage('conversations');
+                            openChat(row.id, customerUiName(customer), customerUiPhone(customer), customer.profilePic, !!(row.isGroup || customer.isGroup || /@g\.us$/i.test(customer.phone || '')), customer.id);
+                        } else if (action === 'show-ann-banner') {
+                            closeNotifyDropdown();
+                            showAnnouncementMarquee();
                         } else if (action === 'close-notify') {
                             closeNotifyDropdown();
                         } else if (action === 'see-all-ann') {
@@ -3203,7 +3217,50 @@
                 if (_notifyCloseOnOutside) { document.removeEventListener('click', _notifyCloseOnOutside); _notifyCloseOnOutside = null; }
                 fetchDashboardStats().then(function(r) { if (r.ok && r.data && typeof updateNavBadges === 'function') updateNavBadges(r.data); }).catch(function(){});
             };
+            var notifyInboxRows = new Map();
+            var notifyInboxUserId = '';
+            var notifyInboxInflight = false;
+            window.loadNotifyInbox = async function() {
+                const list = document.getElementById('notifyInboxList');
+                if (!list || notifyInboxInflight) return;
+                if (typeof canAccessSection === 'function' && !canAccessSection('conversations')) {
+                    list.textContent = ''; notifyInboxRows.clear(); return;
+                }
+                const userId = String(currentUser && currentUser.id);
+                notifyInboxRows.clear(); notifyInboxUserId = userId;
+                notifyInboxInflight = true;
+                list.setAttribute('aria-busy', 'true');
+                try {
+                    const result = await apiFetch('/api/conversations?unread=true&limit=5&page=1');
+                    if (String(currentUser && currentUser.id) !== userId) { list.textContent = ''; return; }
+                    if (!result.ok || !result.data || !Array.isArray(result.data.data)) throw new Error('Inbox unavailable');
+                    const count = inboxCount(result.data.total);
+                    const countEl = document.getElementById('notifyInboxCount');
+                    const summary = document.getElementById('notifyInboxSummary');
+                    if (countEl) countEl.textContent = count > 99 ? '99+' : String(count);
+                    if (summary) summary.textContent = count ? inboxCount(result.data.unreadCount) + ' ' + t('inbox_unread_messages') : '';
+                    list.innerHTML = result.data.data.slice(0, 5).filter(function(row) { return row && row.id && !row.isHiddenFromStaff; }).map(function(row) {
+                        notifyInboxRows.set(String(row.id), row);
+                        const customer = row.customer || {};
+                        const name = customerUiName(customer);
+                        const time = row.lastMessageAt && typeof fmtTZ === 'function' ? fmtTZ(row.lastMessageAt, 'datetime') : '';
+                        return '<button type="button" class="notify-item notify-item-unread" data-action="open-notify-conv" data-id="' + escapeHtml(String(row.id)) + '"><span class="notify-unread-dot" aria-hidden="true"></span><span class="notify-item-body"><span class="notify-item-title">' + escapeHtml(name) + '</span><span class="notify-item-meta">' + inboxCount(row.unreadCount) + ' ' + escapeHtml(t('inbox_unread_messages')) + (time ? ' · ' + escapeHtml(time) : '') + '</span></span></button>';
+                    }).join('') || '<p class="notify-inbox-empty">' + escapeHtml(t('inbox_empty')) + '</p>';
+                } catch (_e) {
+                    notifyInboxRows.clear();
+                    list.textContent = t('inbox_load_error');
+                    const summary = document.getElementById('notifyInboxSummary');
+                    if (summary) summary.textContent = '';
+                    const count = document.getElementById('notifyInboxCount');
+                    if (count) count.textContent = '—';
+                } finally {
+                    list.setAttribute('aria-busy', 'false'); notifyInboxInflight = false;
+                }
+            };
             window.loadNotifyDropdownData = async function() {
+                window.loadNotifyInbox();
+                const bannerButton = document.querySelector('[data-action="show-ann-banner"]');
+                if (bannerButton) bannerButton.hidden = !(window._marqueeAnnouncements && window._marqueeAnnouncements.length);
                 const perms = (currentUser && currentUser.permissions) || {};
                 const canAnn = perms.announcements !== false;
                 const canTickets = perms.tickets !== false;

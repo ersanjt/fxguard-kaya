@@ -93,6 +93,8 @@
 | تنظیمات ظاهر پنل | `chunk-04.js` + `routes/panelSettings.js` | `#panel-settings` |
 | اتصال واتساپ QR | `chunk-06.js` + `gateway/src/index.js` | |
 | هدر / منو / سایدبار | `html-part-01/02` + `chunk-04.js` (`showPage`) | |
+| مرکز اعلان‌ها و خوانده‌نشده‌ها | `chunk-01.js` (شمارنده و حذف اعلان تکراری) · `chunk-06.js` (`loadNotifyInbox`) · `html-part-01.html` | فهرست فقط‌خواندنی از API مجاز مکالمات؛ بازکردن مرکز اعلان پیام را خوانده‌شده نمی‌کند |
+| حفظ فیلتر مکالمات | `chunk-03.js` (`saveConvFilterSelection` / `restoreConvFilterSelection`) · `chunk-04.js` | کلید جدا برای کاربر و سازمان؛ بازگردانی گزینه‌ها پس از بارگذاری؛ تست `inbox-notifications.test.js` |
 | ماژول داینامیک / رکوردها | `chunk-07.js` + `html-part-05` (`#pageRecords`, `#recordModal`) + `routes/records.js` | لینک‌های پویا در `#navDynamicModules` (html-part-01)؛ تب‌ها با کلاس `engine-view-tabs` (نه `task-quick-tabs`) |
 | نوبت‌دهی / رزرو | `chunk-07.js` + `html-part-05` (`#pageAppointments`, `#apptModal`, `#serviceModal`) + `routes/appointments.js` | دکمهٔ «ثبت نوبت» در هدر چت: `#waChatBookBtn` (html-part-01) |
 | ماژول‌ساز / قالب صنعت / واژگان | `chunk-07.js` + `html-part-05` (`#pageModules`, `#moduleModal`, `#fieldModal`) | فقط owner/admin/manager؛ زیرمنوی «ماژول‌ساز» زیر تنظیمات |
