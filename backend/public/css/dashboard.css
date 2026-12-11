@@ -10104,6 +10104,17 @@ body.theme-light #pageConversations.wa-conversations-theme.conv-workspace-v2 .ms
 .wa-message-dialog :is(button, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .wa-message-dialog[data-wa-kind="revoke"] button[type="submit"] { background: #be123c; color: #fff; }
 .wa-message-dialog .wa-action-buttons button:disabled { opacity: .6; cursor: not-allowed; }
+.wa-group-dialog { max-height: 90dvh; overflow: auto; width: min(560px, calc(100vw - 24px)); box-sizing: border-box; }
+.wa-group-dialog label { display: block; margin-block: 12px; }
+.wa-message-dialog.wa-group-dialog input[type="checkbox"]:not(#msgInput), .wa-group-permissions input[type="checkbox"]:not(#msgInput) { -webkit-appearance: checkbox !important; appearance: auto !important; width: 20px !important; height: 20px !important; min-height: 20px !important; padding: 0 !important; vertical-align: middle; accent-color: var(--accent); }
+.wa-group-dialog input:not([type="checkbox"]), .wa-group-dialog textarea { display: block; box-sizing: border-box; width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--bg-secondary); color: var(--text-primary); font: inherit; }
+.wa-group-dialog button { min-height: 44px; font: inherit; border-radius: 12px; padding: 8px 16px; cursor: pointer; }
+.wa-group-dialog .wa-message-cancel { border: 1px solid var(--border); background: var(--bg-secondary); color: var(--text-primary); }
+.wa-group-dialog button:disabled { opacity: .55; cursor: wait; }
+.wa-group-dialog :is(button, input, textarea):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.wa-group-members { list-style: none; padding: 0; max-height: 40dvh; overflow: auto; }
+.wa-group-members li { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-block: 10px; border-bottom: 1px solid var(--border); overflow-wrap: anywhere; }
+.wa-group-members button { margin-inline-start: auto; }
 @media (max-width: 480px) {
     .wa-message-dialog .wa-action-buttons button { flex: 1 1 0; min-width: 0; }
 }

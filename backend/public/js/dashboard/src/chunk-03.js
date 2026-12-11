@@ -1,4 +1,9 @@
         /* ========== Kaya CRM chunk-03 | مکالمات، مشتریان، setupGlobalEventHandlers | docs/CODEBASE-MAP.md ========== */
+        if (window.KayaGroupManagement) window.KayaGroupManagement.configure({
+            api: apiFetch, lang: function() { return LANG; }, user: function() { return currentUser; },
+            conversation: function() { return currentConvId; }, isGroup: function() { return currentConvIsGroup; }, toast: toast,
+            refreshUser: async function() { const r = await apiFetch('/api/auth/me'); if (r.ok) currentUser = r.data; await loadUsers(); }
+        });
         if (window.KayaMessageActions) window.KayaMessageActions.configure({
             api: apiFetch, lang: function() { return LANG; }, conversation: function() { return currentConvId; },
             reload: loadMessages, toast: toast, refreshUser: async function() {
@@ -1070,6 +1075,7 @@
         let _loadConversationsSeq = 0;
         let _convListRateLimitedUntil = 0;
         async function loadConversations(appendMode) {
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
             const list = document.getElementById('convList');
             const statsEl = document.getElementById('convStats');
             ensureMobileWaSender(false);
@@ -1549,6 +1555,7 @@
             persistLastConv(id, name, phone, profilePic, isGroup, customerId);
             currentConvDetail = null;
             currentConvIsGroup = !!isGroup;
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
             var visiblePhone = customerUiPhone({ phone: phone });
             if (!currentConvIsGroup && name && window.CRM && CRM.Utils && CRM.Utils.looksLikePhone && CRM.Utils.looksLikePhone(name) && !canViewCustomerPhoneUi()) {
                 name = t('customer');

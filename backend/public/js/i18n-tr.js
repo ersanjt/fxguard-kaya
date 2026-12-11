@@ -1096,7 +1096,7 @@ window.__I18N_TR = {
     whatsapp_connection_mode: 'Bağlantı modu',
     whatsapp_mode_cloud_first: 'Cloud API önce, Gateway yedek',
     wa_numbers_title: 'WhatsApp numaraları ve failover',
-    wa_numbers_hint: 'Şimdi bir yedek slot oluşturun; ikinci Cloud numarasını sonra doldurun. Failover açıksa ana hattın hatasında yedeğe geçilir.',
+    wa_numbers_hint: 'Görünen numara tek başına bağlantı oluşturmaz; her hat kendi geçerli bağlantısını gerektirir. Yedek hat kaldırılınca geçmiş korunarak arşivlenir. Numara eklemek engellenmeye karşı garanti sağlamaz.',
     wa_numbers_failover: 'Çok numaralı failover açık',
     wa_numbers_add_standby: 'Yedek slot ekle',
     wa_numbers_standby_form: 'Yedek numarayı yapılandır',

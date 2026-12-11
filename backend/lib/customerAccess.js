@@ -1,4 +1,4 @@
-const { Conversation, Customer } = require('../models');
+const { Conversation, Customer, ActivityLog } = require('../models');
 const { Op } = require('sequelize');
 const { isMainAdmin, canViewHiddenConversations } = require('./permissions');
 const { getUserGrantSets, grantedCustomerIdList } = require('./staffResourceGrants');
@@ -56,7 +56,9 @@ async function getAccessibleCustomerIds(req, opts = {}) {
     });
     const fromConvs = convs.map((c) => c.customerId).filter(Boolean);
 
-    const ids = new Set([...fromConvs, ...grantedIds]);
+    // Creator visibility never overrides a later restriction or soft removal.
+    const created = await ActivityLog.findAll({ where: { userId: req.userId, action: 'customer_created', entityType: 'customer' }, attributes: ['entityId'], raw: true });
+    const ids = new Set([...fromConvs, ...grantedIds, ...created.map(r => r.entityId)]);
 
     if (ids.size === 0) return [];
     const allowed = await Customer.findAll({

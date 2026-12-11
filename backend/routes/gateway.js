@@ -29,6 +29,13 @@ function isCloudOnlyMode(cfg) {
 function createGatewayRouter(logger) {
     const router = express.Router();
     const state = { gatewayStarting: false, gatewayStartedAt: null };
+    const requireNumberManager = async (req, res, next) => {
+        try {
+            const actor = await require('../models').User.findByPk(req.userId);
+            if (!actor || !require('../lib/tenantContext').sameTenant(actor.tenantId, req.user.tenantId) || !require('../lib/permissions').getPermissions(actor).manage_whatsapp_numbers) return res.status(403).json({ error: 'دسترسی مدیریت شماره‌های متصل فعال نیست' });
+            next();
+        } catch (e) { next(e); }
+    };
 
     const requireAdmin = (req, res, next) => {
         if (req.user.role !== 'admin' && req.user.role !== 'owner') {
@@ -115,7 +122,7 @@ function createGatewayRouter(logger) {
         }
     });
 
-    router.get('/gateway/qr', authMiddleware, requireSection('whatsapp'), async (req, res) => {
+    router.get('/gateway/qr', authMiddleware, requireSection('whatsapp'), requireNumberManager, async (req, res) => {
         const cfg = await getWhatsappConnectionConfig();
         // فقط در حالت cloud محض QR نداریم
         if (isCloudOnlyMode(cfg)) return res.json({ qr: null, cloudOnly: true });
@@ -133,7 +140,7 @@ function createGatewayRouter(logger) {
         '/gateway/start',
         authMiddleware,
         requireSection('whatsapp'),
-        requireAdmin,
+        requireNumberManager,
         async (req, res) => {
             const cfg = await getWhatsappConnectionConfig();
             if (isCloudOnlyMode(cfg)) {
@@ -154,7 +161,7 @@ function createGatewayRouter(logger) {
         '/gateway/stop',
         authMiddleware,
         requireSection('whatsapp'),
-        requireAdmin,
+        requireNumberManager,
         async (req, res) => {
             const cfg = await getWhatsappConnectionConfig();
             if (isCloudOnlyMode(cfg)) {
@@ -174,7 +181,7 @@ function createGatewayRouter(logger) {
         '/gateway/logout',
         authMiddleware,
         requireSection('whatsapp'),
-        requireAdmin,
+        requireNumberManager,
         async (req, res) => {
             const cfg = await getWhatsappConnectionConfig();
             if (isCloudOnlyMode(cfg)) {

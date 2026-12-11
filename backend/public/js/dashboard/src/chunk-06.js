@@ -700,7 +700,7 @@
                 html += '<div class="wa-number-main"><div class="wa-number-title">' + escapeHtml(n.label || n.slotKey) + roleBadge + statusBadge + '</div>';
                 html += '<div class="wa-number-meta">' + escapeHtml(metaParts.join(' · ')) + '</div></div>';
                 html += '<div class="wa-number-actions">';
-                if (n.role !== 'primary') {
+                if (n.role !== 'primary' && currentUser?.permissions?.manage_whatsapp_numbers === true) {
                     html += '<button type="button" class="btn-secondary btn-sm" data-wa-num-edit="' + escapeHtml(n.id) + '">' + escapeHtml(t('wa_numbers_edit')) + '</button>';
                     html += '<button type="button" class="btn-secondary btn-sm" data-wa-num-del="' + escapeHtml(n.id) + '">' + escapeHtml(t('wa_numbers_delete')) + '</button>';
                 }
@@ -791,7 +791,7 @@
                     if (delBtn) {
                         var delId = delBtn.getAttribute('data-wa-num-del');
                         if (!delId) return;
-                        if (!confirm(LANG === 'fa' ? 'اسلات پشتیبان حذف شود؟' : 'Delete standby slot?')) return;
+                        if (!confirm(LANG === 'fa' ? 'این شماره پشتیبان غیرفعال و بایگانی شود؟ پیام‌ها و سوابق قبلی حفظ می‌شوند.' : 'Disable and archive this standby number? Existing messages and history will be kept.')) return;
                         var res = await apiFetch('/api/whatsapp/numbers/' + encodeURIComponent(delId), { method: 'DELETE' });
                         if (res.ok) { toast(t('done_msg')); loadWhatsappNumbers(); }
                         else toast((res.data && res.data.error) || t('err_generic'), true);
@@ -3464,6 +3464,7 @@
 
         /** مقداردهی بعد از تأیید /api/auth/me — ناو، تنظیمات، رویدادها، سوکت، نرخ، حضور، TOTP. قابل استخراج به ماژول auth. */
         async function runAfterAuthReady() {
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
             // Run each init step in isolation. Previously these were called in a
             // bare sequence, so if any one threw (e.g. for a specific account or
             // role) every later step was skipped — which left the header/menu
