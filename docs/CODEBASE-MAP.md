@@ -89,6 +89,7 @@
 | چت داخلی (صفحه) | `chunk-05.js` + `html-part-02/03` + `html-part-06` + `routes/internal.js` | `#internal-chat`, `#internalChatPane`, مودال گفتگوی جدید / مدیریت اعضا |
 | پیوست چت داخلی | `chunk-02.js` → `renderInternalAttachment` | تصویر/ویدیو اینلاین؛ ذخیره فقط با `allowDownload` |
 | پیام خودکار «کارشناس X» | `backend/services/autoMessages.js` + `routes/conversations.js` | |
+| زبان پیام خودکار تخصیص، معرفی و پایان | `backend/lib/automaticMessageLanguage.js` + `services/autoMessages.js` | `customFields.preferredLanguage` اولویت دارد؛ سپس شماره بین‌المللی (۹۰ ترکی، ۹۸ فارسی، پیش‌شماره‌های عربی، سایر/ناشناخته انگلیسی). شناسه LID شماره نیست؛ گروه بدون زبان صریح پیش‌فرض قبلی فارسی را حفظ می‌کند. متن سفارشی عیناً حفظ می‌شود؛ نگاشت JSON با کلیدهای `fa/tr/ar/en` برای ترجمهٔ صریح قالب قابل استفاده است. پیام‌های قبلی بازنویسی یا بازپخش نمی‌شوند. |
 | کاربران / کارت کاربر | `chunk-05.js` + `html-part-04` | `#users`, `renderUserList` |
 | تنظیمات ظاهر پنل | `chunk-04.js` + `routes/panelSettings.js` | `#panel-settings` |
 | اتصال واتساپ QR | `chunk-06.js` + `gateway/src/index.js` | |
