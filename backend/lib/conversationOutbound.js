@@ -277,7 +277,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         meta.lastActiveOutgoingUserId = String(req.userId);
         updateData.metadata = meta;
     }
-    await conversation.update(updateData);
+    // Do not clear unread/response alerts before the provider confirms acceptance.
 
     if (hasMedia && mediaData && conversation.customerId) {
         try {
@@ -358,16 +358,15 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
                     const root = (process.env.BACKEND_PUBLIC_URL && process.env.BACKEND_PUBLIC_URL.replace(/\/$/, '')) || baseUrl.replace(/\/$/, '');
                     mediaUrl = root + playbackRel;
                 }
-                const fileBuf = await fsPromises.readFile(readPath);
-                const base64 = fileBuf.toString('base64');
+                const fileStat = await fsPromises.stat(readPath);
                 const mediaPayload = {
                     mimetype: sendMimetype,
                     filename: sendFilename,
                 };
-                if (fileBuf.length > 2 * 1024 * 1024) {
+                if (fileStat.size > 2 * 1024 * 1024) {
                     mediaPayload.localPath = readPath;
                 } else {
-                    mediaPayload.data = base64;
+                    mediaPayload.data = (await fsPromises.readFile(readPath)).toString('base64');
                 }
                 payload.media = mediaPayload;
                 if (isVoiceNote) {
@@ -383,7 +382,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
                     payload.media.sendAsDocument = true;
                 }
                 if (mediaData) {
-                    mediaData = { ...mediaData, size: fileBuf.length };
+                    mediaData = { ...mediaData, size: fileStat.size };
                     await msg.update({ mediaData });
                 }
             } catch (readErr) {
@@ -503,9 +502,14 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
             replyNumberId,
         });
         const waId = gwRes?.data?.messageId;
+        if (!waId) {
+            const error = new Error('Provider acknowledgement has no message identifier');
+            error.code = 'DELIVERY_UNKNOWN';
+            throw error;
+        }
         const updateFields = { status: 'sent' };
         if (waId) updateFields.whatsappId = waId;
-        updateFields.metadata = { ...(msg.metadata || {}), waSerializedId: gwRes?.data?.serializedId || null,
+        updateFields.metadata = { ...(msg.metadata || {}), deliveryState: 'sent', waSerializedId: gwRes?.data?.serializedId || null,
             waNumberId: gwRes?.data?.viaNumberId || null };
         if (gwRes?.data?.viaTemplate) {
             updateFields.metadata = {
@@ -542,6 +546,13 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
             } catch (_) {}
         }
     } catch (gwErr) {
+        if (require('./deliveryOutcome').isAmbiguousDeliveryError(gwErr)) {
+            await msg.update({ status: 'pending', metadata: { ...(msg.metadata || {}), deliveryState: 'unknown' } });
+            return {
+                msg, code: 'DELIVERY_UNKNOWN', status: DELIVERY_FAILED_STATUS,
+                error: 'نتیجهٔ ارسال هنوز مشخص نیست. برای جلوگیری از پیام تکراری دوباره ارسال نکنید؛ ابتدا وضعیت پیام را بررسی کنید.',
+            };
+        }
         let errMsg = gwErr?.response?.data?.error || gwErr?.message || 'خطا در ارسال به واتساپ';
         if (typeof errMsg !== 'string') errMsg = String(errMsg?.message || errMsg || 'خطا در ارسال به واتساپ');
         if (gwErr?.code === 'ECONNREFUSED' || gwErr?.code === 'ENOTFOUND') {
@@ -554,10 +565,12 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         if (errMsg.includes('Invalid or unsafe media URL') || errMsg.includes('media URL')) {
             errMsg += ' — برای پیام صوتی/فایل، در Gateway: MEDIA_ALLOW_LOCALHOST=true یا MEDIA_URL_WHITELIST تنظیم کنید؛ در Backend: BACKEND_PUBLIC_URL را به آدرسی که Gateway به آن دسترسی دارد تنظیم کنید.';
         }
-        await msg.update({ status: 'failed' });
+        await msg.update({ status: 'failed', metadata: { ...(msg.metadata || {}), deliveryState: 'failed' } });
         return { msg, error: 'پیام در پنل ذخیره شد اما به واتساپ ارسال نشد: ' + errMsg, status: DELIVERY_FAILED_STATUS };
     }
 
+    if (updateData.metadata) updateData.metadata = { ...(conversation.metadata || {}), lastActiveOutgoingUserId: String(req.userId) };
+    await conversation.update(updateData);
     await logActivity({
         userId: req.userId,
         branchId: req.user.branchId || conversation.branchId,

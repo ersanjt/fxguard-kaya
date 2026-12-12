@@ -1539,11 +1539,11 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
         });
 
         if (conversation.assignedTo) {
-            io.to(`user_${conversation.assignedTo}`).emit('assigned_message', {
+            await emitNewMessageToAuthorized(io, conversation, {
                 conversationId: conversation.id,
                 message: newMessage,
                 isHiddenFromStaff: !!conversation.isHiddenFromStaff,
-            });
+            }, 'assigned_message', conversation.assignedTo);
         }
 
         if (!isFromMe) {

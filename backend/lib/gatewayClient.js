@@ -112,6 +112,7 @@ async function sendWhatsAppMessageWithConfig(payload, cfg, options = {}) {
     }
 
     async function gatewayIfReady(cloudErr) {
+        if (cloudErr && require('./deliveryOutcome').isAmbiguousDeliveryError(cloudErr)) throw cloudErr;
         if (gwOk && (await isGatewaySessionReady(cfg))) return postGateway();
         if (cloudErr) throw cloudErr;
         return postGateway();
@@ -218,6 +219,7 @@ async function sendWhatsAppMessage(payload, options = {}) {
         } catch (err) {
             lastErr = err;
             await markResult(numberId, { ok: false, error: err.message || String(err) });
+            if (require('./deliveryOutcome').isAmbiguousDeliveryError(err)) throw err;
         }
     }
     throw lastErr || new Error('WhatsApp send failed');

@@ -52,6 +52,23 @@ async function main() {
     await assert.rejects(transport.sendWhatsAppMessage({ to: '15550000000', message: 'Fixture', replyTo: 'QR_STANZA' }, { replyNumberId: 'removed-number' }));
     assert.equal(gatewayPosts, 2);
 
+    let ambiguousPosts = 0, cloudTimeoutPosts = 0;
+    const uncertain = load('lib/gatewayClient.js', {
+        axios: { post: async () => { ambiguousPosts++; const e = new Error('send_timeout'); e.code = 'ECONNABORTED'; throw e; } },
+        './whatsappCloudApi': { sendMessage: async () => { cloudTimeoutPosts++; const e = new Error('timeout'); e.code = 'ETIMEDOUT'; throw e; } },
+        './whatsappConnectionLoader': { getWhatsappConnectionConfig: async () => cfg },
+        './tenantContext': { getCurrentTenant: () => null },
+        '../services/whatsappNumbers': {
+            resolveOutboundNumberChain: async () => [{ number: { id: 'first' }, cfg: { ...cfg, connectionMode: 'gateway' } }, { number: { id: 'second' }, cfg }],
+            markNumberResult: async () => {},
+        },
+    });
+    await assert.rejects(uncertain.sendWhatsAppMessage({ to: '15550000000', message: 'Uncertain fixture' }));
+    assert.equal(ambiguousPosts, 1, 'Timeout must never retry through another number');
+    await assert.rejects(uncertain.sendWhatsAppMessageWithConfig({ to: '15550000000', message: 'Uncertain Cloud fixture' }, cfg));
+    assert.equal(cloudTimeoutPosts, 1);
+    assert.equal(ambiguousPosts, 1, 'Cloud timeout must not fall back to the QR provider');
+
     // Exercise the actual early validation before any intro/create/send branch can run.
     const outbound = fs.readFileSync(path.join(__dirname, '../lib/conversationOutbound.js'), 'utf8');
     const start = outbound.indexOf('async function deliverOutboundConversationMessage(');

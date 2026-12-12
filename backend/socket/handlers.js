@@ -1,19 +1,18 @@
 /**
  * هندلرهای Socket.IO — ارسال پیام، تماس تصویری/صوتی، وضعیت کاربر
  */
-const { User, Conversation, Message, Department } = require('../models');
-const { getCustomerSendTarget } = require('../lib/phoneUtils');
-const { sendWhatsAppMessage, isCloudApiConfigured } = require('../lib/gatewayClient');
+const { User, Conversation, Department } = require('../models');
 const { logActivity } = require('../services/activityLog');
 const { notifySystemEvent } = require('../services/systemEventNotifier');
 const { canAccessConversationAsync } = require('../lib/conversationAccess');
-const { validateOutboundSender, applyStaffSignatureToOutboundText } = require('../lib/outboundMessagePrefix');
-const { maybeSendEmployeeIntro } = require('../services/autoMessages');
+const { loadCurrentSocketUser } = require('../lib/socketConversationAccess');
+const { deliverOutboundConversationMessage } = require('../lib/conversationOutbound');
+const { emitNewMessageToAuthorized } = require('../lib/conversationRealtime');
+const { isValidUUID } = require('../lib/validation');
 const { notifyStaffPresence } = require('../lib/staffPresenceNotify');
 const { asCallId, callUserRoom, normalizeCallSignal, canRelayCallSignal } = require('../lib/internalCallSignaling');
 const { countUserSockets } = require('../lib/staffPresence');
 const { bindSocketTenant, tenantRoom, departmentRoom } = require('../lib/tenantContext');
-const { publishOutgoingMessage } = require('../lib/outgoingQueue');
 
 const VALID_STATUSES = ['online', 'away', 'busy', 'offline'];
 const CALL_ROOM_TTL_MS = 2 * 60 * 60 * 1000; // 2 ساعت
@@ -51,7 +50,7 @@ function cleanupStaleCallRooms() {
 }
 setInterval(cleanupStaleCallRooms, 30 * 60 * 1000);
 
-function setupSocketHandlers(io, getRabbitChannel, logger) {
+function setupSocketHandlers(io, _getRabbitChannel, logger) {
     io.on('connection', async (socket) => {
         bindSocketTenant(socket);
         logger.info(`🔌 User connected: ${socket.userId}`);
@@ -87,14 +86,17 @@ function setupSocketHandlers(io, getRabbitChannel, logger) {
             }
         }
 
-        socket.on('send_message', async (data) => {
+        socket.on('send_message', async (data = {}) => {
             try {
                 if (!checkSocketRateLimit(socket.userId)) {
                     return socket.emit('error', { message: 'تعداد پیام‌های ارسالی بیش از حد مجاز است. لطفاً کمی صبر کنید.' });
                 }
-                const { conversationId, content, type, media } = data;
-                if (!conversationId || typeof conversationId !== 'string') {
+                const { conversationId, content, media, replyTo } = data || {};
+                if (!isValidUUID(conversationId)) {
                     return socket.emit('error', { message: 'شناسه مکالمه الزامی است' });
+                }
+                if (content != null && typeof content !== 'string') {
+                    return socket.emit('error', { message: 'متن پیام معتبر نیست' });
                 }
                 const trimmedContent = (content || '').trim();
                 if (!trimmedContent && !media) {
@@ -102,6 +104,17 @@ function setupSocketHandlers(io, getRabbitChannel, logger) {
                 }
                 if (trimmedContent.length > 10000) {
                     return socket.emit('error', { message: 'متن پیام بیش از حد مجاز است' });
+                }
+                const user = await loadCurrentSocketUser(socket);
+                if (!user) return socket.emit('error', { message: 'دسترسی معتبر به مکالمات ندارید', code: 'FORBIDDEN' });
+                if (media && (typeof media !== 'object' || Array.isArray(media) || !media.url)) {
+                    return socket.emit('error', { message: 'پیوست باید ابتدا در پنل بارگذاری شود' });
+                }
+                if (media) {
+                    const { assertUploadPathBelongsToCurrentTenant } = require('../lib/tenantUploads');
+                    if (!String(media.url).startsWith('/uploads/') || !assertUploadPathBelongsToCurrentTenant(media.url)) {
+                        return socket.emit('error', { message: 'دسترسی به پیوست ندارید', code: 'FORBIDDEN' });
+                    }
                 }
                 const conversation = await Conversation.findByPk(conversationId, {
                     include: ['customer', { model: Department, as: 'department', required: false }]
@@ -113,72 +126,27 @@ function setupSocketHandlers(io, getRabbitChannel, logger) {
                     return socket.emit('error', { message: 'Customer not found for this conversation' });
                 }
 
-                const user = socket.userId ? await User.findByPk(socket.userId, {
-                    include: [{ model: Department, as: 'department', required: false }]
-                }) : null;
-
-                if (!user) return socket.emit('error', { message: 'Unauthorized' });
-                if (!user.isActive) return socket.emit('error', { message: 'حساب کاربری غیرفعال است' });
-
                 if (!(await canAccessConversationAsync(user, socket.userId, conversation))) {
                     return socket.emit('error', { message: 'دسترسی به این مکالمه ندارید' });
                 }
 
-                const senderCheck = validateOutboundSender(user);
-                if (!senderCheck.ok) {
-                    return socket.emit('error', { message: senderCheck.error });
-                }
-
-                const dept = (user && user.department) || conversation.department || null;
-                await maybeSendEmployeeIntro(conversation, socket.userId, user, dept);
-                const waContent = applyStaffSignatureToOutboundText(user, trimmedContent);
-
-                const newMessage = await Message.create({
-                    conversationId: conversation.id,
-                    customerId: conversation.customerId,
-                    userId: socket.userId,
-                    direction: 'outgoing',
-                    content: trimmedContent,
-                    type: type || 'text',
-                    metadata: { sendSource: 'crm_panel' },
-                    timestamp: new Date()
-                });
-
-                const toPhone = getCustomerSendTarget(conversation.customer, conversation) || conversation.customer.phone;
-                const rabbitChannel = typeof getRabbitChannel === 'function' ? getRabbitChannel() : getRabbitChannel;
-                if (rabbitChannel && !isCloudApiConfigured()) {
-                    publishOutgoingMessage(rabbitChannel, {
-                        to: toPhone, message: waContent, media: media, conversationId: conversation.id
+                const headers = (socket.handshake && socket.handshake.headers) || {};
+                const result = await deliverOutboundConversationMessage({
+                    userId: socket.userId, user, protocol: 'https',
+                    get: name => headers[String(name).toLowerCase()] || '',
+                }, conversation, { content: trimmedContent, media: media || null, replyTo: replyTo || null });
+                if (result.error) {
+                    return socket.emit('error', {
+                        message: result.error, code: result.code || 'DELIVERY_FAILED',
+                        messageId: result.msg && result.msg.id,
+                        deliveryState: result.msg && result.msg.metadata && result.msg.metadata.deliveryState,
                     });
-                } else {
-                    sendWhatsAppMessage({ to: toPhone, message: waContent, media: media || null }, { timeout: 10000 }).catch(err => logger.error('Gateway send error:', err.message));
                 }
-
-                const now = new Date();
-                const meta = conversation.metadata && typeof conversation.metadata === 'object'
-                    ? { ...conversation.metadata }
-                    : {};
-                meta.lastActiveOutgoingUserId = String(socket.userId);
-                const upd = {
-                    lastMessageAt: now,
-                    lastOutgoingMessageAt: now,
-                    lastOutgoingIsAutoReply: false,
-                    unreadCount: 0,
-                    unansweredAlertSentAt: null,
-                    escalatedAt: null,
-                    metadata: meta,
-                };
-                if (!conversation.firstReplyAt) upd.firstReplyAt = now;
-                await conversation.update(upd);
-
-                // Emit only to users in this conversation's room, not all clients
-                io.to(`conversation_${conversation.id}`).emit('message_sent', { conversationId: conversation.id, message: newMessage });
-                if (conversation.departmentId) {
-                    const dRoom = departmentRoom(conversation.tenantId, conversation.departmentId);
-                    if (dRoom) {
-                        io.to(dRoom).emit('message_sent', { conversationId: conversation.id, message: newMessage });
-                    }
-                }
+                const sentConversation = result.conversationId === conversation.id
+                    ? conversation : await Conversation.findByPk(result.conversationId);
+                await emitNewMessageToAuthorized(io, sentConversation, {
+                    conversationId: result.conversationId, message: result.msg,
+                }, 'message_sent');
                 logger.info(`📤 Message sent by user ${socket.userId}`);
             } catch (error) {
                 logger.error('Send message error:', error);
