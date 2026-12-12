@@ -126,6 +126,24 @@ async function main() {
     assert.equal(successes.length, 20, 'One authorized event per connected user, not duplicate room events');
     assert.equal(successes[0].payload.message.status, 'sent'); assert.ok(successes[0].payload.message.whatsappId);
     assert.equal((await Conversation.findByPk(convs[1].id)).unreadCount, 0);
+    sendMode = 'success';
+    const updateConversation = Conversation.prototype.update;
+    Conversation.prototype.update = async function(values, options) {
+        if (values.lastOutgoingMessageAt) throw new Error('Synthetic derived update failure');
+        return updateConversation.call(this, values, options);
+    };
+    const errorsBeforeDerived = errors.length;
+    await send(0);
+    Conversation.prototype.update = updateConversation;
+    assert.equal(errors.length, errorsBeforeDerived, 'A derived inbox update cannot turn accepted delivery into failure');
+    const updateMessage = Message.prototype.update;
+    Message.prototype.update = async function(values, options) {
+        if (values.status === 'sent') throw new Error('Synthetic receipt persistence failure');
+        return updateMessage.call(this, values, options);
+    };
+    await send(0);
+    Message.prototype.update = updateMessage;
+    assert.equal(errors.at(-1).payload.code, 'DELIVERY_UNKNOWN', 'Provider acceptance plus a storage error is not safe to retry');
     const callsBefore = sendCalls;
     await User.update({ permissions: { conversations: false } }, { where: { id: users[0].id } });
     await send(0); assert.equal(sendCalls, callsBefore); assert.equal(errors.at(-1).payload.code, 'FORBIDDEN');

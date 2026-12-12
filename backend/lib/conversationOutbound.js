@@ -452,6 +452,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         }
     }
 
+    let providerAccepted = false;
     try {
         // خط «نام: 🎤» را به واتساپ نفرست. اگر خود ویس خطا بدهد فقط همین ایموجی برای مشتری می‌ماند.
         // فقط وقتی مسیر ارسال واقعاً Gateway است، ready را از قبل چک کن
@@ -507,6 +508,7 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
             error.code = 'DELIVERY_UNKNOWN';
             throw error;
         }
+        providerAccepted = true;
         const updateFields = { status: 'sent' };
         if (waId) updateFields.whatsappId = waId;
         updateFields.metadata = { ...(msg.metadata || {}), deliveryState: 'sent', waSerializedId: gwRes?.data?.serializedId || null,
@@ -546,8 +548,12 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
             } catch (_) {}
         }
     } catch (gwErr) {
-        if (require('./deliveryOutcome').isAmbiguousDeliveryError(gwErr)) {
-            await msg.update({ status: 'pending', metadata: { ...(msg.metadata || {}), deliveryState: 'unknown' } });
+        if (providerAccepted || require('./deliveryOutcome').isAmbiguousDeliveryError(gwErr)) {
+            try {
+                await msg.update({ status: 'pending', metadata: { ...(msg.metadata || {}), deliveryState: 'unknown' } });
+            } catch (_) {
+                require('../config/logger').warn('Could not persist uncertain delivery outcome', { messageId: msg.id });
+            }
             return {
                 msg, code: 'DELIVERY_UNKNOWN', status: DELIVERY_FAILED_STATUS,
                 error: 'نتیجهٔ ارسال هنوز مشخص نیست. برای جلوگیری از پیام تکراری دوباره ارسال نکنید؛ ابتدا وضعیت پیام را بررسی کنید.',
@@ -569,27 +575,31 @@ async function deliverOutboundConversationMessage(req, conversation, { content, 
         return { msg, error: 'پیام در پنل ذخیره شد اما به واتساپ ارسال نشد: ' + errMsg, status: DELIVERY_FAILED_STATUS };
     }
 
-    if (updateData.metadata) updateData.metadata = { ...(conversation.metadata || {}), lastActiveOutgoingUserId: String(req.userId) };
-    await conversation.update(updateData);
-    await logActivity({
-        userId: req.userId,
-        branchId: req.user.branchId || conversation.branchId,
-        departmentId: req.user.departmentId || conversation.departmentId,
-        action: 'message_sent',
-        entityType: 'message',
-        entityId: msg.id,
-        customerId: conversation.customerId,
-        summary: `پیام به مشتری ${conversation.customer.phone || conversation.customerId}`,
-        metadata: {
-            conversationId: conversation.id,
-            contentLength: (text || '').length,
-            hasMedia: !!hasMedia,
-            forwarded: !!(metadata && metadata.forwardedFrom),
-            forwardedTo: metadata && metadata.forwardedTo ? metadata.forwardedTo : undefined,
-            mediaType: hasMedia ? msgType : undefined,
-        },
-    });
-
+    try {
+        if (updateData.metadata) updateData.metadata = { ...(conversation.metadata || {}), lastActiveOutgoingUserId: String(req.userId) };
+        await conversation.update(updateData);
+        await logActivity({
+            userId: req.userId,
+            branchId: req.user.branchId || conversation.branchId,
+            departmentId: req.user.departmentId || conversation.departmentId,
+            action: 'message_sent',
+            entityType: 'message',
+            entityId: msg.id,
+            customerId: conversation.customerId,
+            summary: `پیام به مشتری ${conversation.customer.phone || conversation.customerId}`,
+            metadata: {
+                conversationId: conversation.id,
+                contentLength: (text || '').length,
+                hasMedia: !!hasMedia,
+                forwarded: !!(metadata && metadata.forwardedFrom),
+                forwardedTo: metadata && metadata.forwardedTo ? metadata.forwardedTo : undefined,
+                mediaType: hasMedia ? msgType : undefined,
+            },
+        });
+    } catch (_) {
+        // A derived inbox/audit update must not turn an accepted send into a retryable failure.
+        require('../config/logger').warn('Post-send conversation update failed', { messageId: msg.id });
+    }
     return { msg, conversationId: conversation.id };
 }
 
