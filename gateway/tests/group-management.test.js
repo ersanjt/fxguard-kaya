@@ -4,8 +4,24 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const os = require('node:os');
 const path = require('node:path');
+const vm = require('node:vm');
 const { randomUUID } = require('node:crypto');
 const { createGroupManagement, phone } = require('../src/groupManagement');
+test('real gateway registration reads the timestamped chat-cache envelope', async () => {
+    const source = await fs.readFile(path.join(__dirname, '../src/index.js'), 'utf8');
+    const match = source.match(/getContactName:\s*(\(id\)\s*=>[\s\S]*?),\r?\n\}\);/);
+    assert.ok(match, 'Exercise the actual registration callback without starting WhatsApp');
+    const lookup = (cache) => vm.runInNewContext('(' + match[1] + ')', { lastChatsCache: cache });
+    assert.equal(
+        lookup({ at: 123, chats: [{ id: '905000000001@c.us', name: 'QA contact' }] })(
+            '905000000001@c.us'
+        ),
+        'QA contact'
+    );
+    assert.equal(lookup({ at: 123, chats: [] })('missing'), '');
+    assert.equal(lookup({ at: 123, chats: null })('missing'), '');
+    assert.equal(lookup(null)('missing'), '');
+});
 const self = '905000000001@c.us',
     lid = '123456789001@lid',
     other = '905000000002@c.us',

@@ -2177,7 +2177,9 @@ require('./groupManagement').registerGroupManagement(app, {
     receiptDir: path.join(getWhatsAppSessionPath(), 'group-operation-receipts'),
     beginOperation: beginWaOps,
     endOperation: endWaOps,
-    getContactName: (id) => (lastChatsCache || []).find((c) => c.id === id)?.name || '',
+    getContactName: (id) =>
+        (Array.isArray(lastChatsCache?.chats) ? lastChatsCache.chats : []).find((c) => c.id === id)
+            ?.name || '',
 });
 
 // /api/status: بدون await Redis — همیشه سریع پاسخ بده؛ در صورت auth_failure پیام خطا برگردانده می‌شود
