@@ -97,7 +97,9 @@ function getDefaults(role) {
  * ادمین اصلی پنل (MAIN_ADMIN_EMAIL) و مالک (owner) همیشه دسترسی کامل دارند.
  */
 function getPermissions(user) {
-    const messageActions = require('./messageActionPermissions');
+    const actionPermissions = require('./messageActionPermissions');
+    const groups = require('./contactGroupPermissions');
+    const messageActions = { resolve: (u, p) => groups.resolve(u, actionPermissions.resolve(u, p)) };
     if (!user) return messageActions.resolve(null, getDefaults('agent'));
     if (isMainAdmin(user)) return messageActions.resolve(user, getDefaults('owner'));
     if (user.role === 'owner') return messageActions.resolve(user, getDefaults('owner'));
@@ -166,12 +168,12 @@ function canMutateUser(actor, target) {
     return canManageUsers(actor);
 }
 
-/** فقط مالک یا ادمین اصلی می‌توانند مشتری را (نرم) از دسترس خارج کنند — پیام‌ها هرگز پاک نمی‌شوند */
+/** حذف نرم با مجوز مستقل؛ پیام‌ها هرگز پاک نمی‌شوند. */
 function canDeleteCustomer(user) {
     if (!user) return false;
-    if (isMainAdmin(user)) return true;
-    return user.role === 'owner';
+    return canAccess(user, 'customers') && !!getPermissions(user).delete_customers;
 }
+function canCreateCustomer(user) { return !!user && canAccess(user, 'customers') && !!getPermissions(user).create_customers; }
 
 /** فقط مالک (بالاترین سطح دسترسی) می‌تواند کاربر را حذف کند */
 function canDeleteUser(user) {
@@ -266,6 +268,7 @@ module.exports = {
     canViewCustomerPhone,
     canBulkMessage,
     canDeleteCustomer,
+    canCreateCustomer,
     canDeleteUser,
     canManageConversations,
     canHardDeleteMessages,

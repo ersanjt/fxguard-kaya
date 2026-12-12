@@ -1112,7 +1112,7 @@ window.__I18N_EN = {
     whatsapp_connection_mode: 'Connection mode',
     whatsapp_mode_cloud_first: 'Cloud API first, Gateway fallback',
     wa_numbers_title: 'WhatsApp numbers & failover',
-    wa_numbers_hint: 'Create a standby slot now and fill the second Cloud number later. With failover on, failed sends on primary retry on standby.',
+    wa_numbers_hint: 'A display number alone does not create a connection. Each line needs its own valid connection. Removing a standby line archives it and preserves history. Adding numbers does not guarantee protection from blocking.',
     wa_numbers_failover: 'Multi-number failover enabled',
     wa_numbers_add_standby: 'Add standby slot',
     wa_numbers_standby_form: 'Configure standby number',

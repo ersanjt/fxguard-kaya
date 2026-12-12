@@ -5988,6 +5988,11 @@
             }
         }
         /* ========== Kaya CRM chunk-03 | مکالمات، مشتریان، setupGlobalEventHandlers | docs/CODEBASE-MAP.md ========== */
+        if (window.KayaGroupManagement) window.KayaGroupManagement.configure({
+            api: apiFetch, lang: function() { return LANG; }, user: function() { return currentUser; },
+            conversation: function() { return currentConvId; }, isGroup: function() { return currentConvIsGroup; }, toast: toast,
+            refreshUser: async function() { const r = await apiFetch('/api/auth/me'); if (r.ok) currentUser = r.data; await loadUsers(); }
+        });
         if (window.KayaMessageActions) window.KayaMessageActions.configure({
             api: apiFetch, lang: function() { return LANG; }, conversation: function() { return currentConvId; },
             reload: loadMessages, toast: toast, refreshUser: async function() {
@@ -7059,6 +7064,7 @@
         let _loadConversationsSeq = 0;
         let _convListRateLimitedUntil = 0;
         async function loadConversations(appendMode) {
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
             const list = document.getElementById('convList');
             const statsEl = document.getElementById('convStats');
             ensureMobileWaSender(false);
@@ -7538,6 +7544,7 @@
             persistLastConv(id, name, phone, profilePic, isGroup, customerId);
             currentConvDetail = null;
             currentConvIsGroup = !!isGroup;
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
             var visiblePhone = customerUiPhone({ phone: phone });
             if (!currentConvIsGroup && name && window.CRM && CRM.Utils && CRM.Utils.looksLikePhone && CRM.Utils.looksLikePhone(name) && !canViewCustomerPhoneUi()) {
                 name = t('customer');
@@ -11106,6 +11113,7 @@
         let customerModalSelectedTags = [];
         let allTagsCache = [];
         function openCustomerModal(customerId) {
+            if (!customerId && currentUser?.permissions?.create_customers !== true) { toast(LANG === 'fa' ? 'دسترسی افزودن مخاطب فعال نیست' : 'Adding contacts is not permitted', true); return; }
             const modal = document.getElementById('customerModal');
             if (!modal) return;
             modal.style.display = 'flex';
@@ -11327,7 +11335,7 @@
         }
         function closeCustomerModal() { const m = document.getElementById('customerModal'); if (m) m.style.display = 'none'; }
         async function deleteCustomer(custId, displayName) {
-            if (!currentUser || !currentUser.canDeleteCustomer) { toast(LANG === 'fa' ? 'فقط مالک یا ادمین اصلی می‌تواند مشتری را از دسترس خارج کند' : 'Only owner/main admin can remove customers', true); return; }
+            if (!currentUser || !currentUser.canDeleteCustomer) { toast(LANG === 'fa' ? 'دسترسی حذف مخاطب فعال نیست' : 'Removing contacts is not permitted', true); return; }
             const name = displayName
                 || (currentCustomerData && currentCustomerData.id === custId
                     ? (typeof customerUiName === 'function' ? customerUiName(currentCustomerData) : currentCustomerData.name)
@@ -14284,6 +14292,7 @@
                 html += '</div></div>';
             });
             if (window.KayaMessageActions) html += window.KayaMessageActions.renderPermissions(u, currentUser);
+            if (window.KayaGroupManagement) html += window.KayaGroupManagement.renderPermissions(u, currentUser);
             document.getElementById('userEditPerms').innerHTML = html;
             const btnDel = document.getElementById('btnUserDelete');
             if (btnDel) btnDel.style.display = (!isProtected && currentUser && currentUser.canDeleteUser && u.id !== (currentUser && currentUser.id)) ? '' : 'none';
@@ -16595,7 +16604,7 @@
                 html += '<div class="wa-number-main"><div class="wa-number-title">' + escapeHtml(n.label || n.slotKey) + roleBadge + statusBadge + '</div>';
                 html += '<div class="wa-number-meta">' + escapeHtml(metaParts.join(' · ')) + '</div></div>';
                 html += '<div class="wa-number-actions">';
-                if (n.role !== 'primary') {
+                if (n.role !== 'primary' && currentUser?.permissions?.manage_whatsapp_numbers === true) {
                     html += '<button type="button" class="btn-secondary btn-sm" data-wa-num-edit="' + escapeHtml(n.id) + '">' + escapeHtml(t('wa_numbers_edit')) + '</button>';
                     html += '<button type="button" class="btn-secondary btn-sm" data-wa-num-del="' + escapeHtml(n.id) + '">' + escapeHtml(t('wa_numbers_delete')) + '</button>';
                 }
@@ -16686,7 +16695,7 @@
                     if (delBtn) {
                         var delId = delBtn.getAttribute('data-wa-num-del');
                         if (!delId) return;
-                        if (!confirm(LANG === 'fa' ? 'اسلات پشتیبان حذف شود؟' : 'Delete standby slot?')) return;
+                        if (!confirm(LANG === 'fa' ? 'این شماره پشتیبان غیرفعال و بایگانی شود؟ پیام‌ها و سوابق قبلی حفظ می‌شوند.' : 'Disable and archive this standby number? Existing messages and history will be kept.')) return;
                         var res = await apiFetch('/api/whatsapp/numbers/' + encodeURIComponent(delId), { method: 'DELETE' });
                         if (res.ok) { toast(t('done_msg')); loadWhatsappNumbers(); }
                         else toast((res.data && res.data.error) || t('err_generic'), true);
@@ -19359,6 +19368,7 @@
 
         /** مقداردهی بعد از تأیید /api/auth/me — ناو، تنظیمات، رویدادها، سوکت، نرخ، حضور، TOTP. قابل استخراج به ماژول auth. */
         async function runAfterAuthReady() {
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
             // Run each init step in isolation. Previously these were called in a
             // bare sequence, so if any one threw (e.g. for a specific account or
             // role) every later step was skipped — which left the header/menu

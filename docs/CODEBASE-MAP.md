@@ -40,6 +40,8 @@
 
 ## ۲. قانون طلایی: منبع ↔ خروجی (داشبورد)
 
+مدیریت مخاطبان، شماره‌های متصل و گروه‌ها: `docs/CONTACTS-AND-GROUPS.md`؛ مجوزها `backend/lib/contactGroupPermissions.js`، گروه‌ها `backend/services/whatsappGroups.js` و `gateway/src/groupManagement.js`، رابط `backend/public/js/modules/whatsapp-group-management.js`.
+
 | می‌خواهی عوض کنی… | **منبع (ویرایش)** | **خروجی (دست نزن)** | بعد از ویرایش |
 |-------------------|-------------------|---------------------|---------------|
 | اپ کارکنان iOS/اندروید | `ios-app/` · `android-app/` · `mobile-shared/` | — | `docs/MOBILE-APP.md` |

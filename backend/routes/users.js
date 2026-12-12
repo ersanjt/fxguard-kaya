@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const usersController = require('../controllers/users.controller');
 router.use(require('./messageActionPermissions'));
+router.use(require('./contactGroupPermissions'));
 
 router.get('/', usersController.list);
 router.get('/me', usersController.me);

@@ -300,6 +300,7 @@ router.get('/:id/timeline', async (req, res, next) => {
 
 router.post('/', async (req, res, next) => {
     try {
+        if (!require('../lib/permissions').canCreateCustomer(req.user)) return res.status(403).json({ error: 'دسترسی افزودن مخاطب ندارید' });
         if (!req.canAccess('customers')) return res.status(403).json({ error: 'دسترسی به بخش مشتریان ندارید' });
         const { name, phone, email, notes, status, customFields, source, profilePic, tagIds,
             birthDate, nationalId, nationality, gender, occupation, companyName,
@@ -354,7 +355,11 @@ router.post('/', async (req, res, next) => {
             telegram: telegram || null,
             website: website || null,
         };
-        const customer = await Customer.create(customerData);
+        const customer = await sequelize.transaction(async transaction => {
+            const row = await Customer.create(customerData, { transaction });
+            await ActivityLog.create({ userId: req.userId, action: 'customer_created', entityType: 'customer', entityId: row.id, summary: 'افزودن مخاطب' }, { transaction });
+            return row;
+        });
         if (customerData.profilePic && String(customerData.profilePic).trim()) {
             try {
                 const persisted = await persistRemoteAvatarIfNeeded(customer.id, String(customerData.profilePic).trim());
@@ -466,7 +471,7 @@ router.post('/bulk-delete', async (req, res, next) => {
         if (!req.canAccess('customers')) return res.status(403).json({ error: 'دسترسی به بخش مشتریان ندارید' });
         if (!req.canDeleteCustomer()) {
             return res.status(403).json({
-                error: 'فقط مالک مجموعه یا ادمین اصلی می‌تواند مشتری را از دسترس خارج کند',
+                error: 'دسترسی حذف مخاطب برای این حساب فعال نیست',
             });
         }
         const rawIds = Array.isArray(req.body && req.body.customerIds) ? req.body.customerIds : [];

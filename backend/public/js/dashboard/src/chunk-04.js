@@ -406,6 +406,7 @@
         let customerModalSelectedTags = [];
         let allTagsCache = [];
         function openCustomerModal(customerId) {
+            if (!customerId && currentUser?.permissions?.create_customers !== true) { toast(LANG === 'fa' ? 'دسترسی افزودن مخاطب فعال نیست' : 'Adding contacts is not permitted', true); return; }
             const modal = document.getElementById('customerModal');
             if (!modal) return;
             modal.style.display = 'flex';
@@ -627,7 +628,7 @@
         }
         function closeCustomerModal() { const m = document.getElementById('customerModal'); if (m) m.style.display = 'none'; }
         async function deleteCustomer(custId, displayName) {
-            if (!currentUser || !currentUser.canDeleteCustomer) { toast(LANG === 'fa' ? 'فقط مالک یا ادمین اصلی می‌تواند مشتری را از دسترس خارج کند' : 'Only owner/main admin can remove customers', true); return; }
+            if (!currentUser || !currentUser.canDeleteCustomer) { toast(LANG === 'fa' ? 'دسترسی حذف مخاطب فعال نیست' : 'Removing contacts is not permitted', true); return; }
             const name = displayName
                 || (currentCustomerData && currentCustomerData.id === custId
                     ? (typeof customerUiName === 'function' ? customerUiName(currentCustomerData) : currentCustomerData.name)

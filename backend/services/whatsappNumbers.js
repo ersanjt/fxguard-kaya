@@ -260,7 +260,7 @@ async function listNumbers() {
         if (/no such table|does not exist/i.test(String(e.message || ''))) return [];
         throw e;
     }
-    const list = rows.map((r) => assessReady(sanitizeNumberRow(r), baseCfg));
+    const list = rows.filter(r => !r.metadata?.retiredAt).map((r) => assessReady(sanitizeNumberRow(r), baseCfg));
     let failoverEnabled = true;
     try {
         const conn = await loadOwnConnection();
@@ -288,7 +288,7 @@ function nextStandbySlotKey(existingKeys) {
 
 async function createStandbyNumber(body = {}) {
     await ensurePrimaryNumber();
-    const all = await WhatsappNumber.findAll({ where: ownWhere(), attributes: ['slotKey', 'role'] });
+    const all = (await WhatsappNumber.findAll({ where: ownWhere(), attributes: ['slotKey', 'role', 'metadata'] })).filter(r => !r.metadata?.retiredAt);
     const standbyCount = all.filter((r) => r.role === 'standby').length;
     if (standbyCount >= MAX_STANDBY) {
         const err = new Error(`حداکثر ${MAX_STANDBY} شماره پشتیبان مجاز است`);
@@ -330,7 +330,7 @@ async function createStandbyNumber(body = {}) {
 
 async function updateNumber(id, body = {}) {
     const row = await WhatsappNumber.findOne({ where: ownWhere({ id }) });
-    if (!row) {
+    if (!row || row.metadata?.retiredAt) {
         const err = new Error('شماره یافت نشد');
         err.status = 404;
         throw err;
@@ -399,7 +399,8 @@ async function deleteNumber(id) {
         err.status = 400;
         throw err;
     }
-    await row.destroy();
+    // Keep the source identity referenced by historical messages; never reuse its slot.
+    await row.update({ enabled: false, slotKey: 'retired-' + row.id.replace(/-/g, '').slice(0, 24), metadata: { ...(row.metadata || {}), retiredAt: row.metadata?.retiredAt || new Date().toISOString() } });
     invalidateNumbersCache();
     return { ok: true };
 }

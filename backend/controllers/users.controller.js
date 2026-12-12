@@ -286,7 +286,7 @@ async function create(req, res, next) {
             return res.status(403).json({ error: 'فقط مدیر مجموعه یا کسی که دسترسی مدیریت کاربران دارد می‌تواند کاربر جدید بسازد' });
         }
         const { name, username, email, password, role, departmentId, branchId, permissions, skillsKeywords, position, whatsappSenderName, whatsappHonorific, phone } = req.body;
-        const actionGrantError = require('../lib/messageActionPermissions').validateChanges(req.user, permissions);
+        const actionGrantError = require('../lib/messageActionPermissions').validateChanges(req.user, permissions) || require('../lib/contactGroupPermissions').validateChanges(req.user, permissions);
         if (actionGrantError) return res.status(actionGrantError.status).json({ error: actionGrantError.error });
         if (!name || !email || !password) {
             return res.status(400).json({ error: 'نام، ایمیل و رمز الزامی است' });
@@ -397,7 +397,7 @@ async function update(req, res, next) {
             return res.status(403).json({ error: 'اجازهٔ ویرایش این کاربر را ندارید' });
         }
         const { name, username, email, role, departmentId, branchId, isActive, permissions, position, whatsappSenderName, whatsappHonorific, phone } = req.body;
-        const actionGrantError = require('../lib/messageActionPermissions').validateChanges(req.user, permissions);
+        const actionGrantError = require('../lib/messageActionPermissions').validateChanges(req.user, permissions) || require('../lib/contactGroupPermissions').validateChanges(req.user, permissions);
         if (actionGrantError) return res.status(actionGrantError.status).json({ error: actionGrantError.error });
         const beforeNames = await resolveNames(user.departmentId, user.branchId);
         const beforeSnap = snapshotUser(user, beforeNames);

@@ -2171,6 +2171,16 @@ require('./messageActions').registerMessageActions(app, {
     resolveChatId: resolveOutboundChatId,
     receiptDir: path.join(getWhatsAppSessionPath(), 'message-action-receipts'),
 });
+require('./groupManagement').registerGroupManagement(app, {
+    getClient: () => client,
+    isReady: isWhatsAppUsable,
+    receiptDir: path.join(getWhatsAppSessionPath(), 'group-operation-receipts'),
+    beginOperation: beginWaOps,
+    endOperation: endWaOps,
+    getContactName: (id) =>
+        (Array.isArray(lastChatsCache?.chats) ? lastChatsCache.chats : []).find((c) => c.id === id)
+            ?.name || '',
+});
 
 // /api/status: بدون await Redis — همیشه سریع پاسخ بده؛ در صورت auth_failure پیام خطا برگردانده می‌شود
 app.get('/api/status', async (req, res) => {

@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="KAYA">
     <link rel="manifest" href="/manifest.json">
     <meta name="description" content="پورتال کارکنان کایا — ورود از سراسر دنیا، مدیریت مکالمات واتساپ و نظارت">
-    <meta name="crm-build" content="e11c722646ff">
+    <meta name="crm-build" content="9bdf6b8d44c1">
     <title>پورتال کارکنان کایا | KAYA</title>
     <link rel="icon" id="favicon" type="image/png" href="/brand/kaya-favicon-32.png?v=2">
     <link rel="apple-touch-icon" id="appleTouchIcon" href="/brand/kaya-apple-touch.png?v=2">
@@ -20,8 +20,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="/css/dashboard.css?v=e11c722646ff">
-    <script src="/js/modules/dashboard-login-bootstrap.js?v=e11c722646ff" charset="utf-8"></script>
+    <link rel="stylesheet" href="/css/dashboard.css?v=9bdf6b8d44c1">
+    <script src="/js/modules/dashboard-login-bootstrap.js?v=9bdf6b8d44c1" charset="utf-8"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -449,6 +449,7 @@
                                 <span class="conv-list-count" id="convListCount"></span>
                             </div>
                             <div class="conv-controls-header-actions">
+                                <button type="button" class="btn-secondary" id="btnCreateWaGroup" hidden>ساخت گروه</button>
                                 <button type="button" class="conv-sync-groups-btn" id="btnSyncGroups" data-i18n-title="conv_sync_groups" title="همگام‌سازی همه چت‌ها و گروه‌های واتساپ" aria-label="همگام‌سازی چت‌ها و گروه‌ها">
                                     <span class="conv-sync-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg></span>
                                     <span class="conv-sync-text" data-i18n="conv_sync_groups">همگام‌سازی چت‌ها و گروه‌ها</span>
@@ -546,6 +547,7 @@
                             <button type="button" class="chat-header-summary" id="chatHeaderSummary" hidden aria-live="polite" aria-controls="convMgmtPanel" aria-expanded="false" data-i18n-aria-label="conv_mgmt_panel_title" aria-label="مدیریت مکالمه"></button>
                         </div>
                         <div class="chat-messages" id="chatMessages"></div>
+                        <button type="button" class="btn-secondary" id="btnManageWaGroup" hidden>اعضای گروه</button>
                         <div id="chatReplyPreview" class="chat-reply-preview" style="display:none;">
                             <span class="chat-reply-label" data-i18n="replying_to">پاسخ به:</span>
                             <span id="chatReplyText" class="chat-reply-text"></span>
@@ -4845,11 +4847,11 @@
         </div>
     </div>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/modules/constants.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/modules/utils.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/modules/api-client.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/modules/clinic-ui.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/i18n-fa.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/modules/constants.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/modules/utils.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/modules/api-client.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/modules/clinic-ui.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/i18n-fa.js?v=9bdf6b8d44c1" charset="utf-8"></script>
     <div id="onboardingTourModal" class="modal-overlay onboarding-tour-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="onboardingTourTitle">
         <div class="modal-box onboarding-tour-box" dir="auto">
             <div class="onboarding-tour-header">
@@ -4876,12 +4878,13 @@
         </div>
     </div>
 
-    <script src="/js/i18n-en.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/i18n-tr.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/i18n-engine.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/modules/dashboard-i18n.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/modules/whatsapp-message-actions.js?v=e11c722646ff" charset="utf-8"></script>
-    <script src="/js/dashboard.js?v=e11c722646ff" charset="utf-8"></script>
+    <script src="/js/i18n-en.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/i18n-tr.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/i18n-engine.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/modules/dashboard-i18n.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/modules/whatsapp-message-actions.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/modules/whatsapp-group-management.js?v=9bdf6b8d44c1" charset="utf-8"></script>
+    <script src="/js/dashboard.js?v=9bdf6b8d44c1" charset="utf-8"></script>
     <script>
     (function () {
         if (typeof window.showPage === 'function') return;

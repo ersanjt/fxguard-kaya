@@ -230,10 +230,8 @@ router.get('/connection', async (req, res, next) => {
 
 router.put('/connection', async (req, res, next) => {
     try {
+        if (!await requireWhatsappAdmin(req, res)) return;
         if (!req.canAccess('whatsapp')) return res.status(403).json({ error: 'دسترسی به بخش واتساپ ندارید' });
-        if (req.user.role !== 'admin' && req.user.role !== 'owner') {
-            return res.status(403).json({ error: 'فقط ادمین یا مالک می‌تواند تنظیمات اتصال را تغییر دهد' });
-        }
         const body = req.body || {};
         const panelKey = getPanelSettingsKey();
         if (!panelKey) return res.status(400).json({ error: 'سازمان پنل مشخص نیست' });
@@ -339,10 +337,8 @@ router.get('/embedded-signup/config', async (req, res, next) => {
  */
 router.post('/embedded-signup/complete', async (req, res, next) => {
     try {
+        if (!await requireWhatsappAdmin(req, res)) return;
         if (!req.canAccess('whatsapp')) return res.status(403).json({ error: 'دسترسی به بخش واتساپ ندارید' });
-        if (req.user.role !== 'admin' && req.user.role !== 'owner') {
-            return res.status(403).json({ error: 'فقط ادمین یا مالک می‌تواند واتساپ را با Meta وصل کند' });
-        }
         const panelKey = getPanelSettingsKey();
         if (!panelKey) return res.status(400).json({ error: 'سازمان پنل مشخص نیست' });
 
@@ -416,13 +412,14 @@ router.post('/embedded-signup/complete', async (req, res, next) => {
     }
 });
 
-function requireWhatsappAdmin(req, res) {
+async function requireWhatsappAdmin(req, res) {
     if (!req.canAccess('whatsapp')) {
         res.status(403).json({ error: 'دسترسی به بخش واتساپ ندارید' });
         return false;
     }
-    if (req.user.role !== 'admin' && req.user.role !== 'owner') {
-        res.status(403).json({ error: 'فقط ادمین یا مالک می‌تواند شماره‌های واتساپ را مدیریت کند' });
+    const actor = await require('../models').User.findByPk(req.userId);
+    if (!actor || !require('../lib/tenantContext').sameTenant(actor.tenantId, req.user.tenantId) || !require('../lib/permissions').getPermissions(actor).manage_whatsapp_numbers) {
+        res.status(403).json({ error: 'دسترسی مدیریت شماره‌های متصل فعال نیست' });
         return false;
     }
     return true;
@@ -446,7 +443,7 @@ router.get('/numbers', async (req, res, next) => {
 /** افزودن اسلات پشتیبان (حتی بدون اعتبارنامه — برای آماده‌سازی) */
 router.post('/numbers', async (req, res, next) => {
     try {
-        if (!requireWhatsappAdmin(req, res)) return;
+        if (!await requireWhatsappAdmin(req, res)) return;
         const numbersSvc = require('../services/whatsappNumbers');
         const created = await numbersSvc.createStandbyNumber(req.body || {});
         res.status(201).json(created);
@@ -458,7 +455,7 @@ router.post('/numbers', async (req, res, next) => {
 
 router.put('/numbers/failover', async (req, res, next) => {
     try {
-        if (!requireWhatsappAdmin(req, res)) return;
+        if (!await requireWhatsappAdmin(req, res)) return;
         const numbersSvc = require('../services/whatsappNumbers');
         const enabled = !!(req.body && req.body.enabled);
         const failoverEnabled = await numbersSvc.setFailoverEnabled(enabled);
@@ -470,7 +467,7 @@ router.put('/numbers/failover', async (req, res, next) => {
 
 router.put('/numbers/:id', async (req, res, next) => {
     try {
-        if (!requireWhatsappAdmin(req, res)) return;
+        if (!await requireWhatsappAdmin(req, res)) return;
         if (!isValidUUID(req.params.id)) return res.status(400).json({ error: 'شناسه نامعتبر' });
         const numbersSvc = require('../services/whatsappNumbers');
         const updated = await numbersSvc.updateNumber(req.params.id, req.body || {});
@@ -483,7 +480,7 @@ router.put('/numbers/:id', async (req, res, next) => {
 
 router.delete('/numbers/:id', async (req, res, next) => {
     try {
-        if (!requireWhatsappAdmin(req, res)) return;
+        if (!await requireWhatsappAdmin(req, res)) return;
         if (!isValidUUID(req.params.id)) return res.status(400).json({ error: 'شناسه نامعتبر' });
         const numbersSvc = require('../services/whatsappNumbers');
         const result = await numbersSvc.deleteNumber(req.params.id);

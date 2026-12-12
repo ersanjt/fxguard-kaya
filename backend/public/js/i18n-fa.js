@@ -1144,7 +1144,7 @@ window.__I18N_FA = {
     whatsapp_connection_mode: 'حالت اتصال',
     whatsapp_mode_cloud_first: 'Cloud API در اولویت، Gateway پشتیبان',
     wa_numbers_title: 'شماره‌های واتساپ و Failover',
-    wa_numbers_hint: 'برای کاهش ریسک بلاک، یک اسلات پشتیبان بسازید و بعداً شماره/Cloud دوم را پر کنید. با Failover، اگر ارسال از اصلی شکست بخورد به پشتیبان می‌رود.',
+    wa_numbers_hint: 'شمارهٔ نمایشی به‌تنهایی اتصال ایجاد نمی‌کند؛ هر خط باید اتصال معتبر خودش را داشته باشد. حذف خط پشتیبان، آن را با حفظ سوابق بایگانی می‌کند. افزودن شماره تضمینی برای جلوگیری از مسدودی نیست.',
     wa_numbers_failover: 'Failover چندشماره فعال',
     wa_numbers_add_standby: 'افزودن اسلات پشتیبان',
     wa_numbers_standby_form: 'پیکربندی شماره پشتیبان',

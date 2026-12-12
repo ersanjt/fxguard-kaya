@@ -4,10 +4,14 @@
  */
 const express = require('express');
 const router = express.Router();
+router.use((req, res, next) => {
+    if (!require('../lib/permissions').canCreateCustomer(req.user)) return res.status(403).json({ error: 'دسترسی افزودن مخاطب ندارید' });
+    next();
+});
 const multer = require('multer');
 const fs = require('fs');
 const ExcelJS = require('exceljs');
-const { Customer } = require('../models');
+const { Customer, ActivityLog, sequelize } = require('../models');
 const { getAccessibleCustomerIds } = require('../lib/customerAccess');
 const { normalizePhone } = require('../lib/phoneUtils');
 const { logActivity } = require('../services/activityLog');
@@ -90,12 +94,15 @@ router.post('/import', async (req, res, next) => {
                 });
                 updated++;
             } else {
-                await Customer.create({
+                await sequelize.transaction(async transaction => {
+                    const contact = await Customer.create({
                     phone,
                     name: r.name || 'مشتری',
                     email: r.email || null,
                     status: 'active',
-                    source: 'import'
+                    source: 'manual'
+                    }, { transaction });
+                    await ActivityLog.create({ userId: req.userId, action: 'customer_created', entityType: 'customer', entityId: contact.id, summary: 'ورود مخاطب از فایل' }, { transaction });
                 });
                 created++;
             }
