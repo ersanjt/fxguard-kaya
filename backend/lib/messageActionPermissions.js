@@ -23,7 +23,7 @@ function validateChanges(actor, permissions) {
 }
 function sanitizeOutboundMetadata(metadata) {
     const safe = metadata && typeof metadata === 'object' ? { ...metadata } : {};
-    for (const key of ['waMutation', 'waRevokedForEveryone', 'waEditedAt', 'waEditedBy', 'waSerializedId', 'waNumberId', 'customerWaText', 'replyTo']) delete safe[key];
+    for (const key of ['waMutation', 'waRevokedForEveryone', 'waEditedAt', 'waEditedBy', 'waSerializedId', 'waNumberId', 'customerWaText', 'replyTo', 'deliveryState']) delete safe[key];
     return safe;
 }
 module.exports = { KEYS, canGrant, resolve, validateChanges, sanitizeOutboundMetadata };

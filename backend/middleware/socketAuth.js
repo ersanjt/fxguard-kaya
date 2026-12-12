@@ -89,6 +89,8 @@ module.exports = async (socket, next) => {
                 socket.departmentId = user.departmentId;
                 socket.userRole = user.role;
                 socket.user = user;
+                socket.authTokenVersion = Number(decoded.tv) || 0;
+                socket.authExpiresAt = decoded.exp ? Number(decoded.exp) * 1000 : null;
                 socket.tenantId = user.tenantId || (tenant && tenant.id) || null;
                 socket.tenant = tenant && !tenant.missing ? tenant : null;
                 return next();

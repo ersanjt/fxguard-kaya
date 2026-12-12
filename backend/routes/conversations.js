@@ -1091,7 +1091,10 @@ router.get('/:id/messages', async (req, res, next) => {
                 .json({ error: 'فقط مالک، ادمین و مدیر می‌توانند مکالمات آرشیو شده را ببینند' });
         }
         // pagination: پیش‌فرض آخرین ۱۰۰ پیام، با before برای بارگذاری پیام‌های قدیمی‌تر
-        const pageLimit = Math.min(parseInt(req.query.limit) || 100, 200);
+        const pageLimit = req.query.limit === undefined ? 100 : Number(req.query.limit);
+        if (!Number.isInteger(pageLimit) || pageLimit < 1 || pageLimit > 200) {
+            return res.status(400).json({ error: 'تعداد پیام باید عدد صحیح بین ۱ تا ۲۰۰ باشد' });
+        }
         const beforeId = req.query.before || null;
         const msgWhere = { conversationId: req.params.id };
         if (beforeId) {
@@ -1135,7 +1138,7 @@ router.get('/:id/messages', async (req, res, next) => {
                     required: false,
                 },
             ],
-            order: [['timestamp', 'DESC']],
+            order: [['timestamp', 'DESC'], ['id', 'DESC']],
             limit: pageLimit,
         });
         // برگشت به ترتیب صعودی برای نمایش صحیح در UI
@@ -1151,17 +1154,8 @@ router.get('/:id/messages', async (req, res, next) => {
             );
             if (needResolve) {
                 try {
-                    const { gatewayGet } = require('../lib/gatewayClient');
                     const groupId = String(conversation.customer.phone).trim();
-                    const gwRes = await gatewayGet(
-                        '/api/chats/groups/' + encodeURIComponent(groupId) + '/participants',
-                        { timeout: 10000 }
-                    );
-                    const participants = gwRes?.data?.participants || [];
-                    const idToName = {};
-                    for (const p of participants) {
-                        if (p.name && p.id) idToName[String(p.id)] = p.name;
-                    }
+                    const idToName = require('../lib/groupParticipantNames').getCachedGroupParticipantNames(groupId);
                     for (const m of messages) {
                         if (
                             m.direction === 'incoming' &&
