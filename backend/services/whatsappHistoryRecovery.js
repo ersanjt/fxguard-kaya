@@ -45,8 +45,10 @@ function planRecovery(snapshot, bundle, { tenantId, now = Date.now() }) {
         if (!chat.complete) { actions.incompleteChats.push(chat.id); continue; }
         const isGroup = /@g\.us$/.test(chat.id);
         const isLid = /@lid$/.test(chat.id);
+        if (!Array.isArray(chat.rows)) throw new Error('INVALID_HISTORY_ROWS');
+        if (!chat.rows.length) continue;
         const verifiedPhone = /^[1-9]\d{7,14}$/.test(chat.phone || '') ? chat.phone : '';
-        const matches = customers.filter(c => {
+        let matches = customers.filter(c => {
             const cf = object(c.customFields);
             if (c.phone === chat.id || cf.whatsappLid === chat.id) return true;
             if (isGroup) return !!cf.isGroup && String(c.phone) === chat.id.replace(/@g\.us$/, '');
@@ -60,6 +62,12 @@ function planRecovery(snapshot, bundle, { tenantId, now = Date.now() }) {
             const c = customers.find(c => c.id === conv.customerId);
             if (c && !matches.some(m => m.id === c.id)) matches.push(c);
         }
+        // A recorded full JID/LID is an exact identity anchor. A legacy number
+        // without the JID suffix may also match, but must not override that
+        // unique anchor. Conflicting recorded anchors still block recovery.
+        const anchored = matches.filter(c => c.phone === chat.id || object(c.customFields).whatsappLid === chat.id ||
+            conversations.some(v => v.customerId === c.id && object(v.metadata).whatsappLid === chat.id));
+        if (anchored.length === 1) matches = anchored;
         if (matches.length > 1) { actions.blocked.push({ chatId: chat.id, reason: 'AMBIGUOUS_CUSTOMER' }); continue; }
         let customer = matches[0];
         let newCustomer = false;

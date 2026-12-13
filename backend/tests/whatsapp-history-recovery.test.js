@@ -54,6 +54,30 @@ async function main() {
         assert.equal(await models.Message.count(), beforeCount);
         assert.equal(await models.Customer.count(), customersBefore);
         assert.equal(await models.Conversation.count(), conversationsBefore);
+        const groupId = '120363000000000001@g.us';
+        const legacyGroup = await models.Customer.create({ phone: groupId.replace('@g.us', ''), name: 'KEEP legacy group', customFields: { isGroup: true } });
+        const exactGroup = await models.Customer.create({ phone: groupId, name: 'KEEP exact group', customFields: { isGroup: true } });
+        await models.Conversation.create({ customerId: legacyGroup.id, status: 'open' });
+        const exactConv = await models.Conversation.create({ customerId: exactGroup.id, status: 'open' });
+        const groupHistory = structuredClone(bundle);
+        groupHistory.chats[0].id = groupId;
+        groupHistory.chats[0].rows[0].chatId = groupId;
+        groupHistory.chats[0].rows[0].id = 'exact-group-anchor-001';
+        const groupSnapshot = await snapshotModels(models);
+        const exactPlan = planRecovery(groupSnapshot, groupHistory, { tenantId: null });
+        assert.equal(exactPlan.blocked.length, 0);
+        assert.equal(exactPlan.messages[0].customerId, exactGroup.id);
+        assert.equal(exactPlan.messages[0].conversationId, exactConv.id);
+        const conflictSnapshot = structuredClone(groupSnapshot);
+        conflictSnapshot.customers.find(v => v.id === legacyGroup.id).customFields = { isGroup: true, whatsappLid: groupId };
+        assert.equal(planRecovery(conflictSnapshot, groupHistory, { tenantId: null }).blocked[0].reason, 'AMBIGUOUS_CUSTOMER');
+        const emptyHistory = structuredClone(groupHistory); emptyHistory.chats[0].rows = [];
+        assert.equal(planRecovery(conflictSnapshot, emptyHistory, { tenantId: null }).blocked.length, 0, 'Empty history cannot require a customer reassignment');
+        assert.equal((await applyRecovery(models, groupHistory, { tenantId: null, writersStopped: true })).inserted, 1);
+        assert.equal((await applyRecovery(models, groupHistory, { tenantId: null, writersStopped: true })).inserted, 0);
+        assert.equal((await legacyGroup.reload()).name, 'KEEP legacy group');
+        assert.equal((await exactGroup.reload()).name, 'KEEP exact group');
+        assert.equal(updates, 0);
         console.log('History recovery: read-only preview, historical bounds, insert-only/idempotent apply, tenant isolation, no previous row updates and fail-closed media/coverage passed.');
     } finally { await sequelize.close(); }
 }
