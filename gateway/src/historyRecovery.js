@@ -124,6 +124,7 @@ async function readHistoryPage(client, range) {
                     ? {
                           type,
                           mediaKey: key64(m.mediaKey || md.mediaKey),
+                          filehash: key64(m.filehash || md.filehash),
                           directPath: m.directPath || md.directPath || '',
                           url:
                               m.deprecatedMms3Url ||

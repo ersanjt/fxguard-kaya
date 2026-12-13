@@ -30,6 +30,10 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run test:all
+      - name: Check recovery operator syntax
+        run: python3 -m py_compile scripts/whatsapp-history-operator.py
+      - name: Verify recovery preservation checks offline
+        run: python3 tests/whatsapp-history-operator.test.py
       # همهٔ artifactهای legacy را بدون بازنویسی working tree بررسی می‌کند.
       - name: Verify dashboard bundle matches chunks
         run: npm run verify:dashboard

@@ -49,3 +49,15 @@ the insert-only importer.
 Sources: `gateway/src/historyRecovery.js`,
 `backend/services/whatsappHistoryRecovery.js`,
 `backend/scripts/recover-whatsapp-history.js`.
+
+The optional `backend/scripts/whatsapp-history-operator.py` automates these stages
+with a private manifest containing explicit runtime paths, container names,
+commit/blob hashes and historical bounds. Run `prepare`, then `publish` only
+after CI succeeds, followed by `export`, `media`, `rehearse` and `apply`.
+It never discovers or changes standby systems. Publication rolls back source
+on readiness failure. Application requires a successful isolated rehearsal,
+verified media, a durable incoming buffer, a stopped backend writer, and a fresh
+backup. The backend is restarted in a `finally` block. Missing media hashes or
+incomplete chat coverage block application. All exports and logs are private;
+publish only aggregate counts. Do not reuse this operator for multi-writer or
+multi-tenant deployments without explicitly extending its safety checks.
