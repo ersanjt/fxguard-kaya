@@ -2,16 +2,23 @@
  * پیام‌های خودکار: تخصیص دپارتمان و معرفی کارمند
  * متن‌ها از WhatsappConfig خوانده می‌شوند؛ خالی = پیش‌فرض
  */
-const { sendWhatsAppMessage, isCloudApiConfigured } = require('../lib/gatewayClient');
+const { sendWhatsAppMessage, isCloudApiConfigured, gatewayGet } = require('../lib/gatewayClient');
 const { getCustomerSendTarget } = require('../lib/phoneUtils');
 const { Message, Customer, Conversation, WhatsappConfig, User, Department } = require('../models');
 const logger = require('../config/logger');
-const { renderAutomaticMessage, automaticMessageVariants } = require('../lib/automaticMessageLanguage');
+const { resolveLanguageCustomer, renderAutomaticMessage, automaticMessageVariants } = require('../lib/automaticMessageLanguage');
 const { getPanelSettingsKey } = require('../lib/tenantContext');
 const { publishOutgoingMessage } = require('../lib/outgoingQueue');
 
 
 let rabbitChannel = null;
+
+async function languageCustomer(customer, conversation) {
+    return resolveLanguageCustomer(customer, conversation, async chatId => {
+        const response = await gatewayGet('/api/contacts/verified-phone?chatId=' + encodeURIComponent(chatId), { timeout: 3000 });
+        return response.data;
+    });
+}
 
 async function loadWhatsappConfigRow() {
     const key = getPanelSettingsKey();
@@ -104,9 +111,11 @@ async function sendDeptAssignedMessage(conversation, department) {
                 template = String(cfg.deptAssignedMessage).trim();
             }
         } catch (_) {}
-        const text = renderAutomaticMessage('department', customer, conv, template, { deptName });
+        const localizedCustomer = await languageCustomer(customer, conv);
+        const text = renderAutomaticMessage('department', localizedCustomer, conv, template, { deptName });
+        if (!text) return;
         // بررسی وجود پیام مشابه (fallback برای جلوگیری از ارسال تکراری)
-        const existing = await findExistingAutoMessage(conversation.id, automaticMessageVariants('department', customer, conv, template, { deptName }));
+        const existing = await findExistingAutoMessage(conversation.id, automaticMessageVariants('department', localizedCustomer, conv, template, { deptName }));
         if (existing) return;
         if (await sendOutgoingAutoMessage(conv, text)) {
             const newMeta = { ...meta, deptAssignedMsgSent: true, deptAssignedForDeptId: newDeptId };
@@ -143,8 +152,10 @@ async function maybeSendEmployeeIntro(conversation, userId, user, department) {
                 template = String(cfg.employeeIntroMessage).trim();
             }
         } catch (_) {}
-        const text = renderAutomaticMessage('employee', customer, conv, template, { name, deptName });
-        const existing = await findExistingAutoMessage(conv.id, automaticMessageVariants('employee', customer, conv, template, { name, deptName }));
+        const localizedCustomer = await languageCustomer(customer, conv);
+        const text = renderAutomaticMessage('employee', localizedCustomer, conv, template, { name, deptName });
+        if (!text) return;
+        const existing = await findExistingAutoMessage(conv.id, automaticMessageVariants('employee', localizedCustomer, conv, template, { name, deptName }));
         if (existing) {
             await conv.update({ metadata: { ...meta, lastActiveOutgoingUserId: currentId } });
             return;
@@ -190,7 +201,9 @@ async function sendConversationEndedMessage(conversationId) {
                 template = String(cfg.conversationEndedMessage).trim();
             }
         } catch (_) {}
-        const text = renderAutomaticMessage('ended', customer, conv, template, { name, deptName });
+        const localizedCustomer = await languageCustomer(customer, conv);
+        const text = renderAutomaticMessage('ended', localizedCustomer, conv, template, { name, deptName });
+        if (!text) return;
 
         if (await sendOutgoingAutoMessage(conv, text)) {
             await conv.update({ metadata: { ...meta, endedNotifiedAt: new Date().toISOString() } });
