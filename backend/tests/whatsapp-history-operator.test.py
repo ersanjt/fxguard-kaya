@@ -3,6 +3,7 @@ import importlib.util
 import sqlite3
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('history_operator', Path(__file__).resolve().parents[1] / 'scripts/whatsapp-history-operator.py')
@@ -11,6 +12,21 @@ spec.loader.exec_module(operator)
 
 
 class PreservationTest(unittest.TestCase):
+    def test_application_health_requires_database_and_loopback_destination(self):
+        class Response:
+            status = 200
+            def __enter__(self): return self
+            def __exit__(self, *_): pass
+            def read(self): return b'{"status":"degraded","checks":{"database":{"status":"ok"}}}'
+        operator.M = {'backendHealthUrl': 'http://127.0.0.1:12345/health'}
+        with patch.object(operator.urllib.request, 'urlopen', return_value=Response()):
+            self.assertTrue(operator.backend_healthy())
+        with patch.object(operator.urllib.request, 'urlopen', side_effect=OSError('not ready')):
+            self.assertFalse(operator.backend_healthy())
+        operator.M = {'backendHealthUrl': 'https://example.com/health'}
+        with self.assertRaises(AssertionError):
+            operator.backend_healthy()
+
     def test_snapshot_detects_updates_deletes_and_allows_only_additions(self):
         with tempfile.TemporaryDirectory() as folder:
             database = Path(folder) / 'fixture.sqlite'

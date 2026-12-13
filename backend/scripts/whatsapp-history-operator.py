@@ -332,6 +332,20 @@ def copy_media(destination):
             target.chmod(0o644)
 
 
+def backend_healthy():
+    # Some existing deployments intentionally have no Docker HEALTHCHECK.
+    # Verify the actual application and database through its local health API.
+    url = M['backendHealthUrl']
+    parsed = urllib.parse.urlparse(url)
+    assert parsed.scheme == 'http' and parsed.hostname == '127.0.0.1' and parsed.path == '/health'
+    try:
+        with urllib.request.urlopen(url, timeout=3) as response:
+            report = json.loads(response.read())
+            return response.status == 200 and report.get('status') in ['ok', 'degraded'] and report.get('checks', {}).get('database', {}).get('status') == 'ok'
+    except (OSError, ValueError):
+        return False
+
+
 def rehearse():
     assert not json.loads((STAGE / 'export-failures.json').read_text()), 'INCOMPLETE_CHAT_EXPORT'
     assert not json.loads((STAGE / 'media-failures.json').read_text()), 'UNVERIFIED_MEDIA'
@@ -395,8 +409,7 @@ def apply():
             execute(['docker', 'start', M['backend']], timeout=45)
     health = False
     for _ in range(30):
-        state = json.loads(execute(['docker', 'inspect', M['backend']]))[0]['State']
-        if state.get('Health', {}).get('Status') == 'healthy':
+        if backend_healthy():
             health = True
             break
         time.sleep(2)
