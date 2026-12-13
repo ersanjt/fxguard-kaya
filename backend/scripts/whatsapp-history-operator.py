@@ -363,7 +363,8 @@ def apply():
     assert all(digest((ROOT / f).read_bytes()) == h for f, h in prepared['after'].items())
     status = gateway_get('/api/status')
     queue = gateway_get('/api/inbound-queue')
-    assert status.get('status') == 'ready' and queue.get('enabled') is True, 'DURABLE_INBOUND_BUFFER_REQUIRED'
+    enabled = execute(['docker', 'exec', '-w', '/app/gateway', M['gateway'], 'node', '-e', "require('dotenv').config();process.stdout.write(JSON.stringify(process.env.DURABLE_INBOUND!=='false'))"])
+    assert status.get('status') == 'ready' and json.loads(enabled) is True and queue.get('paused') is False and isinstance(queue.get('pending'), int), 'DURABLE_INBOUND_BUFFER_REQUIRED'
     assert not (STAGE / 'live-apply.json').exists()
     copy_media(ROOT / 'backend/uploads')
     started = time.monotonic()
