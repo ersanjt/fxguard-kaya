@@ -44,18 +44,51 @@ function languagePhone(value) {
     const digits = raw.replace(/[\s().-]/g, '').replace(/^\+/, '').replace(/^00/, '');
     return /^[1-9]\d{7,14}$/.test(digits) ? digits : '';
 }
+function fields(value) {
+    if (typeof value === 'string') { try { return JSON.parse(value) || {}; } catch (_) { return {}; } }
+    return value && typeof value === 'object' ? value : {};
+}
+function languageLids(customer, conversation) {
+    const cf = fields(customer && customer.customFields);
+    const meta = fields(conversation && conversation.metadata);
+    const values = [cf.whatsappLid, meta.whatsappLid];
+    for (const v of [customer && customer.phone, meta.whatsappChatId]) {
+        if (/@lid$|^lid@/i.test(String(v || ''))) values.push(v);
+    }
+    return [...new Set(values.map(v => String(v || '').trim().replace(/^lid@/i, '').replace(/@lid$/i, ''))
+        .filter(v => /^\d{8,20}$/.test(v)))];
+}
 function customerMessageLanguage(customer, conversation) {
-    const preferred = normalizeLanguage(customer && customer.customFields && customer.customFields.preferredLanguage);
+    const cf = fields(customer && customer.customFields);
+    const meta = fields(conversation && conversation.metadata);
+    const preferred = normalizeLanguage(cf.preferredLanguage);
     if (preferred) return preferred;
     // A group ID is not a phone number. Keep the existing group default.
-    if ((conversation && conversation.metadata && conversation.metadata.isGroup) || (customer && (customer.isGroup || /@g\.us$/i.test(customer.phone || '')))) return 'fa';
+    if (meta.isGroup || cf.isGroup || (customer && (customer.isGroup || /@g\.us$/i.test(customer.phone || '')))) return 'fa';
     const phone = languagePhone(customer && customer.phone);
+    // A bare LID can look like an E.164 phone, even starting with 98 or 90.
+    // Its explicitly recorded identity wins over a prefix-shaped coincidence.
+    if (!phone || languageLids(customer, conversation).includes(phone)) return null;
     if (/^90[2-5]\d{9}$/.test(phone)) return 'tr';
     if (/^98[1-9]\d{9}$/.test(phone)) return 'fa';
     for (const [prefix, lengths] of Object.entries(ARABIC_PREFIX_LENGTHS)) {
         if (phone.startsWith(prefix) && lengths.includes(phone.length)) return 'ar';
     }
     return 'en';
+}
+async function resolveLanguageCustomer(customer, conversation, lookup) {
+    if (customerMessageLanguage(customer, conversation)) return customer;
+    const lids = languageLids(customer, conversation);
+    if (lids.length !== 1 || typeof lookup !== 'function') return customer;
+    const chatId = lids[0] + '@lid';
+    try {
+        const result = await lookup(chatId);
+        const phone = languagePhone(result && result.phone);
+        const ownPhone = languagePhone(fields(conversation && conversation.metadata).linkedGatewayNumber);
+        if (!result || result.verified !== true || result.chatId !== chatId || !phone || phone === lids[0] || phone === ownPhone) return customer;
+        // Ephemeral rendering context only: never replace/merge stored identity.
+        return { phone, customFields: fields(customer && customer.customFields) };
+    } catch (_) { return customer; }
 }
 function chooseTemplate(kind, lang, configured) {
     const fallback = TEMPLATES[lang][kind];
@@ -76,6 +109,7 @@ function chooseTemplate(kind, lang, configured) {
 }
 function renderAutomaticMessage(kind, customer, conversation, configured, values = {}) {
     const language = customerMessageLanguage(customer, conversation);
+    if (!language) return null;
     const support = { fa: 'پشتیبانی', tr: 'Destek', ar: 'الدعم', en: 'Support' };
     const agent = { fa: 'کارشناس', tr: 'Temsilci', ar: 'الموظف المختص', en: 'Support agent' };
     const fields = { ...values };
@@ -85,7 +119,8 @@ function renderAutomaticMessage(kind, customer, conversation, configured, values
 }
 function automaticMessageVariants(kind, customer, conversation, configured, values) {
     const localized = renderAutomaticMessage(kind, customer, conversation, configured, values);
-    const legacy = renderAutomaticMessage(kind, { customFields: { preferredLanguage: 'fa' } }, null, configured, values);
-    return Array.from(new Set([localized, legacy]));
+    if (!localized) return [];
+    const previousLanguages = Object.keys(TEMPLATES).map(lang => renderAutomaticMessage(kind, { customFields: { preferredLanguage: lang } }, null, configured, values));
+    return Array.from(new Set([localized, ...previousLanguages]));
 }
-module.exports = { customerMessageLanguage, renderAutomaticMessage, automaticMessageVariants, languagePhone };
+module.exports = { customerMessageLanguage, resolveLanguageCustomer, renderAutomaticMessage, automaticMessageVariants, languagePhone };
