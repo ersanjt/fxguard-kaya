@@ -215,10 +215,13 @@ test('bounded HTTP wait allows late receipt completion without resending', async
     const p = await f.payload('remove', { memberId: other });
     assert.equal((await f.manager.execute('a', p)).state, 'pending');
     release();
-    for (let i = 0; i < 50; i++) {
+    // Allow filesystem receipt persistence on loaded runners. The HTTP wait
+    // above remains 5 ms; this deadline only observes its later completion.
+    const deadline = Date.now() + 3000;
+    while (Date.now() < deadline) {
         const s = await f.manager.status('a', p.operationId, p.actorId);
         if (s.state === 'confirmed') return;
-        await new Promise((r) => setTimeout(r, 5));
+        await new Promise((r) => setTimeout(r, 20));
     }
     assert.fail('late completion not persisted');
 });
