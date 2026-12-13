@@ -10118,3 +10118,19 @@ body.theme-light #pageConversations.wa-conversations-theme.conv-workspace-v2 .ms
 @media (max-width: 480px) {
     .wa-message-dialog .wa-action-buttons button { flex: 1 1 0; min-width: 0; }
 }
+/* Tenant-scoped attendance reminders: deliberate enrollment, responsive review controls. */
+.staff-monitor { margin-block: 1rem; padding: 1rem; border: 1px solid var(--border-color, #334155); border-radius: 14px; }
+.staff-monitor summary { cursor: pointer; font-weight: 700; padding-block: .5rem; }
+.staff-monitor-form, .staff-monitor-grid { display: grid; gap: 1rem; }
+.staff-monitor-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.staff-monitor-form label { display: grid; gap: .4rem; }
+.staff-monitor-form fieldset { min-width: 0; display: flex; flex-wrap: wrap; align-items: flex-start; gap: .8rem; padding: 1rem; border: 1px solid var(--border-color, #334155); border-radius: 10px; }
+.staff-monitor-form fieldset > .staff-monitor-grid, .staff-monitor-form fieldset > ul { flex: 1 1 100%; }
+.staff-monitor-form .staff-monitor-check { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; }
+#staffAttendanceMonitor.staff-monitor .staff-monitor-check input[type="checkbox"] { -webkit-appearance: checkbox !important; appearance: auto !important; width: 18px !important; height: 18px !important; min-width: 18px !important; min-height: 18px !important; flex: 0 0 18px; padding: 0 !important; accent-color: var(--accent, #10b981); }
+.staff-monitor input:focus-visible, .staff-monitor select:focus-visible { outline: 2px solid var(--accent, #10b981); outline-offset: 3px; }
+.staff-monitor-form input:not([type=checkbox]), .staff-monitor-form select { min-width: 0; width: 100%; padding: .7rem; border-radius: 8px; background: var(--bg-card, #1e293b); color: inherit; border: 1px solid var(--border-color, #475569); }
+.staff-monitor pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.staff-monitor-case { border-block-start: 1px solid var(--border-color, #334155); padding-block: .7rem; overflow-wrap: anywhere; }
+.staff-monitor-case button { margin-inline-end: .5rem; margin-block-end: .5rem; }
+.staff-monitor-pages { display: flex; align-items: center; justify-content: center; gap: 1rem; }

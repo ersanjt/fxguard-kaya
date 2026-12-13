@@ -14,6 +14,8 @@ const { mergeLivePresenceWhere, ACTIVE_PRESENCE_STATUSES, isPresenceFresh } = re
 const { classifyUserAgent, istanbulDayStart } = require('../lib/staffDevice');
 const { redactCustomerPhone, redactConversationList } = require('../lib/customerPhoneVisibility');
 
+router.use('/attendance-monitor', require('./staffAttendanceMonitor'));
+
 function ownerOnly(req, res, next) {
     if (!req.canAccess('supervision')) return res.status(403).json({ error: 'دسترسی به بخش نظارت ندارید' });
     if (isMainAdmin(req.user) || req.user.role === 'owner') return next();

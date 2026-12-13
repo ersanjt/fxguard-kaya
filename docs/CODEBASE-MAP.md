@@ -40,6 +40,8 @@
 
 ## ۲. قانون طلایی: منبع ↔ خروجی (داشبورد)
 
+یادآوری حضور کارکنان (پیش‌فرض خاموش): `docs/STAFF-ATTENDANCE-REMINDERS.md`؛ سیاست و زمان محلی `backend/lib/staffAttendancePolicy.js`، سرویس/ارسال سیستمی `backend/services/staffAttendanceMonitor.js`، job و route هم‌نام، مدل `backend/models/StaffAttendanceMonitor.js`؛ رابط در تب حضور و غیاب `chunk-06.js` و `html-part-03.html`.
+
 مدیریت مخاطبان، شماره‌های متصل و گروه‌ها: `docs/CONTACTS-AND-GROUPS.md`؛ مجوزها `backend/lib/contactGroupPermissions.js`، گروه‌ها `backend/services/whatsappGroups.js` و `gateway/src/groupManagement.js`، رابط `backend/public/js/modules/whatsapp-group-management.js`.
 
 | می‌خواهی عوض کنی… | **منبع (ویرایش)** | **خروجی (دست نزن)** | بعد از ویرایش |
