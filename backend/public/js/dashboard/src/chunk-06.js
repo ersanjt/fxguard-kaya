@@ -3692,8 +3692,9 @@
             safe('setupGlobalDelegatedHandlers', setupGlobalDelegatedHandlers);
             safe('setupLoginEventHandlers', setupLoginEventHandlers);
             safe('setupGlobalEventHandlers', setupGlobalEventHandlers);
-            // Render the requested page. Branding/theme/visibility are applied
-            // right after (below) and only restyle already-visible content.
+            // Apply organization visibility before routing, so a reload never
+            // exposes the default sidebar or briefly opens the wrong page.
+            try { await loadPanelSettingsAndApply(); } catch (e) { console.error('Panel settings:', e); }
             safe('applyHashRoute', applyHashRoute);
             safe('loadGeneralAnnouncementsMarquee', loadGeneralAnnouncementsMarquee);
             safe('checkAnnouncementMarqueeVisibility', checkAnnouncementMarqueeVisibility);
@@ -3702,11 +3703,6 @@
             safe('connectSocket', connectSocket);
             safe('startNavBadgeRefresh', startNavBadgeRefresh);
             safe('showTotpPromptIfNeeded', showTotpPromptIfNeeded);
-            try {
-                await loadPanelSettingsAndApply();
-            } catch (e) {
-                console.error('Panel settings:', e);
-            }
             safe('maybeShowOnboardingTour', maybeShowOnboardingTour);
         }
 
@@ -3882,6 +3878,17 @@
             }
         }
 
+        function showDashboardBootError() {
+            const text = document.getElementById('dashboardBootText');
+            const retry = document.getElementById('dashboardBootRetry');
+            if (text) text.textContent = LANG === 'fa' ? 'ارتباط با سرور برقرار نشد. دوباره تلاش کنید.' : LANG === 'tr' ? 'Sunucuya bağlanılamadı. Tekrar deneyin.' : 'Could not connect to the server. Try again.';
+            if (retry) {
+                retry.hidden = false;
+                retry.textContent = LANG === 'fa' ? 'تلاش دوباره' : LANG === 'tr' ? 'Tekrar dene' : 'Try again';
+                retry.onclick = function () { window.location.reload(); };
+            }
+        }
+
         /** بازیابی نشست از کوکی httpOnly — همیشه اجرا می‌شود (نه فقط وقتی token در حافظه باشد). */
         async function restoreSessionFromServer(attempt) {
             const tryN = attempt || 0;
@@ -3913,6 +3920,7 @@
                         return;
                     }
                     if (transient) {
+                        showDashboardBootError();
                         console.warn('restoreSession: transient auth failure', res.status, res.error);
                         if (typeof toast === 'function') {
                             toast(LANG === 'fa'
@@ -3938,14 +3946,17 @@
                 } else {
                     document.documentElement.classList.add('auth-has-token');
                 }
-                const appEl = document.getElementById('app');
-                if (appEl) {
-                    appEl.classList.add('show', 'app-ready');
-                    appEl.classList.remove('app-loading');
-                }
                 try {
                     await runAfterAuthReady();
                 } catch (e) { console.error('Post-me init:', e); }
+                const appEl = document.getElementById('app');
+                if (appEl && currentUser) {
+                    appEl.classList.add('show', 'app-ready');
+                    appEl.classList.remove('app-loading');
+                    appEl.setAttribute('aria-busy', 'false');
+                    const boot = document.getElementById('dashboardBoot');
+                    if (boot) boot.hidden = true;
+                }
             } catch (e) {
                 console.error('restoreSession:', e);
                 if (tryN < 3) {
@@ -3957,6 +3968,7 @@
                         ? 'ارتباط با سرور برقرار نشد. صفحه را رفرش کنید.'
                         : 'Could not verify session. Refresh the page.', true);
                 }
+                showDashboardBootError();
             } finally {
                 document.documentElement.classList.remove('auth-verifying');
             }
