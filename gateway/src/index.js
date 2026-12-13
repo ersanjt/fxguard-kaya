@@ -2159,6 +2159,12 @@ async function stopWhatsApp() {
 // ==================== API Endpoints ====================
 // All /api/* (except /test) require secret when GATEWAY_API_SECRET is set
 app.use('/api/', requireGatewaySecret);
+require('./historyRecovery').registerHistoryRecovery(app, {
+    getClient: () => client,
+    isReady: isWhatsAppUsable,
+    beginOperation: beginWaOps,
+    endOperation: endWaOps,
+});
 require('./messageActions').registerMessageActions(app, {
     getClient: () => client,
     isReady: isWhatsAppUsable,

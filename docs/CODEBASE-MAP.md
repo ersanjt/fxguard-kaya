@@ -46,6 +46,8 @@
 
 مدیریت مخاطبان، شماره‌های متصل و گروه‌ها: `docs/CONTACTS-AND-GROUPS.md`؛ مجوزها `backend/lib/contactGroupPermissions.js`، گروه‌ها `backend/services/whatsappGroups.js` و `gateway/src/groupManagement.js`، رابط `backend/public/js/modules/whatsapp-group-management.js`.
 
+بازیابی بازهٔ تاریخی ورودی واتساپ: `docs/WHATSAPP-HISTORY-RECOVERY.md`؛ خروجی فقط‌خواندنی `gateway/src/historyRecovery.js` پشت همان احراز هویت Gateway؛ برنامه و درج فقط رکورد جدید `backend/services/whatsappHistoryRecovery.js` و CLI `backend/scripts/recover-whatsapp-history.js`. اجرای زنده فقط پس از بکاپ و تمرین روی کپی و توقف تأییدشدهٔ نویسنده‌های SQLite؛ بدون پاسخ خودکار، اعلان یا تغییر سوابق قبلی.
+
 | می‌خواهی عوض کنی… | **منبع (ویرایش)** | **خروجی (دست نزن)** | بعد از ویرایش |
 |-------------------|-------------------|---------------------|---------------|
 | اپ کارکنان iOS/اندروید | `ios-app/` · `android-app/` · `mobile-shared/` | — | `docs/MOBILE-APP.md` |
