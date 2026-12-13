@@ -18129,7 +18129,8 @@
                 return;
             }
             list.classList.remove('empty');
-            var hdr = [t('label_name'), t('staff_col_role'), t('th_status'), t('staff_totp'), t('staff_telegram'), t('staff_logged_today'), t('staff_device'), t('th_last_login')];
+            var hdr = [t('label_name'), t('staff_col_role'), t('th_status'), t('staff_totp'), t('staff_telegram'), t('staff_logged_today'), t('staff_device'), t('th_last_login'),
+                staffReminderLabel('اطلاعات ضروری پروفایل', 'Essential profile', 'Temel profil'), staffReminderLabel('یادآوری سیستمی', 'System reminder', 'Sistem hatırlatması')];
             var body = rows.map(function(u) {
                 var statusClass = u.live ? (u.status || 'online') : 'offline';
                 var statusLabel = { online: t('status_online'), away: t('status_away'), busy: t('status_busy'), offline: t('status_offline') }[statusClass] || statusClass;
@@ -18142,9 +18143,77 @@
                     '<td data-label="' + hdr[4] + '">' + staffFlag(!!u.telegramLinked, 'staff_flag_linked', 'staff_flag_missing') + '</td>' +
                     '<td data-label="' + hdr[5] + '">' + staffFlag(!!u.loggedInToday, 'staff_flag_yes', 'staff_flag_no') + '</td>' +
                     '<td data-label="' + hdr[6] + '">' + staffEmptyOrText(staffDeviceLabel(u.deviceKey, u.deviceLabel)) + '</td>' +
-                    '<td data-label="' + hdr[7] + '">' + (lastLogin ? escapeHtml(lastLogin) : staffEmptyOrText('')) + '</td></tr>';
+                    '<td data-label="' + hdr[7] + '">' + (lastLogin ? escapeHtml(lastLogin) : staffEmptyOrText('')) + '</td>' +
+                    '<td data-label="' + hdr[8] + '">' + staffFlag(!!u.onboarding?.profileComplete, 'staff_flag_yes', 'staff_flag_missing') + '</td>' +
+                    '<td data-label="' + hdr[9] + '">' + (u.canRemindSystem ? '<button type="button" class="btn-secondary btn-sm" data-staff-reminder="' + escapeHtml(u.id) + '">' + escapeHtml(staffReminderLabel('یادآوری / راه‌اندازی', 'Remind / set up', 'Hatırlat / kurulum')) + '</button>' : '—') + '</td></tr>';
             }).join('');
             list.innerHTML = '<table class="sup-table staff-table"><thead><tr>' + hdr.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
+            list.querySelectorAll('[data-staff-reminder]').forEach(button => { button.onclick = event => {
+                event.stopPropagation(); openStaffManualReminder(button.getAttribute('data-staff-reminder'));
+            }; });
+        }
+        function staffReminderLabel(fa, en, tr) { return LANG === 'en' ? en : LANG === 'tr' ? tr : fa; }
+        async function openStaffManualReminder(userId) {
+            const l = staffReminderLabel;
+            const user = staffActivityRosterData.find(u => u.id === userId);
+            if (!user?.canRemindSystem) return;
+            const d = document.createElement('dialog'); d.className = 'wa-message-dialog staff-reminder-dialog';
+            const heading = document.createElement('h3'); heading.textContent = l('یادآوری دستی از طرف سیستم', 'Manual system reminder', 'Manuel sistem hatırlatması');
+            d.setAttribute('aria-label', heading.textContent);
+            const name = document.createElement('p'); name.textContent = user.name || user.username;
+            const label = document.createElement('label'); label.textContent = l('نوع پیام', 'Message type', 'Mesaj türü');
+            const select = document.createElement('select'); select.setAttribute('aria-label', label.textContent);
+            [['attendance', l('یادآوری ورود در ساعت کاری خود همکار', 'Login reminder during the employee’s working hours', 'Çalışanın mesai saatinde giriş hatırlatması')],
+                ['setup', l('تکمیل پروفایل، امنیت و اتصال تلگرام', 'Complete profile, security and Telegram setup', 'Profil, güvenlik ve Telegram kurulumu')]].forEach(([value, text]) => {
+                const option = document.createElement('option'); option.value = value; option.textContent = text; select.appendChild(option);
+            });
+            select.value = user.onboarding?.ready ? 'attendance' : 'setup'; label.appendChild(select);
+            const message = document.createElement('p'); message.className = 'staff-reminder-preview';
+            const channels = document.createElement('p'); const status = document.createElement('p'); status.setAttribute('role', 'status');
+            const actions = document.createElement('div'); actions.className = 'wa-message-dialog-actions';
+            const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn-secondary wa-message-cancel'; cancel.textContent = l('بستن', 'Close', 'Kapat'); cancel.onclick = () => d.close();
+            const send = document.createElement('button'); send.type = 'button'; send.className = 'btn-primary'; send.textContent = l('ارسال سیستمی به این همکار', 'Send system reminder to this colleague', 'Bu çalışana sistem hatırlatması gönder');
+            const check = document.createElement('button'); check.type = 'button'; check.className = 'btn-secondary'; check.textContent = l('فقط بررسی نتیجه', 'Check result only', 'Yalnızca sonucu kontrol et'); check.hidden = true;
+            actions.append(cancel, check, send); d.append(heading, name, label, message, channels, status, actions); document.body.appendChild(d);
+            d.addEventListener('close', () => d.remove(), { once: true }); d.showModal();
+            const requestId = crypto.randomUUID(); let resultId = requestId, submitted = false, previewVersion = 0;
+            const base = '/api/supervision/attendance-monitor/manual';
+            async function api(path, options) {
+                const r = await apiFetch(base + path, options);
+                if (!r.ok) throw new Error(r.data?.error || t('loading_err'));
+                return r.data;
+            }
+            const states = { queued: l('شروع نشده', 'Not started', 'Başlatılmadı'), started: l('شروع شده؛ نتیجه نامشخص', 'Started; outcome unknown', 'Başlatıldı; sonuç belirsiz'),
+                accepted: l('پذیرفته‌شده در سرویس', 'Provider accepted', 'Sağlayıcı kabul etti'), unknown: l('نامشخص؛ ارسال تکرار نمی‌شود', 'Unknown; no resend', 'Belirsiz; tekrar gönderilmez'),
+                unavailable: l('کانال آماده نیست', 'Channel unavailable', 'Kanal kullanılamıyor'), failed: l('ناموفق', 'Failed', 'Başarısız'), skipped_online: l('همکار آنلاین شد؛ ارسال نشد', 'Employee online; skipped', 'Çalışan çevrimiçi; atlandı') };
+            function renderResult(r) {
+                resultId = r.id; check.hidden = false;
+                status.textContent = l('نتیجه درخواست ثبت‌شده', 'Recorded request result', 'Kayıtlı istek sonucu') + (r.createdAt ? ' · ' + new Date(r.createdAt).toLocaleString() : '') + '\n'
+                    + ['whatsapp', 'telegram'].map(c => (c === 'whatsapp' ? l('واتساپ', 'WhatsApp', 'WhatsApp') : l('تلگرام', 'Telegram', 'Telegram')) + ': ' + (states[r.deliveries?.[c]] || r.deliveries?.[c] || '—')).join('\n');
+            }
+            async function loadPreview() {
+                const version = ++previewVersion; send.disabled = true;
+                check.hidden = true; resultId = requestId;
+                try {
+                    const p = await api('/preview/' + encodeURIComponent(userId) + '?kind=' + select.value);
+                    if (version !== previewVersion || !d.isConnected) return;
+                    message.textContent = p.message;
+                    const ready = l('آماده بررسی ارسال', 'Ready for sending check', 'Gönderim kontrolüne hazır'), missing = l('نیازمند اتصال یا تکمیل اطلاعات', 'Link or profile details missing', 'Bağlantı veya profil eksik');
+                    channels.textContent = l('واتساپ', 'WhatsApp', 'WhatsApp') + ': ' + (p.channels.whatsapp ? ready : missing) + '\n' + l('تلگرام', 'Telegram', 'Telegram') + ': ' + (p.channels.telegram ? ready : missing);
+                    status.textContent = l('فقط با تأیید شما ارسال می‌شود؛ غیبت ثبت نمی‌شود. روزانه یک بار برای هر نوع پیام؛ تلگرام باید قبلاً توسط خود همکار متصل شده باشد.', 'Only sent with your confirmation; no absence is recorded. Once per UTC day for each message type; the employee must link Telegram first.', 'Yalnızca onayınızla gönderilir; devamsızlık kaydedilmez. Her mesaj türü UTC gününde bir kez gönderilir; çalışan önce Telegram bağlantısını kurmalıdır.');
+                    send.disabled = submitted || (!p.channels.whatsapp && !p.channels.telegram) || (p.kind === 'attendance' && p.online);
+                    if (p.kind === 'attendance' && p.online) status.textContent = l('این همکار اکنون آنلاین است.', 'This colleague is online now.', 'Bu çalışan şu anda çevrimiçi.');
+                    if (p.recent) { renderResult(p.recent); send.disabled = true; }
+                } catch (e) { if (version === previewVersion) status.textContent = e.message; }
+            }
+            select.onchange = loadPreview;
+            check.onclick = async () => { check.disabled = true; try { renderResult(await api('/operations/' + resultId)); } catch (e) { status.textContent = e.message; } finally { check.disabled = false; } };
+            send.onclick = async () => {
+                if (submitted) return; submitted = true; send.disabled = true; select.disabled = true;
+                try { renderResult(await api('', { method: 'POST', body: JSON.stringify({ requestId, userId, kind: select.value }) })); }
+                catch (e) { status.textContent = e.message + ' ' + l('ارسال را تکرار نکنید؛ فقط نتیجه را بررسی کنید.', 'Do not resend; check the result only.', 'Tekrar göndermeyin; yalnızca sonucu kontrol edin.'); check.hidden = false; }
+            };
+            await loadPreview();
         }
         function renderStaffEvents() {
             var list = document.getElementById('staffEventsList');
@@ -18305,6 +18374,12 @@
 
         async function loadStaffActivity(opts) {
             setupStaffAttendanceMonitor();
+            const reminderShortcut = document.getElementById('staffManualReminderShortcut');
+            if (reminderShortcut) {
+                reminderShortcut.hidden = !currentUser || !(currentUser.role === 'owner' || currentUser.isMainAdmin || currentUser.isProtectedAdmin);
+                reminderShortcut.textContent = staffReminderLabel('راه‌اندازی کارکنان و یادآوری دستی', 'Staff setup and manual reminders', 'Çalışan kurulumu ve manuel hatırlatmalar');
+                reminderShortcut.onclick = () => switchStaffActivityTab('accounts');
+            }
             const refreshAttendance = !!(opts && opts.refreshAttendance);
             const onlineList = document.getElementById('onlineStaffList');
             const loginsList = document.getElementById('loginsList');

@@ -1,0 +1,106 @@
+'use strict';
+process.env.NODE_ENV = 'test';
+process.env.USE_SQLITE = 'true';
+const assert = require('node:assert/strict');
+const { randomUUID } = require('crypto');
+const express = require('express');
+const request = require('supertest');
+const models = require('../models');
+const { runWithTenant } = require('../lib/tenantContext');
+const { staffOnboarding } = require('../lib/staffOnboarding');
+const manual = require('../services/staffManualReminder');
+assert.equal(models.sequelize.options.storage, ':memory:');
+require('../services/panelSettingsLoader').getPanelSettings = async () => ({ siteName: 'Synthetic Organization', telegramBotToken: 'synthetic-token' });
+const tenant = { id: randomUUID(), slug: 'fixture-manual', panelKey: 'fixture-manual' };
+const other = { id: randomUUID(), slug: 'foreign-manual', panelKey: 'foreign-manual' };
+const actor = { id: randomUUID(), role: 'owner', email: 'owner@example.invalid' };
+const staffId = randomUUID(), otherStaff = randomUUID(), disabled = randomUUID();
+const now = new Date('2026-12-15T09:00:00Z');
+const calls = [];
+const send = async (channel, user, text) => {
+    calls.push({ channel, id: user.id, text });
+    return channel === 'whatsapp' ? { state: 'accepted', id: 'synthetic-id' } : { state: 'unavailable' };
+};
+const within = fn => runWithTenant(tenant, fn);
+async function main() {
+    await models.sequelize.sync({ force: true });
+    await models.Tenant.bulkCreate([tenant, other]);
+    await within(async () => {
+        await models.User.bulkCreate([actor.id, staffId, otherStaff, disabled].map((id, i) => ({ id, name: 'Synthetic ' + i,
+            email: 'synthetic-' + i + '@example.invalid', password: 'synthetic-only', tenantId: tenant.id,
+            role: id === actor.id ? 'owner' : 'agent', isActive: id !== disabled, phone: '15550000001' })), { hooks: false });
+        const original = (await models.User.findByPk(staffId)).toJSON();
+        const preview = await manual.preview(actor, staffId, 'attendance', now);
+        assert(preview.message.includes('ساعت کاری خود'));
+        assert(preview.message.includes('سیستم Synthetic Organization'));
+        assert(!preview.message.includes('ersan'));
+        assert.equal(await models.StaffManualReminder.count(), 0, 'Preview never sends or writes');
+        assert.equal(calls.length, 0);
+        const requestId = randomUUID();
+        await Promise.all(Array.from({ length: 15 }, () => manual.sendReminder(actor, { requestId, userId: staffId, kind: 'attendance' }, { now, send })));
+        const result = await manual.getResult(actor, requestId);
+        assert.equal(calls.length, 2, '15 concurrent requests deliver once per channel');
+        assert.equal(result.senderType, 'system');
+        assert.equal(result.deliveries.whatsapp, 'accepted');
+        assert.equal(result.deliveries.telegram, 'unavailable');
+        assert.equal((await manual.preview(actor, staffId, 'attendance', now)).recent.id, requestId, 'Preview identifies a prior request instead of suggesting a new send');
+        await manual.sendReminder(actor, { requestId: randomUUID(), userId: staffId, kind: 'attendance' }, { now, send });
+        assert.equal(calls.length, 2, 'New request IDs cannot bypass the daily cooldown');
+        await assert.rejects(manual.sendReminder(actor, { requestId, userId: otherStaff, kind: 'attendance' }, { now, send }), e => e.status === 409);
+        await assert.rejects(manual.preview(actor, actor.id, 'setup', now), e => e.status === 403);
+        await assert.rejects(manual.preview(actor, disabled, 'setup', now), e => e.status === 403);
+        await assert.rejects(manual.preview({ ...actor, role: 'agent' }, staffId, 'setup', now), e => e.status === 403);
+        assert.deepEqual((await models.User.findByPk(staffId)).toJSON(), original, 'No profile, permissions, presence or credentials changed');
+        assert.equal(await models.StaffAttendanceCase.count(), 0, 'Manual reminders never create absence cases');
+        assert.equal(await models.StaffAttendancePolicy.count(), 0, 'Automatic monitoring stays unconfigured/off');
+        await models.User.update({ status: 'online', lastSeenAt: now }, { where: { id: otherStaff } });
+        await assert.rejects(manual.sendReminder(actor, { requestId: randomUUID(), userId: otherStaff, kind: 'attendance' }, { now, send }), e => e.status === 409);
+        const setup = await manual.preview(actor, otherStaff, 'setup', now);
+        assert.equal(setup.readiness.securityReady, false);
+        assert.equal(setup.readiness.telegramLinked, false);
+        assert(setup.message.includes('احراز هویت دومرحله'));
+        const uncertainId = randomUUID();
+        await manual.sendReminder(actor, { requestId: uncertainId, userId: staffId, kind: 'setup' }, { now, send: async () => { calls.push({ unknown: true }); throw new Error('Synthetic timeout'); } });
+        const count = calls.length;
+        await manual.sendReminder(actor, { requestId: uncertainId, userId: staffId, kind: 'setup' }, { now, send });
+        assert.equal(calls.length, count, 'Uncertain provider calls are never retried');
+        assert.equal((await manual.getResult(actor, uncertainId)).deliveries.whatsapp, 'unknown');
+        // A crash after acceptance keeps the durable started record and cannot cause a second send.
+        const receiptId = randomUUID(), update = models.StaffManualReminder.prototype.update;
+        let updates = 0;
+        models.StaffManualReminder.prototype.update = async function (...args) {
+            if (++updates === 2) throw new Error('Synthetic receipt write failure');
+            return update.apply(this, args);
+        };
+        await assert.rejects(manual.sendReminder(actor, { requestId: receiptId, userId: otherStaff, kind: 'setup' }, { now, send }));
+        models.StaffManualReminder.prototype.update = update;
+        const afterCrash = calls.length;
+        assert.equal((await manual.getResult(actor, receiptId)).deliveries.whatsapp, 'started');
+        await manual.sendReminder(actor, { requestId: receiptId, userId: otherStaff, kind: 'setup' }, { now, send });
+        assert.equal(calls.length, afterCrash);
+    });
+    await runWithTenant(other, async () => {
+        await assert.rejects(manual.preview(actor, staffId, 'setup', now), e => e.status === 404);
+        assert.equal(await models.StaffManualReminder.count(), 0);
+    });
+    assert.equal(staffOnboarding({ firstName: 'Fixture', lastName: 'Staff', phone: '+15550000001', totpEnabled: true, telegramChatId: '123' }).ready, true);
+    assert.equal(staffOnboarding({ firstName: 'Fixture', lastName: 'Staff', phone: '+15550000001', totpEnabled: true, telegramChatId: '-123' }).ready, false);
+    const app = express(); app.use(express.json());
+    app.use((req, _res, next) => { req.user = { ...actor, role: req.headers['x-role'] || 'agent' }; req.canAccess = () => true; runWithTenant(tenant, next); });
+    app.use('/monitor', require('../routes/staffAttendanceMonitor'));
+    app.use('/supervision', require('../routes/supervision'));
+    app.use((e, _req, res, _next) => res.status(e.status || 500).json({ error: e.message }));
+    assert.equal((await request(app).get('/monitor/manual/preview/' + staffId + '?kind=setup')).status, 403);
+    assert.equal((await request(app).get('/monitor/manual/preview/' + staffId + '?kind=setup').set('x-role', 'owner')).status, 200);
+    assert.equal((await request(app).post('/monitor/manual').send({})).status, 403);
+    const roster = await request(app).get('/supervision/roster').set('x-role', 'owner');
+    assert.equal(roster.status, 200);
+    const person = roster.body.data.find(u => u.id === staffId);
+    assert.equal(person.canRemindSystem, true);
+    assert.equal(person.onboarding.profileComplete, false);
+    assert.equal(Object.hasOwn(person, 'phone'), false, 'Readiness never reveals the personal phone');
+    assert.equal(Object.hasOwn(person, 'telegramChatId'), false, 'Readiness never reveals private Telegram IDs');
+    console.log('Manual staff reminders: permissions, scope, onboarding, concurrent idempotence and crash safety passed');
+    await models.sequelize.close();
+}
+main().catch(async e => { console.error(e); await models.sequelize.close(); process.exitCode = 1; });

@@ -29,6 +29,18 @@ router.put('/', async (req, res, next) => {
 router.get('/preview', async (req, res, next) => {
     try { res.json(await service.preview()); } catch (e) { next(e); }
 });
+router.get('/manual/preview/:userId', async (req, res, next) => {
+    try { res.json(await require('../services/staffManualReminder').preview(req.user, req.params.userId, req.query.kind)); }
+    catch (e) { next(e); }
+});
+router.post('/manual', async (req, res, next) => {
+    try { res.json(await require('../services/staffManualReminder').sendReminder(req.user, req.body)); }
+    catch (e) { next(e); }
+});
+router.get('/manual/operations/:id', async (req, res, next) => {
+    try { res.json(await require('../services/staffManualReminder').getResult(req.user, req.params.id)); }
+    catch (e) { next(e); }
+});
 router.get('/cases', async (req, res, next) => {
     try {
         const { limit, offset, page } = parsePagination(req.query.page, req.query.limit, 50);

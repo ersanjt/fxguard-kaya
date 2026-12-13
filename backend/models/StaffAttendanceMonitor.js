@@ -32,5 +32,14 @@ module.exports = sequelize => {
         providerMessageId: DataTypes.STRING(255),
     }, { tableName: 'staff_attendance_notices', timestamps: true,
         indexes: [{ unique: true, fields: ['caseId', 'channel'] }] });
-    return { Policy, Case, Notice };
+    const ManualReminder = sequelize.define('StaffManualReminder', {
+        ...common, id: { type: DataTypes.UUID, primaryKey: true },
+        userId: { type: DataTypes.UUID, allowNull: false }, requestedBy: { type: DataTypes.UUID, allowNull: false },
+        kind: { type: DataTypes.STRING(16), allowNull: false },
+        cooldownKey: { type: DataTypes.STRING(64), allowNull: false, unique: true },
+        senderType: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'system' },
+        state: { type: DataTypes.STRING(16), allowNull: false, defaultValue: 'processing' },
+        deliveries: { type: DataTypes.JSON, allowNull: false, defaultValue: {} },
+    }, { tableName: 'staff_manual_reminders', timestamps: true, indexes: [{ fields: ['tenantId', 'userId'] }] });
+    return { Policy, Case, Notice, ManualReminder };
 };

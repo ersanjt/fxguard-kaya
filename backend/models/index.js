@@ -54,6 +54,7 @@ const models = {
     StaffAttendancePolicy: attendanceMonitorModels.Policy,
     StaffAttendanceCase: attendanceMonitorModels.Case,
     StaffAttendanceNotice: attendanceMonitorModels.Notice,
+    StaffManualReminder: attendanceMonitorModels.ManualReminder,
     Tenant: require('./Tenant')(sequelize),
     Branch: require('./Branch')(sequelize),
     ActivityLog: require('./ActivityLog')(sequelize),

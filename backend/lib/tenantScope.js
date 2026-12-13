@@ -124,6 +124,7 @@ const TENANT_SCOPED_MODELS = [
     'StaffAttendancePolicy',
     'StaffAttendanceCase',
     'StaffAttendanceNotice',
+    'StaffManualReminder',
     'User',
     'Customer',
     'Conversation',

@@ -161,7 +161,7 @@ router.get('/roster', canViewStaffActivity, async (req, res, next) => {
         const where = applyVisibleUserFilter({}, visibleIds);
         const users = await User.findAll({
             where,
-            attributes: ['id', 'name', 'username', 'email', 'role', 'position', 'isActive', 'status', 'lastLoginAt', 'lastSeenAt', 'totpEnabled', 'telegramChatId'],
+            attributes: ['id', 'name', 'username', 'email', 'role', 'position', 'isActive', 'status', 'lastLoginAt', 'lastSeenAt', 'totpEnabled', 'telegramChatId', 'firstName', 'lastName', 'phone', 'departmentId'],
             order: [['name', 'ASC']],
         });
         const ids = users.map((u) => u.id);
@@ -217,6 +217,8 @@ router.get('/roster', canViewStaffActivity, async (req, res, next) => {
                 lastLoginAt: u.lastLoginAt,
                 lastSeenAt: u.lastSeenAt,
                 loggedInToday: !!loggedToday[u.id],
+                onboarding: require('../lib/staffOnboarding').staffOnboarding(u),
+                canRemindSystem: require('../services/staffManualReminder').canRemind(req.user, u),
                 deviceKey: device.key,
                 deviceLabel: device.key === 'unknown' ? '' : device.label,
             };
