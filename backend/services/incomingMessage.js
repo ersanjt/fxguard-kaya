@@ -18,6 +18,7 @@ const {
 } = models;
 const { Op } = require('sequelize');
 const { getPanelSettingsKey } = require('../lib/tenantContext');
+const { isGroupSystemEvent: isNonChatGroupEvent } = require('../lib/whatsappGroupEvents');
 const { ensureTenantUploadDir, tenantUploadUrl } = require('../lib/tenantUploads');
 const {
     normalizePhone,
@@ -784,6 +785,7 @@ async function autoAssignment(conversation, messageContent, customerId, logger) 
  */
 async function processIncomingMessage(messageData, { io, rabbitChannel, redisClient, logger }) {
     try {
+        if (isNonChatGroupEvent(messageData)) return { ok: true, skipped: 'group_system_event' };
         if (messageData.isStatus) return;
         const { contact, from, to, timestamp, hasMedia, media, chat } = messageData;
         let { body } = messageData;
@@ -858,27 +860,9 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
                 (media.filename && String(media.filename).trim()) ||
                 (media.caption && String(media.caption).trim()) ||
                 media.data);
-        const isGroupSystemEvent =
-            isGroup &&
-            (rawType === 'gp2' ||
-                rawType === 'group_notification' ||
-                rawType === 'notification' ||
-                rawType === 'notification_template' ||
-                rawType === 'groups_v4_invite');
         if (!hasText && !hasUsableMedia) {
-            if (isIncomingMediaType(rawType, hasMedia)) {
-                body = placeholderForIncomingMedia(rawType);
-            } else if (!isGroupSystemEvent) {
-                return;
-            } else {
-                const joinName = (
-                    (chat && (chat.name || chat.subject || chat.formattedTitle)) ||
-                    ''
-                )
-                    .toString()
-                    .trim();
-                body = joinName ? `فعالیت در گروه «${joinName}»` : 'فعالیت در گروه واتساپ';
-            }
+            if (isIncomingMediaType(rawType, hasMedia)) body = placeholderForIncomingMedia(rawType);
+            else return;
         }
 
         const waMsgId = messageData.id ? String(messageData.id).trim() : null;

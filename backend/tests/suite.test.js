@@ -1195,28 +1195,31 @@ async function runTests() {
         assert.notStrictEqual(found.customer.phone, '989121111111');
     });
 
-    await test('group join notification without text still creates a visible conversation', async () => {
+    await test('group system events do not create chats, alter previews/unread counts, or replay messages', async () => {
+        const { Customer, Conversation, Message } = require('../models');
         const groupId = '120363999000111333@g.us';
-        const r = await req.post('/api/webhook/incoming-message').send({
-            id: 'wa-group-join-1',
-            from: groupId,
-            body: '',
-            timestamp: Math.floor(Date.now() / 1000),
-            fromMe: false,
-            type: 'gp2',
-            contact: { number: null, name: null },
-            chat: { id: groupId, name: 'گروه تازه', isGroup: true },
-        });
-        assert.strictEqual(r.status, 200, `webhook failed: ${JSON.stringify(r.body)}`);
-
-        const list = await req
-            .get('/api/conversations?isGroup=true&limit=50')
-            .set('Authorization', `Bearer ${adminToken}`);
-        assert.strictEqual(list.status, 200);
-        assert(
-            (list.body.data || []).some((c) => c.customer && String(c.customer.phone) === groupId),
-            'joining a group should create a conversation even without a text body'
-        );
+        const customer = await Customer.create({ phone: groupId, name: 'KEEP group name', source: 'whatsapp' });
+        const conv = await Conversation.create({ customerId: customer.id, status: 'open', unreadCount: 7, lastMessagePreview: 'KEEP real preview', metadata: { isGroup: true }, lastMessageAt: new Date('2026-01-01T00:00:00Z') });
+        const original = await Message.create({ customerId: customer.id, conversationId: conv.id, whatsappId: 'keep-group-real-message', direction: 'incoming', content: 'KEEP real message' });
+        await customer.reload(); await conv.reload(); await original.reload();
+        const before = [customer.toJSON(), conv.toJSON(), original.toJSON()];
+        const counts = [await Customer.count(), await Conversation.count(), await Message.count()];
+        for (const type of ['gp2', 'group_notification', 'notification', 'notification_template', 'groups_v4_invite']) {
+            for (const body of ['', 'فعالیت در گروه واتساپ']) {
+                const r = await req.post('/api/webhook/incoming-message').send({ id: 'ignored-system-event', from: groupId, body, timestamp: Math.floor(Date.now()/1000), fromMe: false, type, chat: { id: groupId, name: 'Must not replace name', isGroup: true } });
+                assert.strictEqual(r.status, 200);
+            }
+        }
+        await customer.reload(); await conv.reload(); await original.reload();
+        assert.deepStrictEqual([customer.toJSON(), conv.toJSON(), original.toJSON()], before);
+        assert.deepStrictEqual([await Customer.count(), await Conversation.count(), await Message.count()], counts);
+        await req.post('/api/webhook/incoming-message').send({ id: 'system-unknown-group', from: '120363999000111334@g.us', type: 'gp2', body: '', chat: { isGroup: true } });
+        assert.strictEqual(await Customer.count(), counts[0], 'Discovery is separate from inbound chat processing');
+        const real = await req.post('/api/webhook/incoming-message').send({ id: 'ignored-system-event', from: groupId, body: 'فعالیت در گروه واتساپ', type: 'chat', timestamp: Math.floor(Date.now()/1000), contact: { name: 'Group member' }, chat: { id: groupId, name: 'KEEP group name', isGroup: true } });
+        assert.strictEqual(real.status, 200);
+        const stored = await Message.findOne({ where: { whatsappId: 'ignored-system-event' } });
+        assert(stored && stored.content === 'فعالیت در گروه واتساپ', 'A real message with the same text must remain a real message');
+        await conv.reload(); assert.strictEqual(conv.unreadCount, 8); assert.strictEqual(conv.lastMessagePreview, 'فعالیت در گروه واتساپ');
     });
 
     await test('live message reopens archived current-number chat into All', async () => {

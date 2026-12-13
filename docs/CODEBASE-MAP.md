@@ -40,6 +40,8 @@
 
 ## ۲. قانون طلایی: منبع ↔ خروجی (داشبورد)
 
+رویداد سیستمی گروه واتساپ: `backend/lib/whatsappGroupEvents.js` و نسخهٔ مستقل Gateway در `gateway/src/whatsappGroupEvents.js`؛ فیلتر پیش از هر اثر جانبی در `services/incomingMessage.js` و مسیرهای native/poll/observer/delivery در Gateway. عضویت گروه فقط کش شناسایی را به‌روز می‌کند؛ نه پیام، نه پیش‌نمایش یا زمان آخرین پیام، نه شمارنده/پاسخ خودکار. کش گروه در همگام‌سازی فهرست قابل کشف است. سوابق قبلی پاک یا اصلاح نمی‌شوند.
+
 یادآوری حضور کارکنان (پیش‌فرض خاموش): `docs/STAFF-ATTENDANCE-REMINDERS.md`؛ سیاست و زمان محلی `backend/lib/staffAttendancePolicy.js`، سرویس/ارسال سیستمی `backend/services/staffAttendanceMonitor.js`، job و route هم‌نام، مدل `backend/models/StaffAttendanceMonitor.js`؛ رابط در تب حضور و غیاب `chunk-06.js` و `html-part-03.html`.
 
 یادآوری **دستی** و راه‌اندازی کارکنان: `docs/STAFF-ONBOARDING-FA.md`، `services/staffManualReminder.js` و `lib/staffOnboarding.js`؛ دکمه و چک‌لیست در تب حساب‌های `#staff-activity`، `chunk-06.js`؛ درخواست‌ها در مدل `StaffManualReminder` و route زیر `attendance-monitor/manual`، بدون ثبت غیبت یا فعال‌کردن خودکار پایش.
