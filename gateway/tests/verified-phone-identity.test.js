@@ -136,6 +136,24 @@ test('provider errors do not reveal details, guess a phone, or retry on each aut
     assert.equal(calls, 1);
     assert.equal(f.operations, 0);
 });
+test(
+    'a stalled provider lookup is bounded and releases its operation guard',
+    { timeout: 7000 },
+    async () => {
+        let calls = 0;
+        const f = fixture({
+            getContactLidAndPhone: () => {
+                calls++;
+                return new Promise(() => {});
+            },
+        });
+        const result = await f.request(lid);
+        assert.deepEqual(result.body, { chatId: lid, phone: null, verified: false });
+        assert.equal(f.operations, 0);
+        await f.request(lid);
+        assert.equal(calls, 1);
+    }
+);
 test('the identity route is registered after existing Gateway authentication', () => {
     const source = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
     assert(
