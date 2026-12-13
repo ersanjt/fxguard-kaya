@@ -88,6 +88,8 @@
 |------|------|------|
 | دکمه‌ها کار نمی‌کنند | `chunk-02.js` → `setupGlobalDelegatedHandlers` | باید `runAfterAuthReady` در `chunk-06` اجرا شود |
 | لاگین / رفرش / نشست | `chunk-02.js` + `chunk-06.js` | کوکی `crm_token` + `restoreSessionFromServer` |
+| بارگذاری اولیهٔ بدون پرش | `html-part-01.html` (`dashboardBoot`) · `chunk-06.js` · `dashboard.css` | نمایش پنل پس از تأیید نشست، تنظیمات سازمان و مسیریابی؛ خطای موقت با دکمهٔ تلاش مجدد، بدون نمایش وضعیت اتصال پیش‌فرض |
+| دریافت جایگزین واتساپ | `gateway/src/index.js` (`ensureInboundReception`, `hookIncomingMessageObserver`, `pollUnreadIncomingMessages`) | پس از بازیابی CONNECTED ناظر دریافت هم برقرار می‌شود؛ callbackهای Puppeteer به توابع Node دسترسی ندارند؛ تست در محیط جدا `inbound-browser-context.test.js`. وضعیت `inbound` فقط سلامت اجرای poll را نشان می‌دهد؛ تأیید دریافت واقعی نیازمند تطبیق پیام ورودی با CRM است. |
 | استایل صفحه مکالمات | `css/dashboard.css` (بلاک `#conversations`) | additive CSS، specificity |
 | لیست چت / حباب پیام | `chunk-03.js` + `html-part-02/03` | `#conversations`, `#chatMessages` |
 | آواتار مخاطب واتساپ | `chunk-02.js` (`customerAvatarDisplaySrc`) + `routes/customerAvatar.js` + gateway `GET /api/contacts/profile-pic` | Store `eurl`؛ placeholder یعنی واکشی شکست |

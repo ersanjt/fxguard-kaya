@@ -476,15 +476,6 @@ function looksLikeEmbeddedMediaPayload(text) {
     return !/\s/.test(raw) && compact.length >= 240 && /^[A-Za-z0-9+/]+=*$/.test(compact);
 }
 
-function historyMessageBody(m) {
-    const body = m && m.body != null ? String(m.body) : '';
-    const caption = m && m.caption != null ? String(m.caption) : '';
-    if (looksLikeEmbeddedMediaPayload(body)) {
-        return looksLikeEmbeddedMediaPayload(caption) ? '' : caption.trim();
-    }
-    return body || caption || (m && m.filename) || '';
-}
-
 function messageTextForCrm(msg) {
     if (!msg) return '';
     const caption = String(msg.caption || (msg._data && msg._data.caption) || '').trim();
@@ -1025,6 +1016,8 @@ let waOpsBusy = 0;
 /** وقتی رویداد message/message_create شلیک نشود، Store و unread را می‌خوانیم */
 let inboundPollTimer = null;
 let inboundPollBusy = false;
+let inboundPollLastSuccessAt = null;
+let inboundPollLastFailureAt = null;
 
 let lastQrImageDataUrl = null;
 let lastQrPayload = null;
@@ -1075,6 +1068,7 @@ async function tryRestoreWhatsAppReady() {
             connectionPhase = 'ready';
             healthCheckFailCount = 0;
             redisClient.set(waRedisKey('status'), 'ready').catch(() => {});
+            ensureInboundReception();
             logger.info('✅ WhatsApp ready restored via getState(CONNECTED)');
             return true;
         }
@@ -2197,6 +2191,11 @@ app.get('/api/status', async (req, res) => {
         rabbitmq: !!rabbitChannel,
         status,
         usable,
+        inbound: {
+            polling: !!inboundPollTimer,
+            lastPollSuccessAt: inboundPollLastSuccessAt,
+            lastPollFailureAt: inboundPollLastFailureAt,
+        },
     };
     if ((usable || connectionPhase === 'ready') && lastAccountInfo) {
         body.pushname = lastAccountInfo.name;
@@ -2807,6 +2806,11 @@ async function hookChatCollectionObserver() {
     }
 }
 
+function ensureInboundReception() {
+    if (!inboundPollTimer) startInboundPoll();
+    hookIncomingMessageObserver().catch(() => {});
+}
+
 function startInboundPoll() {
     stopInboundPoll();
     inboundPollTimer = setInterval(() => {
@@ -2971,6 +2975,35 @@ async function hookIncomingMessageObserver() {
     }
     try {
         const hooked = await client.pupPage.evaluate(() => {
+            function looksLikeEmbeddedMediaPayload(text) {
+                const raw = String(text || '').trim();
+                if (!raw) return false;
+                const compact = raw.replace(/\s+/g, '');
+                if (/^data:(image|video|audio|application)\//i.test(compact)) return true;
+                if (
+                    compact.startsWith('/9j/') ||
+                    compact.startsWith('iVBORw0KGgo') ||
+                    compact.startsWith('R0lGOD') ||
+                    compact.startsWith('UklGR') ||
+                    compact.startsWith('JVBERi0') ||
+                    compact.startsWith('T2dnUw')
+                ) {
+                    return true;
+                }
+                return (
+                    !/\s/.test(raw) && compact.length >= 240 && /^[A-Za-z0-9+/]+=*$/.test(compact)
+                );
+            }
+
+            function historyMessageBody(m) {
+                const body = m && m.body != null ? String(m.body) : '';
+                const caption = m && m.caption != null ? String(m.caption) : '';
+                if (looksLikeEmbeddedMediaPayload(body)) {
+                    return looksLikeEmbeddedMediaPayload(caption) ? '' : caption.trim();
+                }
+                return body || caption || (m && m.filename) || '';
+            }
+
             function jidOf(v) {
                 if (!v) return '';
                 if (typeof v === 'string') return v;
@@ -3225,6 +3258,37 @@ async function pollUnreadIncomingMessages() {
     try {
         const rows = await Promise.race([
             client.pupPage.evaluate(() => {
+                function looksLikeEmbeddedMediaPayload(text) {
+                    const raw = String(text || '').trim();
+                    if (!raw) return false;
+                    const compact = raw.replace(/\s+/g, '');
+                    if (/^data:(image|video|audio|application)\//i.test(compact)) return true;
+                    if (
+                        compact.startsWith('/9j/') ||
+                        compact.startsWith('iVBORw0KGgo') ||
+                        compact.startsWith('R0lGOD') ||
+                        compact.startsWith('UklGR') ||
+                        compact.startsWith('JVBERi0') ||
+                        compact.startsWith('T2dnUw')
+                    ) {
+                        return true;
+                    }
+                    return (
+                        !/\s/.test(raw) &&
+                        compact.length >= 240 &&
+                        /^[A-Za-z0-9+/]+=*$/.test(compact)
+                    );
+                }
+
+                function historyMessageBody(m) {
+                    const body = m && m.body != null ? String(m.body) : '';
+                    const caption = m && m.caption != null ? String(m.caption) : '';
+                    if (looksLikeEmbeddedMediaPayload(body)) {
+                        return looksLikeEmbeddedMediaPayload(caption) ? '' : caption.trim();
+                    }
+                    return body || caption || (m && m.filename) || '';
+                }
+
                 function collectModels(collection) {
                     if (!collection) return [];
                     try {
@@ -3374,6 +3438,7 @@ async function pollUnreadIncomingMessages() {
             }),
             timeoutReject(5000, 'inbound_poll_timeout'),
         ]);
+        inboundPollLastSuccessAt = Date.now();
         if (!Array.isArray(rows) || !rows.length) return;
         let accepted = 0;
         for (const raw of rows) {
@@ -3387,6 +3452,7 @@ async function pollUnreadIncomingMessages() {
             logger.info('Inbound poll delivered messages', { accepted, scanned: rows.length });
         }
     } catch (e) {
+        inboundPollLastFailureAt = Date.now();
         if (String(e && e.message) !== 'inbound_poll_timeout') {
             logger.warn('Inbound poll evaluate failed', { error: formatGatewayError(e) });
         }
@@ -4800,6 +4866,7 @@ function startServer() {
                 ]);
 
                 if (state === 'CONNECTED') {
+                    ensureInboundReception();
                     healthCheckFailCount = 0;
                     isClientReady = true;
                     lastReadyAt = Date.now();
