@@ -1,5 +1,6 @@
 """Offline integrity checks: no Docker, network, provider or live database."""
 import importlib.util
+import json
 import sqlite3
 import tempfile
 import unittest
@@ -12,6 +13,32 @@ spec.loader.exec_module(operator)
 
 
 class PreservationTest(unittest.TestCase):
+    def test_freeze_always_resumes_inflight_handlers_on_body_or_command_failure(self):
+        operator.M = {'backend': 'synthetic-backend'}
+        for command_fails in [False, True]:
+            state = {'Running': True, 'Paused': False}
+            commands = []
+            def execute(args, **_):
+                commands.append(args[1])
+                if args[1] == 'inspect': return json.dumps([{'State': state}]).encode()
+                if args[1] == 'pause':
+                    state['Paused'] = True
+                    if command_fails: raise RuntimeError('synthetic command failure after effect')
+                if args[1] == 'unpause': state['Paused'] = False
+                return b''
+            with patch.object(operator, 'execute', side_effect=execute):
+                with self.assertRaises(RuntimeError):
+                    with operator.frozen_backend():
+                        self.assertTrue(state['Paused'])
+                        raise RuntimeError('synthetic import failure')
+            self.assertFalse(state['Paused'])
+            self.assertEqual(commands.count('pause'), 1)
+            self.assertEqual(commands.count('unpause'), 1)
+        with patch.object(operator, 'execute', return_value=b'[{"State":{"Running":true,"Paused":true}}]') as execute:
+            with self.assertRaises(AssertionError):
+                with operator.frozen_backend(): pass
+            self.assertEqual(execute.call_count, 1, 'Do not resume another maintenance session')
+
     def test_application_health_requires_database_and_loopback_destination(self):
         class Response:
             status = 200

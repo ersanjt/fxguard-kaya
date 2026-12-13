@@ -5,6 +5,7 @@ previous records, or standby systems. See docs/WHATSAPP-HISTORY-RECOVERY.md.
 """
 import base64
 import collections
+import contextlib
 import datetime
 import hashlib
 import json
@@ -346,6 +347,26 @@ def backend_healthy():
         return False
 
 
+@contextlib.contextmanager
+def frozen_backend():
+    def state():
+        return json.loads(execute(['docker', 'inspect', M['backend']]))[0]['State']
+    previous = state()
+    assert previous['Running'] and not previous['Paused'], 'BACKEND_MUST_ALREADY_BE_RUNNING'
+    try:
+        # Freeze in-flight handlers rather than terminating their sockets or
+        # losing pending provider acknowledgments. SQLite still enforces its
+        # transaction lock; a pre-existing write transaction fails safely.
+        execute(['docker', 'pause', M['backend']], timeout=30)
+        current = state()
+        assert current['Running'] and current['Paused'], 'BACKEND_NOT_FROZEN'
+        yield
+    finally:
+        # Also covers a pause command that took effect but returned an error.
+        if state()['Paused']:
+            execute(['docker', 'unpause', M['backend']], timeout=30)
+
+
 def rehearse():
     assert not json.loads((STAGE / 'export-failures.json').read_text()), 'INCOMPLETE_CHAT_EXPORT'
     assert not json.loads((STAGE / 'media-failures.json').read_text()), 'UNVERIFIED_MEDIA'
@@ -382,15 +403,10 @@ def apply():
     assert not (STAGE / 'live-apply.json').exists()
     copy_media(ROOT / 'backend/uploads')
     started = time.monotonic()
-    stopped = False
     result = None
-    try:
-        # Gateway stays running and journals new inbound messages. Only the
-        # backend writer is stopped; no configuration is changed.
-        execute(['docker', 'stop', '-t', '20', M['backend']], timeout=45)
-        stopped = True
-        state = json.loads(execute(['docker', 'inspect', M['backend']]))[0]['State']
-        assert state['Running'] is False, 'BACKEND_NOT_STOPPED'
+    # Gateway stays running and journals inbound messages. Only backend
+    # execution is briefly frozen; its process and connections are retained.
+    with frozen_backend():
         backup(STAGE / 'live-before.sqlite')
         database = ROOT / 'backend/database.sqlite'
         before = snapshot(database)
@@ -404,9 +420,6 @@ def apply():
         assert c.execute('pragma quick_check').fetchone()[0] == 'ok'
         c.close()
         private('live-apply.json', {'result': result, 'oldRowsPreserved': True, 'schemaPreserved': True, 'rerunInsertable': 0})
-    finally:
-        if stopped:
-            execute(['docker', 'start', M['backend']], timeout=45)
     health = False
     for _ in range(30):
         if backend_healthy():
