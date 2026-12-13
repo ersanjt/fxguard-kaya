@@ -19,11 +19,14 @@ records. Normal live reception remains separate.
    existing media decryptor. Keep encryption keys only in private exports,
    never message metadata. Files must use `wa-recovery-<sha256>.<ext>`, be at most
    20 MiB and have verified hashes and sizes. Do not fabricate missing media.
-4. Run `backend/scripts/recover-whatsapp-history.js <bundle> --platform` for a
+4. Run `backend/scripts/recover-whatsapp-history.js <bundle> --tenant=<uuid>` for a
    read-only preview. An ambiguous identity, unsupported type, incomplete chat
    or unavailable attachment blocks application. New identities/conversations
    are restricted/hidden pending administrator review; existing visibility and
    assignments are not changed.
+   Use `--platform` only for genuinely legacy null-tenant data; do not infer
+   null ownership from a customer's public hostname. Pin the actual tenant ID
+   from the verified database and match it against the bundle.
 5. Make a consistent SQLite backup. Rehearse application against an isolated
    restored copy with networking disabled. Compare **all pre-existing rows**,
    and rerun to verify zero additional inserts.

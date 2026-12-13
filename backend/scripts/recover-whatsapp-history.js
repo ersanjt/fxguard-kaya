@@ -3,11 +3,12 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { createHash } = require('node:crypto');
 const models = require('../models');
-const { planRecovery, applyRecovery, snapshotModels } = require('../services/whatsappHistoryRecovery');
+const { planRecovery, applyRecovery, snapshotModels, recoveryTenant } = require('../services/whatsappHistoryRecovery');
 
 async function main() {
     const input = process.argv[2];
-    if (!input || !process.argv.includes('--platform')) throw new Error('EXPLICIT_PLATFORM_BUNDLE_REQUIRED');
+    if (!input) throw new Error('EXPLICIT_BUNDLE_REQUIRED');
+    const tenantId = recoveryTenant(process.argv.slice(3));
     const bundle = JSON.parse(fs.readFileSync(input, 'utf8'));
     for (const chat of bundle.chats || []) for (const row of chat.rows || []) {
         if (!row.mediaData) continue;
@@ -23,9 +24,9 @@ async function main() {
     }
     if (process.argv.includes('--apply')) {
         if (!process.argv.includes('--writers-stopped')) throw new Error('WRITERS_MUST_BE_STOPPED');
-        return applyRecovery(models, bundle, { tenantId: null, writersStopped: true });
+        return applyRecovery(models, bundle, { tenantId, writersStopped: true });
     }
-    const plan = planRecovery(await snapshotModels(models), bundle, { tenantId: null });
+    const plan = planRecovery(await snapshotModels(models), bundle, { tenantId });
     return { preview: true, insertable: plan.messages.length, skipped: plan.skipped, blocked: plan.blocked.length,
         incompleteChats: plan.incompleteChats.length, newCustomers: plan.customers.length, newConversations: plan.conversations.length };
 }

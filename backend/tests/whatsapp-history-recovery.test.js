@@ -1,12 +1,16 @@
 'use strict';
 const assert = require('node:assert/strict');
 const { Sequelize } = require('sequelize');
-const { planRecovery, applyRecovery, snapshotModels } = require('../services/whatsappHistoryRecovery');
+const { planRecovery, applyRecovery, snapshotModels, recoveryTenant } = require('../services/whatsappHistoryRecovery');
 const now = Math.floor(Date.now() / 1000);
 const jid = '905550000001@c.us';
 const bundle = { tenantId: null, from: now - 120000, until: now - 3600, chats: [{ id: jid, name: 'Synthetic contact', complete: true,
     rows: [{ id: 'synthetic-wa-1', chatId: jid, timestamp: now - 7200, fromMe: false, type: 'chat', body: 'Recovered fixture' }] }] };
 async function main() {
+    assert.equal(recoveryTenant(['--platform']), null);
+    const tenant = '11111111-1111-4111-a111-111111111111';
+    assert.equal(recoveryTenant(['--tenant=' + tenant]), tenant);
+    for (const args of [[], ['--tenant='], ['--tenant=foreign'], ['--tenant=' + tenant, '--platform'], ['--tenant=' + tenant, '--tenant=' + tenant]]) assert.throws(() => recoveryTenant(args));
     const sequelize = new Sequelize({ dialect: 'sqlite', storage: ':memory:', logging: false });
     const factories = require('../models/Conversation');
     const models = { sequelize, Customer: require('../models/Customer')(sequelize), Conversation: factories.Conversation(sequelize), Message: factories.Message(sequelize) };

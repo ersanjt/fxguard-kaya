@@ -16,6 +16,12 @@ function object(value) {
 }
 function sameTenant(row, tenantId) { return (row.tenantId || null) === tenantId; }
 function phone(value) { return String(value || '').replace(/@(c\.us|s\.whatsapp\.net)$/, '').replace(/^\+/, ''); }
+function recoveryTenant(args) {
+    const explicit = args.filter(a => a.startsWith('--tenant='));
+    if (explicit.length === 1 && !args.includes('--platform') && /^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(explicit[0].slice(9))) return explicit[0].slice(9);
+    if (!explicit.length && args.includes('--platform')) return null;
+    throw new Error('EXPLICIT_TENANT_REQUIRED');
+}
 
 function validateBundle(bundle, tenantId, now) {
     if (tenantId !== null && !/^[a-f0-9-]{36}$/i.test(String(tenantId))) throw new Error('EXPLICIT_TENANT_REQUIRED');
@@ -128,4 +134,4 @@ async function applyRecovery(models, bundle, { tenantId, writersStopped, now = D
     });
 }
 
-module.exports = { providerId, planRecovery, applyRecovery, snapshotModels };
+module.exports = { providerId, planRecovery, applyRecovery, snapshotModels, recoveryTenant };
