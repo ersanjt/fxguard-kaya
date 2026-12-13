@@ -806,6 +806,7 @@
             });
             if (window.KayaMessageActions) html += window.KayaMessageActions.renderPermissions(u, currentUser);
             if (window.KayaGroupManagement) html += window.KayaGroupManagement.renderPermissions(u, currentUser);
+            if (window.KayaChatTransfer) html += window.KayaChatTransfer.renderPermissions(u, currentUser);
             document.getElementById('userEditPerms').innerHTML = html;
             const btnDel = document.getElementById('btnUserDelete');
             if (btnDel) btnDel.style.display = (!isProtected && currentUser && currentUser.canDeleteUser && u.id !== (currentUser && currentUser.id)) ? '' : 'none';

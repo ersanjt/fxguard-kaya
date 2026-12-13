@@ -99,7 +99,7 @@ function getDefaults(role) {
 function getPermissions(user) {
     const actionPermissions = require('./messageActionPermissions');
     const groups = require('./contactGroupPermissions');
-    const messageActions = { resolve: (u, p) => groups.resolve(u, actionPermissions.resolve(u, p)) };
+    const messageActions = { resolve: (u, p) => require('./chatTransferPermissions').resolve(u, groups.resolve(u, actionPermissions.resolve(u, p))) };
     if (!user) return messageActions.resolve(null, getDefaults('agent'));
     if (isMainAdmin(user)) return messageActions.resolve(user, getDefaults('owner'));
     if (user.role === 'owner') return messageActions.resolve(user, getDefaults('owner'));
