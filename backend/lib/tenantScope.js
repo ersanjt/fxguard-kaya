@@ -121,6 +121,10 @@ function applyTenantScope(model, owners) {
 
 /** جدول‌های ریشه که tenantId از ابتدا در آن‌ها بود. */
 const TENANT_SCOPED_MODELS = [
+    'StaffAttendancePolicy',
+    'StaffAttendanceCase',
+    'StaffAttendanceNotice',
+    'StaffManualReminder',
     'User',
     'Customer',
     'Conversation',

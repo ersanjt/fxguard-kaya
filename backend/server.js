@@ -27,6 +27,7 @@ const { startScheduledBackupJob, stopScheduledBackupJob } = require('./jobs/sche
 const { startStaffPresenceJob, stopStaffPresenceJob } = require('./jobs/staffPresence');
 const { startWhatsappTrialJob, stopWhatsappTrialJob } = require('./jobs/whatsappTrial');
 const { startAppointmentRemindersJob, stopAppointmentRemindersJob } = require('./jobs/appointmentReminders');
+const { startStaffAttendanceMonitorJob, stopStaffAttendanceMonitorJob } = require('./jobs/staffAttendanceMonitor');
 const { expireStalePresence } = require('./lib/staffPresence');
 const telegramBotService = require('./services/telegramBotService');
 const { getPanelSettings, getPanelAlertConfig } = require('./services/panelSettingsLoader');
@@ -112,6 +113,7 @@ async function startServer() {
         startStaffPresenceJob(io);
         startWhatsappTrialJob();
         startAppointmentRemindersJob();
+        startStaffAttendanceMonitorJob();
 
         const PORT = process.env.PORT || 3002;
         await new Promise((resolve, reject) => {
@@ -157,6 +159,7 @@ async function gracefulShutdown(signal) {
     stopStaffPresenceJob();
     stopWhatsappTrialJob();
     stopAppointmentRemindersJob();
+    stopStaffAttendanceMonitorJob();
 
     const forceExitTimer = setTimeout(() => {
         logger.warn('Graceful shutdown timed out — forcing exit');

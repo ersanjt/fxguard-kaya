@@ -18129,7 +18129,8 @@
                 return;
             }
             list.classList.remove('empty');
-            var hdr = [t('label_name'), t('staff_col_role'), t('th_status'), t('staff_totp'), t('staff_telegram'), t('staff_logged_today'), t('staff_device'), t('th_last_login')];
+            var hdr = [t('label_name'), t('staff_col_role'), t('th_status'), t('staff_totp'), t('staff_telegram'), t('staff_logged_today'), t('staff_device'), t('th_last_login'),
+                staffReminderLabel('اطلاعات ضروری پروفایل', 'Essential profile', 'Temel profil'), staffReminderLabel('یادآوری سیستمی', 'System reminder', 'Sistem hatırlatması')];
             var body = rows.map(function(u) {
                 var statusClass = u.live ? (u.status || 'online') : 'offline';
                 var statusLabel = { online: t('status_online'), away: t('status_away'), busy: t('status_busy'), offline: t('status_offline') }[statusClass] || statusClass;
@@ -18142,9 +18143,77 @@
                     '<td data-label="' + hdr[4] + '">' + staffFlag(!!u.telegramLinked, 'staff_flag_linked', 'staff_flag_missing') + '</td>' +
                     '<td data-label="' + hdr[5] + '">' + staffFlag(!!u.loggedInToday, 'staff_flag_yes', 'staff_flag_no') + '</td>' +
                     '<td data-label="' + hdr[6] + '">' + staffEmptyOrText(staffDeviceLabel(u.deviceKey, u.deviceLabel)) + '</td>' +
-                    '<td data-label="' + hdr[7] + '">' + (lastLogin ? escapeHtml(lastLogin) : staffEmptyOrText('')) + '</td></tr>';
+                    '<td data-label="' + hdr[7] + '">' + (lastLogin ? escapeHtml(lastLogin) : staffEmptyOrText('')) + '</td>' +
+                    '<td data-label="' + hdr[8] + '">' + staffFlag(!!u.onboarding?.profileComplete, 'staff_flag_yes', 'staff_flag_missing') + '</td>' +
+                    '<td data-label="' + hdr[9] + '">' + (u.canRemindSystem ? '<button type="button" class="btn-secondary btn-sm" data-staff-reminder="' + escapeHtml(u.id) + '">' + escapeHtml(staffReminderLabel('یادآوری / راه‌اندازی', 'Remind / set up', 'Hatırlat / kurulum')) + '</button>' : '—') + '</td></tr>';
             }).join('');
             list.innerHTML = '<table class="sup-table staff-table"><thead><tr>' + hdr.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
+            list.querySelectorAll('[data-staff-reminder]').forEach(button => { button.onclick = event => {
+                event.stopPropagation(); openStaffManualReminder(button.getAttribute('data-staff-reminder'));
+            }; });
+        }
+        function staffReminderLabel(fa, en, tr) { return LANG === 'en' ? en : LANG === 'tr' ? tr : fa; }
+        async function openStaffManualReminder(userId) {
+            const l = staffReminderLabel;
+            const user = staffActivityRosterData.find(u => u.id === userId);
+            if (!user?.canRemindSystem) return;
+            const d = document.createElement('dialog'); d.className = 'wa-message-dialog staff-reminder-dialog';
+            const heading = document.createElement('h3'); heading.textContent = l('یادآوری دستی از طرف سیستم', 'Manual system reminder', 'Manuel sistem hatırlatması');
+            d.setAttribute('aria-label', heading.textContent);
+            const name = document.createElement('p'); name.textContent = user.name || user.username;
+            const label = document.createElement('label'); label.textContent = l('نوع پیام', 'Message type', 'Mesaj türü');
+            const select = document.createElement('select'); select.setAttribute('aria-label', label.textContent);
+            [['attendance', l('یادآوری ورود در ساعت کاری خود همکار', 'Login reminder during the employee’s working hours', 'Çalışanın mesai saatinde giriş hatırlatması')],
+                ['setup', l('تکمیل پروفایل، امنیت و اتصال تلگرام', 'Complete profile, security and Telegram setup', 'Profil, güvenlik ve Telegram kurulumu')]].forEach(([value, text]) => {
+                const option = document.createElement('option'); option.value = value; option.textContent = text; select.appendChild(option);
+            });
+            select.value = user.onboarding?.ready ? 'attendance' : 'setup'; label.appendChild(select);
+            const message = document.createElement('p'); message.className = 'staff-reminder-preview';
+            const channels = document.createElement('p'); const status = document.createElement('p'); status.setAttribute('role', 'status');
+            const actions = document.createElement('div'); actions.className = 'wa-message-dialog-actions';
+            const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn-secondary wa-message-cancel'; cancel.textContent = l('بستن', 'Close', 'Kapat'); cancel.onclick = () => d.close();
+            const send = document.createElement('button'); send.type = 'button'; send.className = 'btn-primary'; send.textContent = l('ارسال سیستمی به این همکار', 'Send system reminder to this colleague', 'Bu çalışana sistem hatırlatması gönder');
+            const check = document.createElement('button'); check.type = 'button'; check.className = 'btn-secondary'; check.textContent = l('فقط بررسی نتیجه', 'Check result only', 'Yalnızca sonucu kontrol et'); check.hidden = true;
+            actions.append(cancel, check, send); d.append(heading, name, label, message, channels, status, actions); document.body.appendChild(d);
+            d.addEventListener('close', () => d.remove(), { once: true }); d.showModal();
+            const requestId = crypto.randomUUID(); let resultId = requestId, submitted = false, previewVersion = 0;
+            const base = '/api/supervision/attendance-monitor/manual';
+            async function api(path, options) {
+                const r = await apiFetch(base + path, options);
+                if (!r.ok) throw new Error(r.data?.error || t('loading_err'));
+                return r.data;
+            }
+            const states = { queued: l('شروع نشده', 'Not started', 'Başlatılmadı'), started: l('شروع شده؛ نتیجه نامشخص', 'Started; outcome unknown', 'Başlatıldı; sonuç belirsiz'),
+                accepted: l('پذیرفته‌شده در سرویس', 'Provider accepted', 'Sağlayıcı kabul etti'), unknown: l('نامشخص؛ ارسال تکرار نمی‌شود', 'Unknown; no resend', 'Belirsiz; tekrar gönderilmez'),
+                unavailable: l('کانال آماده نیست', 'Channel unavailable', 'Kanal kullanılamıyor'), failed: l('ناموفق', 'Failed', 'Başarısız'), skipped_online: l('همکار آنلاین شد؛ ارسال نشد', 'Employee online; skipped', 'Çalışan çevrimiçi; atlandı') };
+            function renderResult(r) {
+                resultId = r.id; check.hidden = false;
+                status.textContent = l('نتیجه درخواست ثبت‌شده', 'Recorded request result', 'Kayıtlı istek sonucu') + (r.createdAt ? ' · ' + new Date(r.createdAt).toLocaleString() : '') + '\n'
+                    + ['whatsapp', 'telegram'].map(c => (c === 'whatsapp' ? l('واتساپ', 'WhatsApp', 'WhatsApp') : l('تلگرام', 'Telegram', 'Telegram')) + ': ' + (states[r.deliveries?.[c]] || r.deliveries?.[c] || '—')).join('\n');
+            }
+            async function loadPreview() {
+                const version = ++previewVersion; send.disabled = true;
+                check.hidden = true; resultId = requestId;
+                try {
+                    const p = await api('/preview/' + encodeURIComponent(userId) + '?kind=' + select.value);
+                    if (version !== previewVersion || !d.isConnected) return;
+                    message.textContent = p.message;
+                    const ready = l('آماده بررسی ارسال', 'Ready for sending check', 'Gönderim kontrolüne hazır'), missing = l('نیازمند اتصال یا تکمیل اطلاعات', 'Link or profile details missing', 'Bağlantı veya profil eksik');
+                    channels.textContent = l('واتساپ', 'WhatsApp', 'WhatsApp') + ': ' + (p.channels.whatsapp ? ready : missing) + '\n' + l('تلگرام', 'Telegram', 'Telegram') + ': ' + (p.channels.telegram ? ready : missing);
+                    status.textContent = l('فقط با تأیید شما ارسال می‌شود؛ غیبت ثبت نمی‌شود. روزانه یک بار برای هر نوع پیام؛ تلگرام باید قبلاً توسط خود همکار متصل شده باشد.', 'Only sent with your confirmation; no absence is recorded. Once per UTC day for each message type; the employee must link Telegram first.', 'Yalnızca onayınızla gönderilir; devamsızlık kaydedilmez. Her mesaj türü UTC gününde bir kez gönderilir; çalışan önce Telegram bağlantısını kurmalıdır.');
+                    send.disabled = submitted || (!p.channels.whatsapp && !p.channels.telegram) || (p.kind === 'attendance' && p.online);
+                    if (p.kind === 'attendance' && p.online) status.textContent = l('این همکار اکنون آنلاین است.', 'This colleague is online now.', 'Bu çalışan şu anda çevrimiçi.');
+                    if (p.recent) { renderResult(p.recent); send.disabled = true; }
+                } catch (e) { if (version === previewVersion) status.textContent = e.message; }
+            }
+            select.onchange = loadPreview;
+            check.onclick = async () => { check.disabled = true; try { renderResult(await api('/operations/' + resultId)); } catch (e) { status.textContent = e.message; } finally { check.disabled = false; } };
+            send.onclick = async () => {
+                if (submitted) return; submitted = true; send.disabled = true; select.disabled = true;
+                try { renderResult(await api('', { method: 'POST', body: JSON.stringify({ requestId, userId, kind: select.value }) })); }
+                catch (e) { status.textContent = e.message + ' ' + l('ارسال را تکرار نکنید؛ فقط نتیجه را بررسی کنید.', 'Do not resend; check the result only.', 'Tekrar göndermeyin; yalnızca sonucu kontrol edin.'); check.hidden = false; }
+            };
+            await loadPreview();
         }
         function renderStaffEvents() {
             var list = document.getElementById('staffEventsList');
@@ -18169,7 +18238,148 @@
             list.innerHTML = '<table class="sup-table staff-table"><thead><tr>' + hdr.map(function(h) { return '<th>' + h + '</th>'; }).join('') + '</tr></thead><tbody>' + body + '</tbody></table>';
         }
 
+        function setupStaffAttendanceMonitor() {
+            const box = document.getElementById('staffAttendanceMonitor');
+            if (!box) return;
+            box.hidden = !currentUser || !['owner', 'admin'].includes(currentUser.role);
+            if (box.hidden) { document.getElementById('staffMonitorContent').replaceChildren(); delete box.dataset.ready; return; }
+            if (box.dataset.ready === currentUser.id) return;
+            box.dataset.ready = currentUser.id;
+            document.getElementById('staffMonitorContent').replaceChildren();
+            const l = (fa, en, tr) => LANG === 'en' ? en : LANG === 'tr' ? tr : fa;
+            box.querySelector('summary').textContent = l('یادآوری سیستمی و بررسی عدم ورود', 'System reminders and attendance review', 'Sistem hatırlatmaları ve devam incelemesi');
+            box.querySelector('p').textContent = l('پیام با نام سیستم سازمان ارسال می‌شود. عدم ورود به‌تنهایی غیبت غیرموجه نیست؛ تصمیم نهایی با مدیر است.', 'Messages use the organization system identity. Missing login alone is not an unexcused absence; a manager reviews the case.', 'Mesajlar kuruluş sistemi adına gönderilir. Giriş olmaması tek başına mazeretsiz devamsızlık değildir; yönetici inceler.');
+            const load = document.getElementById('staffMonitorLoad');
+            load.textContent = l('بارگذاری تنظیمات و وضعیت', 'Load settings and status', 'Ayarları ve durumu yükle');
+            const content = document.getElementById('staffMonitorContent');
+            const status = document.getElementById('staffMonitorStatus');
+            const path = '/api/supervision/attendance-monitor';
+            let version = 0, exceptions = [], staff = [], page = 1;
+            const esc = value => escapeHtml(String(value)).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+            async function api(url, opts) {
+                const r = await apiFetch(path + url, opts);
+                if (!r.ok) throw new Error(r.data?.error || t('loading_err'));
+                return r.data;
+            }
+            function error(e) { status.textContent = e.message || t('loading_err'); }
+            function exceptionList() {
+                const list = content.querySelector('[data-exceptions]');
+                list.innerHTML = '';
+                exceptions.forEach((e, i) => {
+                    const item = document.createElement('li');
+                    item.textContent = (staff.find(s => s.id === e.userId)?.name || l('همه کارکنان', 'All staff', 'Tüm çalışanlar')) + ' · ' + e.from + ' — ' + e.to + ' · ' + e.reason + ' ';
+                    const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'btn-secondary btn-sm';
+                    remove.textContent = l('برداشتن استثنا', 'Remove exception', 'İstisnayı kaldır');
+                    remove.onclick = () => { exceptions.splice(i, 1); exceptionList(); };
+                    item.appendChild(remove); list.appendChild(item);
+                });
+            }
+            async function showPreview() {
+                try {
+                    const r = await api('/preview');
+                    const rows = r.data || [];
+                    content.querySelector('[data-preview]').textContent = rows.map(s => (s.name || s.userId) + ': '
+                        + (s.exempt ? l('استثنا', 'Exempt', 'İstisna') : s.present ? l('حضور ثبت‌شده', 'Presence recorded', 'Katılım kaydedildi') : l('حضور ثبت نشده', 'No presence recorded', 'Katılım kaydedilmedi'))
+                        + (!s.telegramLinked ? l('؛ تلگرام متصل نیست', '; Telegram not linked', '; Telegram bağlı değil') : '')
+                        + (!s.mobileConfigured ? l('؛ شماره موبایل ندارد', '; No mobile number', '; Cep numarası yok') : '')).join('\n') || l('کارمندی انتخاب نشده است.', 'No staff selected.', 'Çalışan seçilmedi.');
+                } catch (e) { error(e); }
+            }
+            async function cases() {
+                const r = await api('/cases?page=' + page + '&limit=25');
+                const labels = { pending_review: l('نیازمند بررسی', 'Pending review', 'İnceleme bekliyor'), present: l('حضور ثبت‌شده', 'Presence recorded', 'Katılım kaydedildi'),
+                    excused: l('موجه / استثنا', 'Excused / exempt', 'Mazeretli / istisna'), unexcused: l('غیرموجه؛ تأیید مدیر', 'Unexcused; manager confirmed', 'Mazeretsiz; yönetici onaylı'),
+                    accepted: l('پذیرفته‌شده در سرویس', 'Provider accepted', 'Sağlayıcı kabul etti'), started: l('شروع شده؛ نتیجه نامشخص', 'Started; outcome unknown', 'Başlatıldı; sonuç belirsiz'),
+                    unknown: l('نتیجه نامشخص؛ بدون تکرار', 'Unknown; no retry', 'Belirsiz; tekrar yok'), shared_recipient: l('گیرنده مشترک؛ ارسال دوباره جلوگیری شد', 'Shared recipient; duplicate suppressed', 'Ortak alıcı; tekrar engellendi'), unavailable: l('کانال آماده نیست', 'Channel unavailable', 'Kanal kullanılamıyor'), failed: l('ناموفق', 'Failed', 'Başarısız') };
+                const target = content.querySelector('[data-cases]');
+                target.innerHTML = '';
+                (r.data || []).forEach(row => {
+                    const item = document.createElement('article'); item.className = 'staff-monitor-case';
+                    const title = document.createElement('p');
+                    title.textContent = (staff.find(s => s.id === row.userId)?.name || row.userId) + ' · ' + row.date + ' · ' + (labels[row.status] || row.status) + ' · ' + row.consecutiveDays
+                        + (row.reviewRequired ? l(' · نیازمند پیگیری مدیر', ' · Manager follow-up required', ' · Yönetici takibi gerekli') : '');
+                    item.appendChild(title);
+                    const delivery = document.createElement('p');
+                    delivery.textContent = row.notices.map(n => n.channel + ': ' + (labels[n.state] || n.state)).join(' / ');
+                    item.appendChild(delivery);
+                    if (row.status === 'pending_review' && row.userId !== currentUser.id) {
+                        ['excused', 'unexcused'].forEach(next => {
+                            const b = document.createElement('button'); b.type = 'button'; b.className = 'btn-secondary'; b.textContent = labels[next];
+                            b.onclick = async () => {
+                                if (!window.confirm(l('مرخصی، تعطیلی، حضور و مشکلات فنی را بررسی کرده‌اید؟ تصمیم نهایی ذخیره شود؟', 'Have you checked leave, holidays, presence and technical issues? Save the final decision?', 'İzin, tatil, katılım ve teknik sorunları kontrol ettiniz mi? Son karar kaydedilsin mi?'))) return;
+                                b.disabled = true;
+                                try { await api('/cases/' + encodeURIComponent(row.id) + '/review', { method: 'POST', body: JSON.stringify({ status: next, reason: 'manager_review', version: row.version }) }); await cases(); }
+                                catch (e) { error(e); b.disabled = false; }
+                            };
+                            item.appendChild(b);
+                        });
+                    }
+                    target.appendChild(item);
+                });
+                content.querySelector('[data-prev]').disabled = page <= 1;
+                content.querySelector('[data-next]').disabled = page * 25 >= r.total;
+                content.querySelector('[data-page]').textContent = String(page);
+            }
+            load.onclick = async () => {
+                load.disabled = true; status.textContent = t('loading');
+                try {
+                    const r = await api(''); staff = r.staff || []; version = r.policy?.version || 0;
+                    const c = r.policy?.config || { enabled: false, deadline: '', effectiveFrom: '', timeZone: 'Europe/Istanbul', workdays: [], staffIds: [], channels: ['telegram', 'whatsapp'], reviewAfterDays: 2, exceptions: [] };
+                    exceptions = c.exceptions.map(e => ({ ...e }));
+                    const field = (label, input) => '<label>' + label + input + '</label>';
+                    const check = (name, value, label, selected) => '<label class="staff-monitor-check"><input type="checkbox" name="' + name + '" value="' + esc(String(value)) + '"' + (selected ? ' checked' : '') + '>' + esc(label) + '</label>';
+                    content.innerHTML = '<form class="staff-monitor-form">'
+                        + check('enabled', '1', l('فعال‌سازی ارسال خودکار از تاریخ شروع', 'Enable scheduled sending from the start date', 'Başlangıç tarihinden itibaren otomatik gönder'), c.enabled)
+                        + '<div class="staff-monitor-grid">'
+                        + field(l('منطقه زمانی', 'Time zone', 'Saat dilimi'), '<input name="timeZone" required value="' + esc(c.timeZone) + '" dir="ltr" placeholder="Europe/Istanbul">')
+                        + field(l('مهلت ورود', 'Login deadline', 'Giriş süresi'), '<input name="deadline" type="time" required value="' + esc(c.deadline) + '">')
+                        + field(l('شروع پایش (فردا یا بعد)', 'Monitoring starts (tomorrow or later)', 'İzleme başlangıcı (yarın veya sonrası)'), '<input name="effectiveFrom" type="date" required value="' + esc(c.effectiveFrom) + '">')
+                        + field(l('ارجاع به بررسی پس از چند روز کاری؟', 'Escalate for review after working days', 'Kaç iş gününden sonra inceleme?'), '<input name="reviewAfterDays" type="number" min="1" max="30" required value="' + Number(c.reviewAfterDays) + '">')
+                        + '</div><fieldset><legend>' + l('روزهای کاری', 'Working days', 'İş günleri') + '</legend>'
+                        + [l('یکشنبه', 'Sunday', 'Pazar'), l('دوشنبه', 'Monday', 'Pazartesi'), l('سه‌شنبه', 'Tuesday', 'Salı'), l('چهارشنبه', 'Wednesday', 'Çarşamba'), l('پنجشنبه', 'Thursday', 'Perşembe'), l('جمعه', 'Friday', 'Cuma'), l('شنبه', 'Saturday', 'Cumartesi')].map((name, i) => check('workdays', i, name, c.workdays.includes(i))).join('')
+                        + '</fieldset><fieldset><legend>' + l('کارکنان مشمول؛ حساب‌های فنی را انتخاب نکنید', 'Enrolled staff; exclude technical accounts', 'Kapsamdaki çalışanlar; teknik hesapları seçmeyin') + '</legend>'
+                        + staff.map(s => check('staffIds', s.id, s.name || s.id, c.staffIds.includes(s.id))).join('')
+                        + '</fieldset><fieldset><legend>' + l('کانال ارسال سیستمی', 'System delivery channels', 'Sistem gönderim kanalları') + '</legend>'
+                        + check('channels', 'telegram', 'Telegram', c.channels.includes('telegram')) + check('channels', 'whatsapp', 'WhatsApp', c.channels.includes('whatsapp'))
+                        + '</fieldset><fieldset><legend>' + l('مرخصی، تعطیلی و استثناهای فنی', 'Leave, holidays and technical exceptions', 'İzin, tatil ve teknik istisnalar') + '</legend>'
+                        + '<div class="staff-monitor-grid">' + field(l('کارمند', 'Staff member', 'Çalışan'), '<select name="exceptionUser"><option value="">' + l('همه کارکنان', 'All staff', 'Tüm çalışanlar') + '</option>' + staff.map(s => '<option value="' + esc(s.id) + '">' + esc(s.name || s.id) + '</option>').join('') + '</select>')
+                        + field(l('از تاریخ', 'From', 'Başlangıç'), '<input name="exceptionFrom" type="date">') + field(l('تا تاریخ', 'To', 'Bitiş'), '<input name="exceptionTo" type="date">')
+                        + field(l('دلیل', 'Reason', 'Neden'), '<select name="exceptionReason"><option value="leave">' + l('مرخصی', 'Leave', 'İzin') + '</option><option value="holiday">' + l('تعطیلی', 'Holiday', 'Tatil') + '</option><option value="technical">' + l('مشکل فنی', 'Technical issue', 'Teknik sorun') + '</option></select>')
+                        + '</div><button type="button" class="btn-secondary" data-add-exception>' + l('افزودن استثنا به تنظیمات', 'Add exception to settings', 'Ayarlara istisna ekle') + '</button><ul data-exceptions></ul></fieldset>'
+                        + '<button type="submit" class="btn-primary">' + l('ذخیره تنظیمات و وضعیت فعال‌سازی', 'Save settings and activation state', 'Ayarları ve etkinleştirme durumunu kaydet') + '</button></form>'
+                        + '<p>' + l('پیش‌نمایش فقط تنظیمات ذخیره‌شده را بررسی می‌کند و پیامی نمی‌فرستد. نتیجه ارسال به معنی خوانده‌شدن نیست. بررسی نهایی از روز بعد انجام می‌شود.', 'Preview uses saved settings and sends nothing. Provider acceptance does not mean read. Final review is available the next day.', 'Önizleme kayıtlı ayarları kullanır ve mesaj göndermez. Sağlayıcının kabulü okunma anlamına gelmez. Son inceleme ertesi gün yapılır.') + '</p>'
+                        + '<button type="button" class="btn-secondary" data-preview-button>' + l('پیش‌نمایش بدون ارسال', 'Preview without sending', 'Göndermeden önizle') + '</button><pre data-preview></pre><div data-cases></div>'
+                        + '<div class="staff-monitor-pages"><button type="button" class="btn-secondary" data-prev>' + l('قبلی', 'Previous', 'Önceki') + '</button><span data-page></span><button type="button" class="btn-secondary" data-next>' + l('بعدی', 'Next', 'Sonraki') + '</button></div>';
+                    exceptionList();
+                    const form = content.querySelector('form');
+                    form.querySelector('[data-add-exception]').onclick = () => {
+                        const f = new FormData(form);
+                        if (!f.get('exceptionFrom') || !f.get('exceptionTo') || f.get('exceptionFrom') > f.get('exceptionTo')) { status.textContent = l('بازه استثنا معتبر نیست.', 'Invalid exception dates.', 'İstisna tarihleri geçersiz.'); return; }
+                        exceptions.push({ userId: f.get('exceptionUser') || null, from: f.get('exceptionFrom'), to: f.get('exceptionTo'), reason: f.get('exceptionReason') }); exceptionList();
+                    };
+                    form.onsubmit = async event => {
+                        event.preventDefault(); const button = form.querySelector('[type="submit"]'); button.disabled = true;
+                        const f = new FormData(form);
+                        const config = { enabled: f.has('enabled'), timeZone: f.get('timeZone'), deadline: f.get('deadline'), effectiveFrom: f.get('effectiveFrom'),
+                            workdays: f.getAll('workdays').map(Number), staffIds: f.getAll('staffIds'), channels: f.getAll('channels'), reviewAfterDays: Number(f.get('reviewAfterDays')), exceptions };
+                        try { const saved = await api('', { method: 'PUT', body: JSON.stringify({ config, version }) }); version = saved.policy.version; status.textContent = l('ذخیره شد.', 'Saved.', 'Kaydedildi.'); await showPreview(); }
+                        catch (e) { error(e); } finally { button.disabled = false; }
+                    };
+                    content.querySelector('[data-preview-button]').onclick = showPreview;
+                    content.querySelector('[data-prev]').onclick = () => { page = Math.max(1, page - 1); cases().catch(error); };
+                    content.querySelector('[data-next]').onclick = () => { page++; cases().catch(error); };
+                    await cases(); status.textContent = c.enabled ? l('پایش فعال است.', 'Monitoring enabled.', 'İzleme etkin.') : l('پایش غیرفعال است؛ هیچ پیام خودکاری ارسال نمی‌شود.', 'Monitoring disabled; no automatic messages.', 'İzleme kapalı; otomatik mesaj gönderilmez.');
+                } catch (e) { error(e); } finally { load.disabled = false; }
+            };
+        }
+
         async function loadStaffActivity(opts) {
+            setupStaffAttendanceMonitor();
+            const reminderShortcut = document.getElementById('staffManualReminderShortcut');
+            if (reminderShortcut) {
+                reminderShortcut.hidden = !currentUser || !(currentUser.role === 'owner' || currentUser.isMainAdmin || currentUser.isProtectedAdmin);
+                reminderShortcut.textContent = staffReminderLabel('راه‌اندازی کارکنان و یادآوری دستی', 'Staff setup and manual reminders', 'Çalışan kurulumu ve manuel hatırlatmalar');
+                reminderShortcut.onclick = () => switchStaffActivityTab('accounts');
+            }
             const refreshAttendance = !!(opts && opts.refreshAttendance);
             const onlineList = document.getElementById('onlineStaffList');
             const loginsList = document.getElementById('loginsList');

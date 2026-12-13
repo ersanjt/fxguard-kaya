@@ -186,6 +186,7 @@
                                 <button type="button" class="btn-secondary btn-sm" id="staffActivitySearchClear" hidden data-i18n="clear">پاک کردن</button>
                             </div>
                             <div id="staffActivitySearchResults" class="staff-activity-search-results" hidden></div>
+                            <button type="button" class="btn-secondary" id="staffManualReminderShortcut" hidden>راه‌اندازی کارکنان و یادآوری دستی</button>
                         </div>
                     </header>
                     <div class="staff-activity-stats-row">
@@ -309,6 +310,13 @@
                             <div id="staffEventsList" class="staff-activity-list empty" data-i18n="loading">در حال بارگذاری...</div>
                         </section>
                         <section class="staff-activity-panel" id="staffPanelAttendance" data-staff-panel="attendance" role="tabpanel" aria-labelledby="staffTabAttendance" hidden>
+                            <details id="staffAttendanceMonitor" class="staff-monitor" hidden>
+                                <summary>یادآوری سیستمی و بررسی عدم ورود</summary>
+                                <p>یادآوری با نام سیستم سازمان ارسال می‌شود. نبود ورود به‌تنهایی غیبت غیرموجه نیست؛ تصمیم نهایی پس از بررسی مدیر ثبت می‌شود.</p>
+                                <button type="button" class="btn-secondary" id="staffMonitorLoad">بارگذاری تنظیمات و وضعیت</button>
+                                <p id="staffMonitorStatus" role="status" aria-live="polite"></p>
+                                <div id="staffMonitorContent"></div>
+                            </details>
                             <div class="staff-panel-toolbar">
                                 <div class="staff-panel-toolbar-left">
                                     <h3 class="staff-activity-section-title" data-i18n="attendance_report">گزارش حضور و غیاب</h3>
