@@ -10,6 +10,7 @@
 const { Client, LocalAuth, MessageMedia } = require('whatsapp-web.js');
 const { quotedSendOptions } = require('./quotedMessage');
 const { cachedPhoneIdentity } = require('./phoneIdentity');
+const { isGroupSystemEvent } = require('./whatsappGroupEvents');
 const qrcode = require('qrcode-terminal');
 const QRCode = require('qrcode');
 const express = require('express');
@@ -1534,6 +1535,8 @@ function attachClientEvents(c) {
             });
         }
         const isGroup = isWhatsAppGroupChat(chat, msg);
+        if (isGroupSystemEvent({ type: msg.type, from: msg.from, to: msg.to, chat: { isGroup } }))
+            return;
         let contact = null;
         try {
             const contactPromise =
@@ -1735,53 +1738,20 @@ function attachClientEvents(c) {
         }
     });
 
-    // اضافه شدن این شماره به گروه — مکالمه را همان لحظه در CRM بساز
+    // Group membership is discovery metadata, not a customer chat message.
     c.on('group_join', async (notification) => {
         try {
             const chat = await notification.getChat().catch(() => null);
             const groupId =
-                (chat && chat.id && (chat.id._serialized || chat.id)) ||
+                (chat?.id && (chat.id._serialized || chat.id)) ||
                 notification?.chatId ||
-                notification?.id?.remote ||
-                null;
+                notification?.id?.remote;
             if (!groupId || !/@g\.us$/i.test(String(groupId))) return;
-            const joinId =
-                notification?.id?.id || (notification?.id && notification.id._serialized) || null;
-            if (joinId && (await isDuplicateIncomingGatewayMessage(joinId))) return;
-            const groupName =
-                (chat && (chat.name || chat.subject || chat.formattedTitle)) ||
-                notification?.body ||
-                null;
-            const messageData = {
-                id: joinId || `group_join_${String(groupId)}_${Date.now()}`,
-                from: String(groupId),
-                to: String(groupId),
-                body: groupName
-                    ? `فعالیت در گروه «${String(groupName).trim()}»`
-                    : 'این شماره به گروه واتساپ اضافه شد',
-                timestamp: notification?.timestamp || Math.floor(Date.now() / 1000),
-                hasMedia: false,
-                type: 'gp2',
-                fromMe: false,
-                contact: { number: null, name: groupName || null },
-                chat: {
-                    id: String(groupId),
-                    name: groupName ? String(groupName).trim() : null,
-                    isGroup: true,
-                },
-            };
-            rememberSeenChat(
-                String(groupId),
-                groupName,
-                true,
-                messageData.body,
-                messageData.timestamp
-            );
-            await deliverIncomingMessage(messageData);
-            io.emit('new_message', messageData);
-            logger.info('👥 Group join captured', { groupId: String(groupId), name: groupName });
+            const name = chat?.name || chat?.subject || chat?.formattedTitle || null;
+            // Null preview/time retain the previous real message in the cache.
+            rememberSeenChat(String(groupId), name, true, null, null);
         } catch (error) {
-            logger.warn('group_join handling failed', { error: formatGatewayError(error) });
+            logger.warn('Group discovery failed', { error: formatGatewayError(error) });
         }
     });
 }
@@ -1886,6 +1856,7 @@ async function sendToBackendWithRetry(messageData) {
  * (health: rabbitmq disabled) پیام‌ها در صف گم می‌شوند. فقط با INCOMING_VIA=rabbit صف استفاده شود.
  */
 async function deliverIncomingMessage(messageData) {
+    if (isGroupSystemEvent(messageData)) return;
     if (messageData && messageData.media && messageData.media.data) {
         messageData.media = await persistInboundMediaFile(messageData.media, messageData.type);
         if (messageData.media && messageData.media.url) messageData.hasMedia = true;
@@ -2844,7 +2815,7 @@ function stopInboundPoll() {
 }
 
 async function ingestStoreInboundMessage(raw, via) {
-    if (!raw || raw.fromMe) return false;
+    if (!raw || raw.fromMe || isGroupSystemEvent(raw)) return false;
     const waMsgId = raw.id ? String(raw.id).trim() : '';
     if (!waMsgId) return false;
     if (await isDuplicateIncomingGatewayMessage(waMsgId)) return false;
@@ -3183,7 +3154,8 @@ async function hookIncomingMessageObserver() {
                     type === 'e2e_notification' ||
                     type === 'protocol' ||
                     type === 'ciphertext' ||
-                    type === 'notification_template'
+                    type === 'notification_template' ||
+                    ['gp2', 'group_notification', 'notification', 'groups_v4_invite'].includes(type)
                 ) {
                     return null;
                 }
@@ -3341,7 +3313,10 @@ async function pollUnreadIncomingMessages() {
                         type === 'e2e_notification' ||
                         type === 'protocol' ||
                         type === 'ciphertext' ||
-                        type === 'notification_template'
+                        type === 'notification_template' ||
+                        ['gp2', 'group_notification', 'notification', 'groups_v4_invite'].includes(
+                            type
+                        )
                     ) {
                         return null;
                     }

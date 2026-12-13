@@ -64,6 +64,9 @@ function message(id, overrides = {}) {
 
 test('poll callback reads new incoming text/media without Node lexical helpers', async () => {
     const rows = [
+        ...Array.from({ length: 45 }, (_, i) =>
+            message('system-' + i, { type: 'gp2', from: '120363000000001@g.us' })
+        ),
         message('text'),
         message('photo', {
             type: 'image',
@@ -102,6 +105,14 @@ test('observer callback forwards new messages in its isolated browser realm', as
     );
     added(message('hook'));
     added(message('own', { fromMe: true }));
+    for (const type of [
+        'gp2',
+        'group_notification',
+        'notification',
+        'notification_template',
+        'groups_v4_invite',
+    ])
+        added(message('system-' + type, { type, from: '120363000000001@g.us' }));
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(received.length, 1);
     assert.equal(received[0].body, 'Incoming fixture');
