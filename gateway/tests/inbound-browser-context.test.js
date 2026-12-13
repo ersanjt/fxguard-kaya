@@ -9,15 +9,48 @@ const source = fs.readFileSync(path.join(__dirname, '../src/index.js'), 'utf8');
 // Puppeteer serializes callbacks: Node's lexical helpers do NOT accompany them.
 // Execute the actual browser callbacks in a separate realm, rather than mocks
 // that accidentally retain the Node closure and conceal ReferenceErrors.
-function evaluateCallback(section, window) {
-    const start = source.indexOf('client.pupPage.evaluate(() => {', source.indexOf(section));
-    const from = start + 'client.pupPage.evaluate('.length;
-    const end = source.indexOf('\n            })', from);
-    // The hook closes at eight spaces; the poll callback at twelve.
-    const hookEnd = source.indexOf('\n        });', from);
-    const to = section.includes('hookIncoming') ? hookEnd : end;
-    return vm.runInNewContext('(' + source.slice(from, to) + '\n})()', { window, setTimeout });
+async function evaluateCallback(section, window) {
+    const name = section.match(/function (\w+)/)[1];
+    const start = source.indexOf('async function ' + name + '(');
+    const body = source.slice(start, source.indexOf('\n}', start) + 2);
+    let evaluated;
+    const context = vm.createContext({
+        client: {
+            pupPage: {
+                exposeFunction: async () => {},
+                evaluate: async (callback, ...args) => {
+                    evaluated = await vm.runInNewContext('(' + callback.toString() + ')(...args)', {
+                        window,
+                        args,
+                        setTimeout,
+                    });
+                    return evaluated;
+                },
+            },
+        },
+        inboundPollBusy: false,
+        inboundPollLastSuccessAt: null,
+        inboundPollLastFailureAt: null,
+        isWhatsAppUsable: () => true,
+        beginWaOps() {},
+        endWaOps() {},
+        fs: {
+            readFile: async () => {
+                throw Object.assign(new Error('missing fixture checkpoint'), { code: 'ENOENT' });
+            },
+        },
+        path,
+        durableInbox: { directory: '/synthetic-inbox' },
+        timeoutReject: () => new Promise(() => {}),
+        ingestStoreInboundMessage: async () => true,
+        logger: { info() {}, warn() {} },
+        formatGatewayError: (e) => e.message,
+    });
+    vm.runInContext(body, context);
+    await context[name]();
+    return evaluated;
 }
+
 function message(id, overrides = {}) {
     return {
         id: { id, remote: '123456789@c.us' },
@@ -29,7 +62,7 @@ function message(id, overrides = {}) {
     };
 }
 
-test('poll callback reads new incoming text/media without Node lexical helpers', () => {
+test('poll callback reads new incoming text/media without Node lexical helpers', async () => {
     const rows = [
         message('text'),
         message('photo', {
@@ -40,7 +73,7 @@ test('poll callback reads new incoming text/media without Node lexical helpers',
         message('own', { fromMe: true }),
         message('old', { t: 1 }),
     ];
-    const packed = evaluateCallback('async function pollUnreadIncomingMessages()', {
+    const packed = await evaluateCallback('async function pollUnreadIncomingMessages()', {
         Store: { Msg: { models: rows }, Chat: { models: [] } },
     });
     assert.equal(packed.length, 2);
@@ -63,14 +96,20 @@ test('observer callback forwards new messages in its isolated browser realm', as
         },
         __kayaInboundMessage: (raw) => received.push(raw),
     };
-    assert.equal(evaluateCallback('async function hookIncomingMessageObserver()', window), true);
+    assert.equal(
+        await evaluateCallback('async function hookIncomingMessageObserver()', window),
+        true
+    );
     added(message('hook'));
     added(message('own', { fromMe: true }));
     await new Promise((resolve) => setImmediate(resolve));
     assert.equal(received.length, 1);
     assert.equal(received[0].body, 'Incoming fixture');
     // Reattaching to the same Store must not install duplicate listeners.
-    assert.equal(evaluateCallback('async function hookIncomingMessageObserver()', window), true);
+    assert.equal(
+        await evaluateCallback('async function hookIncomingMessageObserver()', window),
+        true
+    );
 });
 
 test('restored CONNECTED state starts reception once without restarting an active poller', async () => {
