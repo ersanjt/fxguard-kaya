@@ -3674,7 +3674,7 @@
 
         /** مقداردهی بعد از تأیید /api/auth/me — ناو، تنظیمات، رویدادها، سوکت، نرخ، حضور، TOTP. قابل استخراج به ماژول auth. */
         async function runAfterAuthReady() {
-            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh(); if (window.KayaChatTransfer) window.KayaChatTransfer.refresh();
             // Run each init step in isolation. Previously these were called in a
             // bare sequence, so if any one threw (e.g. for a specific account or
             // role) every later step was skipped — which left the header/menu

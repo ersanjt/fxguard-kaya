@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 router.use(require('./conversationGroups'));
+router.use(require('./chatTransfer'));
 const {
     sequelize,
     Conversation,

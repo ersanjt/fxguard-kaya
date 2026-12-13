@@ -10149,3 +10149,19 @@ body.theme-light #pageConversations.wa-conversations-theme.conv-workspace-v2 .ms
 .staff-reminder-dialog .wa-message-dialog-actions { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
 .staff-reminder-dialog button:disabled { opacity: .55; cursor: not-allowed; }
 #staffManualReminderShortcut { margin-block-start: .8rem; }
+/* Optional self-service text history transfer. */
+.chat-transfer-dialog { width: min(620px, calc(100vw - 32px)); max-height: 88dvh; overflow: auto; padding: 24px; border: 1px solid #334155; border-radius: 18px; background: #0f172a; color: #e2e8f0; direction: inherit; }
+.chat-transfer-dialog::backdrop { background: #020617b3; }
+.chat-transfer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.chat-transfer-head h2 { margin: 0; font-size: 1.15rem; }
+.chat-transfer-dialog p { line-height: 1.9; }
+.chat-transfer-dialog label { display: block; margin-block: 14px; line-height: 1.8; }
+.chat-transfer-dialog input:not([type=checkbox]), .chat-transfer-dialog select { display: block; width: 100%; max-width: 100%; padding: 10px; box-sizing: border-box; background: #1e293b; color: inherit; border: 1px solid #475569; border-radius: 10px; }
+.chat-transfer-dialog button { min-height: 44px; margin-block: 6px; }
+.chat-transfer-dialog button:focus-visible { outline: 2px solid #2dd4bf; outline-offset: 3px; }
+.chat-transfer-dialog button:disabled { opacity: .45; cursor: not-allowed; }
+.chat-transfer-dialog pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+.chat-transfer-dialog blockquote { margin: 12px 0; padding: 12px; border-inline-start: 3px solid #14b8a6; background: #1e293b; border-radius: 8px; }
+.chat-transfer-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 12px; }
+.chat-imported-label { font-size: .75rem; padding: 6px 0; color: #fbbf24; }
+#btnChatHistoryTransfer[hidden] { display: none; }

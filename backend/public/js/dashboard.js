@@ -5993,6 +5993,11 @@
             conversation: function() { return currentConvId; }, isGroup: function() { return currentConvIsGroup; }, toast: toast,
             refreshUser: async function() { const r = await apiFetch('/api/auth/me'); if (r.ok) currentUser = r.data; await loadUsers(); }
         });
+        if (window.KayaChatTransfer) window.KayaChatTransfer.configure({
+            api: apiFetch, lang: function() { return LANG; }, user: function() { return currentUser; },
+            conversation: function() { return currentConvId; }, title: function() { return document.getElementById('chatHeader')?.textContent || ''; }, reload: loadMessages, toast: toast,
+            refreshUser: async function() { const r = await apiFetch('/api/auth/me'); if (r.ok) currentUser = r.data; await loadUsers(); }
+        });
         if (window.KayaMessageActions) window.KayaMessageActions.configure({
             api: apiFetch, lang: function() { return LANG; }, conversation: function() { return currentConvId; },
             reload: loadMessages, toast: toast, refreshUser: async function() {
@@ -7064,7 +7069,7 @@
         let _loadConversationsSeq = 0;
         let _convListRateLimitedUntil = 0;
         async function loadConversations(appendMode) {
-            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh(); if (window.KayaChatTransfer) window.KayaChatTransfer.refresh();
             const list = document.getElementById('convList');
             const statsEl = document.getElementById('convStats');
             ensureMobileWaSender(false);
@@ -7544,7 +7549,7 @@
             persistLastConv(id, name, phone, profilePic, isGroup, customerId);
             currentConvDetail = null;
             currentConvIsGroup = !!isGroup;
-            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh(); if (window.KayaChatTransfer) window.KayaChatTransfer.refresh();
             var visiblePhone = customerUiPhone({ phone: phone });
             if (!currentConvIsGroup && name && window.CRM && CRM.Utils && CRM.Utils.looksLikePhone && CRM.Utils.looksLikePhone(name) && !canViewCustomerPhoneUi()) {
                 name = t('customer');
@@ -9103,7 +9108,8 @@
                 const forwardBtn = (m.id && !voiceTgHideFooterTime) ? '<button type="button" class="msg-forward-btn" data-msg-id="' + escapeAttr(m.id) + '" data-preview="' + escapeAttr(replyPreviewSender + preview) + '" title="' + forwardTitle + '" aria-label="' + forwardTitle + '">➦</button>' : '';
                 const statusHtml = (!voiceTgHideFooterTime && isOut && m.status && m.status !== 'pending') ? '<span class="msg-status msg-status-' + m.status + '" title="' + (m.status === 'read' ? (LANG === 'fa' ? 'خوانده شده' : 'Read') : m.status === 'delivered' ? (LANG === 'fa' ? 'تحویل' : 'Delivered') : m.status === 'sent' ? (LANG === 'fa' ? 'ارسال' : 'Sent') : m.status === 'failed' ? (LANG === 'fa' ? 'ارسال نشد' : 'Failed to send') : '') + '">' + (m.status === 'failed' ? '<span class="msg-failure-label">' + escapeHtml(LANG === 'fa' ? 'ارسال نشد' : LANG === 'tr' ? 'Gönderilemedi' : 'Not sent') + '</span>' : waMsgStatusTicks(m.status)) + '</span>' : '';
                 const msgWaExtra = voiceTgHideFooterTime ? ' msg-voice-footer-hide-time msg-voice-wa-msg' : '';
-                var contextBanner = buildMessageContextBanner(m, isOut) + renderQuotedReply(m, list);
+                var importedLabel = m.metadata?.importedChatHistory ? '<div class="chat-imported-label">' + escapeHtml(LANG === 'fa' ? 'تاریخچه واردشده از فایل · تأییدنشده' : LANG === 'tr' ? 'Dosyadan aktarılan geçmiş · doğrulanmamış' : 'Imported file history · unverified') + '</div>' : '';
+                var contextBanner = importedLabel + buildMessageContextBanner(m, isOut) + renderQuotedReply(m, list);
                 var linkCard = m.hasMedia ? '' : buildLinkPreviewCard(m);
                 return '<div class="msg ' + (isOut ? 'out' : 'in') + msgWaExtra + (linkCard ? ' msg-has-link-card' : '') + '" data-msg-id="' + escapeAttr(m.id || '') + '" data-whatsapp-id="' + escapeAttr(m.whatsappId || '') + '">' + senderLabel + contextBanner + mediaHtml + linkCard + contentHtml + '<div class="msg-footer">' + saveBtn + forwardBtn + replyBtn + messageActions + '<span class="time">' + time + '</span>' + statusHtml + '</div></div>';
             }).join('');
@@ -14293,6 +14299,7 @@
             });
             if (window.KayaMessageActions) html += window.KayaMessageActions.renderPermissions(u, currentUser);
             if (window.KayaGroupManagement) html += window.KayaGroupManagement.renderPermissions(u, currentUser);
+            if (window.KayaChatTransfer) html += window.KayaChatTransfer.renderPermissions(u, currentUser);
             document.getElementById('userEditPerms').innerHTML = html;
             const btnDel = document.getElementById('btnUserDelete');
             if (btnDel) btnDel.style.display = (!isProtected && currentUser && currentUser.canDeleteUser && u.id !== (currentUser && currentUser.id)) ? '' : 'none';
@@ -19578,7 +19585,7 @@
 
         /** مقداردهی بعد از تأیید /api/auth/me — ناو، تنظیمات، رویدادها، سوکت، نرخ، حضور، TOTP. قابل استخراج به ماژول auth. */
         async function runAfterAuthReady() {
-            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh();
+            if (window.KayaGroupManagement) window.KayaGroupManagement.refresh(); if (window.KayaChatTransfer) window.KayaChatTransfer.refresh();
             // Run each init step in isolation. Previously these were called in a
             // bare sequence, so if any one threw (e.g. for a specific account or
             // role) every later step was skipped — which left the header/menu
