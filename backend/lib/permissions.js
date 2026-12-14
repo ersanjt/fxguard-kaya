@@ -21,6 +21,7 @@ const SECTION_KEYS = [
     'whatsapp',       // اتصال واتساپ
     'rates',          // تنظیم نرخ ارزها (نوار زیر پنل)
     'services',       // خدمات صرافی (سرویس‌های قابل ارائه)
+    'accounting',     // ماژول اختیاری حسابداری صرافی (کارکنان فقط با دسترسی صریح)
     'processes',      // فرایندهای کسب‌وکار (BPM)
     'clinic',         // کلینیک: بیماران، پزشکان، نوبت‌ها، پکیج‌های درمانی (اسکیل صنعت سلامت)
     'panel_settings', // ظاهر پنل (لوگو، فاویکون، نام سایت)
@@ -45,6 +46,7 @@ function isMainAdmin(user) {
 /** پیش‌فرض دسترسی هر نقش (بدون override در user.permissions) */
 const DEFAULT_BY_ROLE = {
     owner: {
+        accounting: true,
         dashboard: true, conversations: true, customers: true, tickets: true, tasks: true,
         departments: true, users: true, branches: true, supervision: true, system_status: true,
         staff_activity: true, profile: true, announcements: true, internal_chat: true, whatsapp: true, rates: true, services: true, processes: true, clinic: true, panel_settings: true,
@@ -52,6 +54,7 @@ const DEFAULT_BY_ROLE = {
         [MANAGE_USERS_KEY]: true, [MANAGE_TICKETS_KEY]: true, [VIEW_CUSTOMER_PHONE_KEY]: true, [BULK_MESSAGING_KEY]: true,
     },
     admin: {
+        accounting: true,
         dashboard: true, conversations: true, customers: true, tickets: true, tasks: true,
         departments: true, users: true, branches: true, supervision: false, system_status: true,
         staff_activity: true, profile: true, announcements: true, internal_chat: true, whatsapp: true, rates: true, services: true, processes: true, clinic: true, panel_settings: true,

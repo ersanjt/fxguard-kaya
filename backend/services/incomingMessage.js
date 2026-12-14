@@ -1285,6 +1285,17 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
             throw createErr;
         }
 
+        if (!isFromMe && newMessage.type === 'image') {
+            try {
+                const receiptReader = require('./fxReceiptReader');
+                const draft = await receiptReader.capture(newMessage);
+                if (draft) {
+                    // The durable draft survives a restart; extraction can be retried from the inbox.
+                    setImmediate(() => receiptReader.extract(draft).catch(() => {}));
+                }
+            } catch (_) { /* Receipt processing must not prevent WhatsApp reception. */ }
+        }
+
         if (isFromMe && outboundUserId) {
             const activeMeta = {
                 ...(conversation.metadata || {}),

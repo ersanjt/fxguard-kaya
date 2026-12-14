@@ -258,6 +258,7 @@ function createApiRouter(io, getRabbitChannel, redisClient, logger) {
     apiRouter.use('/rates', authMiddleware, ratesRoutes);
     apiRouter.use('/services', authMiddleware, servicesRoutes);
     apiRouter.use('/exchange', authMiddleware, exchangeRoutes);
+    apiRouter.use('/fx-accounting', authMiddleware, require('./fxAccounting'));
     apiRouter.use('/whatsapp', authMiddleware, whatsappRoutes);
     apiRouter.use('/announcements', authMiddleware, requireSection('announcements'), announcementsRoutes);
     apiRouter.use('/internal', authMiddleware, requireSection('internal_chat'), createInternalRouter(io));

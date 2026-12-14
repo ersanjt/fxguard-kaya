@@ -32,6 +32,7 @@ const SKILLS = [
     { id: 'branches', tier: 'addon', pages: ['branches'], label: { fa: 'چندشعبه', en: 'Multiple branches', tr: 'Çoklu şube' } },
     // رزرو عمومی (سالن/خدمات) — پیش‌فرض هیچ حوزه‌ای نیست. پنل کایا و صرافی آن را نمی‌بینند مگر مالک پنل خودخدمت روشن کند.
     { id: 'booking', tier: 'addon', pages: ['appointments'], apiPrefixes: ['/api/appointments', '/api/bookable-services'], label: { fa: 'نوبت‌ها و رزرو', en: 'Appointments & bookings', tr: 'Randevu ve rezervasyon' } },
+    { id: 'fx_accounting', tier: 'addon', pages: ['fx-accounting'], apiPrefixes: ['/api/fx-accounting'], label: { fa: 'حسابداری صرافی و فیش‌خوان', en: 'Exchange accounting & receipts', tr: 'Döviz muhasebesi ve dekontlar' } },
     { id: 'invoicing', tier: 'addon', comingSoon: true, pages: [], label: { fa: 'پیش‌فاکتور و فاکتور', en: 'Quotes & invoices', tr: 'Teklif ve fatura' } },
     { id: 'contracts', tier: 'addon', comingSoon: true, pages: [], label: { fa: 'قراردادها و امضای دیجیتال', en: 'Contracts & e-signature', tr: 'Sözleşmeler ve e-imza' } },
 
@@ -174,7 +175,8 @@ function parseSkillsColumn(raw) {
 
 /** ماژول‌های روشن مؤثر این tenant (پلتفرم و پنل‌های قبلی → LEGACY_SKILLS). */
 function enabledSkillsForTenant(tenant) {
-    if (tenant && !tenant.isPlatform && Array.isArray(tenant.enabledSkills)) return tenant.enabledSkills;
+    if (tenant && tenant.isPlatform && Array.isArray(tenant.enabledSkills)) return normalizeSkills(LEGACY_SKILLS.concat(tenant.enabledSkills));
+    if (tenant && Array.isArray(tenant.enabledSkills)) return tenant.enabledSkills;
     return LEGACY_SKILLS;
 }
 
