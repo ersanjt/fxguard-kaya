@@ -8,6 +8,7 @@ import difflib
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import sqlite3
@@ -96,8 +97,8 @@ def configurations():
     }
 
 
-def isolated(arguments, env='test', timeout=180):
-    overlay = STAGE / 'overlay'
+def isolated(arguments, env='test', timeout=180, volume=None):
+    overlay = volume or STAGE / 'overlay'
     return run(['docker', 'run', '--rm', '--network', 'none', '--read-only', '--cpus', '2', '--memory', '1g', '--pids-limit', '128',
                 '--tmpfs', '/tmp:rw,nosuid,size=128m', '-e', 'NODE_ENV=' + env, '-e', 'USE_SQLITE=true', '-e', 'LOG_DIR=/tmp/fx-test-logs',
                 '-v', str(overlay) + ':/app:rw', '-v', str(ROOT / 'backend/node_modules') + ':/app/backend/node_modules:ro',
@@ -162,8 +163,37 @@ def prepare():
             isolated(['--check', '/app/' + file])
     isolated(['scripts/bundle-dashboard.js'])
     isolated(['scripts/bundle-dashboard.js', '--check'])
-    for test in ['tests/fx-accounting.test.js', 'tests/tenant-skills.test.js', 'tests/chat-transfer.test.js', 'tests/suite.test.js']:
+    for test in ['tests/fx-accounting.test.js', 'tests/tenant-skills.test.js', 'tests/chat-transfer.test.js']:
         isolated([test], timeout=240)
+    baseline_failures = 0
+    try:
+        isolated(['tests/suite.test.js'], timeout=240)
+    except RuntimeError:
+        candidate_log = (STAGE / 'command-error.log').read_text()
+        baseline = STAGE / 'baseline'
+        shutil.copytree(overlay, baseline)
+        for file in M['runtimeFiles']:
+            target = baseline / file
+            if (ROOT / file).exists():
+                shutil.copy2(ROOT / file, target)
+            else:
+                target.unlink(missing_ok=True)
+        baseline_failed = False
+        try:
+            isolated(['tests/suite.test.js'], timeout=240, volume=baseline)
+        except RuntimeError:
+            baseline_failed = True
+        assert baseline_failed, 'CANDIDATE_ONLY_REGRESSION'
+        baseline_log = (STAGE / 'command-error.log').read_text()
+        counts = lambda text: re.search(r'Results:\s*(\d+) passed, (\d+) failed', text)
+        candidate_counts, baseline_counts = counts(candidate_log), counts(baseline_log)
+        assert candidate_counts and baseline_counts and candidate_counts.groups() == baseline_counts.groups()
+        assert candidate_counts.group(2) == '1', 'UNREVIEWED_BASELINE_FAILURE'
+        summary = lambda text: re.findall(r'✗\s*(.+)', text.split('Failed tests:')[-1])
+        assert summary(candidate_log) == summary(baseline_log)
+        assert len(summary(candidate_log)) == 1 and summary(candidate_log)[0].startswith('incoming LID prefers the conversation staff just used'), 'UNREVIEWED_BASELINE_FAILURE'
+        baseline_failures = 1
+        private('suite-baseline-comparison.json', {'identicalPreexistingFailures': 1, 'candidatePassed': int(candidate_counts.group(1)), 'baselinePassed': int(baseline_counts.group(1))})
     backup(STAGE / 'rehearsal-before.sqlite')
     original = protected(STAGE / 'rehearsal-before.sqlite')
     schema = old_schema(STAGE / 'rehearsal-before.sqlite')
@@ -178,7 +208,7 @@ def prepare():
     assert current == before, 'SERVICES_CHANGED_DURING_PREPARATION'
     prepared = {'configuration': current, 'before': {f: digest((ROOT / f).read_bytes()) if (ROOT / f).exists() else None for f in M['runtimeFiles']}, 'after': {f: digest((overlay / f).read_bytes()) for f in M['runtimeFiles']}}
     private('prepared.json', prepared)
-    print(json.dumps({'prepared': True, 'installedTestsPassed': True, 'databaseRehearsalPassed': True, 'existingSchemaPreserved': True, 'liveChanges': 0}), flush=True)
+    print(json.dumps({'prepared': True, 'newModuleTestsPassed': True, 'baselineEquivalentSuiteFailures': baseline_failures, 'databaseRehearsalPassed': True, 'existingSchemaPreserved': True, 'liveChanges': 0}), flush=True)
 
 
 def healthy():
