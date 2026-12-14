@@ -127,6 +127,7 @@ def patch(current, left, right, file):
 def prepare():
     assert not (STAGE / 'prepared.json').exists()
     before = configurations()
+    source_before = {f: digest((ROOT / f).read_bytes()) if (ROOT / f).exists() else None for f in M['runtimeFiles']}
     with urllib.request.urlopen('https://codeload.github.com/' + M['repository'] + '/zip/' + M['head'], timeout=60) as r:
         (STAGE / 'source.zip').write_bytes(r.read())
     overlay = STAGE / 'overlay'
@@ -146,7 +147,9 @@ def prepare():
             assert digest(content) == expected, 'VERIFIED_BLOB_MISMATCH:' + file
             target = overlay / file
             target.parent.mkdir(parents=True, exist_ok=True)
-            if file in M['baseFiles']:
+            if file.startswith('backend/tests/'):
+                target.write_bytes(content)
+            elif file in M['baseFiles']:
                 with urllib.request.urlopen('https://raw.githubusercontent.com/' + M['repository'] + '/' + M['base'] + '/' + file, timeout=30) as response:
                     base = response.read()
                 assert digest(base) == M['baseFiles'][file]
@@ -171,6 +174,7 @@ def prepare():
     assert all(actual.get(k) == v for k, v in schema.items()), 'EXISTING_SCHEMA_CHANGED'
     read_db(overlay / 'backend/database.sqlite', lambda c: [(_ for _ in ()).throw(AssertionError('NONEMPTY_ACCOUNTING_TABLE')) if c.execute('select count(*) from "' + table + '"').fetchone()[0] else None for table in ['FxAccountingBooks', 'FxAccountingEntries', 'FxReceiptDrafts']])
     current = configurations()
+    assert source_before == {f: digest((ROOT / f).read_bytes()) if (ROOT / f).exists() else None for f in M['runtimeFiles']}, 'SOURCES_CHANGED_DURING_PREPARATION'
     assert current == before, 'SERVICES_CHANGED_DURING_PREPARATION'
     prepared = {'configuration': current, 'before': {f: digest((ROOT / f).read_bytes()) if (ROOT / f).exists() else None for f in M['runtimeFiles']}, 'after': {f: digest((overlay / f).read_bytes()) for f in M['runtimeFiles']}}
     private('prepared.json', prepared)
