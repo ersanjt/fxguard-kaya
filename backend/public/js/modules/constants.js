@@ -10,11 +10,12 @@
         'branches', 'supervision', 'system-status', 'staff-activity', 'profile', 'announcements',
         'internal-chat', 'rates', 'rates-charts', 'services', 'panel-settings',
         // موتور عمومی (ماژول‌های سازمان) و نوبت‌دهی
-        'records', 'appointments', 'modules',
+        'records', 'appointments', 'modules', 'fx-accounting',
         'clinic-patients', 'clinic-doctors', 'clinic-appointments', 'clinic-packages'
     ];
 
     const PAGE_TO_SECTION = {
+        'fx-accounting': 'accounting',
         'panel-settings': 'panel_settings',
         whatsapp: 'whatsapp',
         tickets: 'tickets',
@@ -44,6 +45,7 @@
     };
 
     const PAGE_IDS = {
+        'fx-accounting': 'pageFxAccounting',
         dashboard: 'pageDashboard',
         conversations: 'pageConversations',
         customers: 'pageCustomers',
@@ -75,6 +77,7 @@
     };
 
     const PAGE_TITLES = {
+        'fx-accounting': 'nav_fx_accounting',
         dashboard: 'nav_dashboard',
         conversations: 'nav_conversations',
         customers: 'nav_customers',

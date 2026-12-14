@@ -19,7 +19,7 @@ const {
     isSelfServeSignupPath,
     readApexPanelSlug,
 } = require('../lib/tenantHost');
-const { runWithTenant, setPlatformTenantCache, getCachedPlatformTenant } = require('../lib/tenantContext');
+const { runWithTenant, setPlatformTenantCache } = require('../lib/tenantContext');
 const { COOKIE_NAME } = require('../lib/authCookie');
 const { normalizeIndustry, parseSkillsColumn } = require('../lib/tenantSkills');
 
@@ -35,6 +35,8 @@ function platformShape(row) {
             panelKey: row.panelKey || 'default',
             customDomain: row.customDomain || null,
             isPlatform: true,
+            industry: normalizeIndustry(row.industry),
+            enabledSkills: parseSkillsColumn(row.enabledSkills),
         };
     }
     return {
@@ -74,8 +76,6 @@ function tenantShape(row, extra) {
 }
 
 async function loadPlatformTenant() {
-    const cached = getCachedPlatformTenant();
-    if (cached && cached.id) return cached;
     try {
         const { Tenant } = require('../models');
         const row = await Tenant.findOne({ where: { slug: PLATFORM_SLUG } });

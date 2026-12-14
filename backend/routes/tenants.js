@@ -185,7 +185,7 @@ function createTenantsRouter(logger) {
     router.get('/tenants/skills', authMiddleware, async (req, res) => {
         try {
             const tenant = req.tenant;
-            if (!tenant || tenant.isPlatform || !tenant.id) {
+            if (!tenant || !tenant.id) {
                 return res.json({ ok: true, platform: true, ...publicCatalog() });
             }
             const row = await Tenant.findByPk(tenant.id, { attributes: ['id', 'industry', 'enabledSkills'] });
@@ -194,8 +194,9 @@ function createTenantsRouter(logger) {
             return res.json({
                 ok: true,
                 platform: false,
+                fixedSkills: tenant.isPlatform ? LEGACY_SKILLS.slice() : [],
                 industry,
-                enabledSkills: stored || LEGACY_SKILLS.slice(),
+                enabledSkills: tenant.isPlatform ? Array.from(new Set(LEGACY_SKILLS.concat(stored || []))) : stored || LEGACY_SKILLS.slice(),
                 ...publicCatalog(),
             });
         } catch (err) {
@@ -207,8 +208,8 @@ function createTenantsRouter(logger) {
     router.put('/tenants/skills', authMiddleware, async (req, res) => {
         try {
             const tenant = req.tenant;
-            if (!tenant || tenant.isPlatform || !tenant.id) {
-                return res.status(400).json({ error: 'مدیریت اسکیل‌ها فقط برای پنل خودخدمت است' });
+            if (!tenant || !tenant.id) {
+                return res.status(400).json({ error: 'سازمان پنل مشخص نیست' });
             }
             if (!req.user || (req.user.role !== 'owner' && req.user.role !== 'admin')) {
                 return res.status(403).json({ error: 'فقط مالک پنل می‌تواند اسکیل‌ها را تغییر دهد' });
@@ -218,6 +219,10 @@ function createTenantsRouter(logger) {
                 industry: body.industry,
                 enabledSkills: body.enabledSkills,
             });
+            if (tenant.isPlatform) {
+                result.enabledSkills = Array.from(new Set(LEGACY_SKILLS.concat(result.enabledSkills)));
+                require('../lib/tenantContext').setPlatformTenantCache({ ...tenant, ...result });
+            }
             invalidatePlanCache();
             return res.json({ ok: true, ...result });
         } catch (err) {

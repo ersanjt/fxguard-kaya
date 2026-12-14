@@ -1429,6 +1429,7 @@
                 skills: res.data.skills || [],
                 industry: res.data.industry || 'general',
                 enabled: Array.isArray(res.data.enabledSkills) ? res.data.enabledSkills.slice() : [],
+                fixed: res.data.fixedSkills || [],
             };
             wrap.hidden = false;
             renderTenantSkillsUi();
@@ -1500,7 +1501,7 @@
                 box.appendChild(p);
             }
             items.forEach(function(s) {
-                var locked = s.tier === 'general';
+                var locked = s.tier === 'general' || (st.fixed || []).indexOf(s.id) >= 0;
                 var label = document.createElement('label');
                 label.className = 'panel-skills-item';
                 var cb = document.createElement('input');
@@ -1577,6 +1578,7 @@
             { section: 'dashboard', labelKey: 'nav_dashboard' },
             { section: 'communications', labelKey: 'nav_communications' },
             { section: 'modules', labelKey: 'nav_modules' },
+            { section: 'fx-accounting', labelKey: 'nav_fx_accounting' },
             { section: 'clinic', labelKey: 'nav_clinic' },
             { section: 'organization', labelKey: 'nav_organization' },
             { section: 'settings', labelKey: 'nav_settings' }
@@ -2510,6 +2512,7 @@
             if (page === 'records') runPageInit('records', function() { if (typeof window.initRecordsPage === 'function') window.initRecordsPage(); });
             if (page === 'appointments') runPageInit('appointments', function() { if (typeof window.initAppointmentsPage === 'function') window.initAppointmentsPage(); });
             if (page === 'modules') runPageInit('modules', function() { if (typeof window.initModulesPage === 'function') window.initModulesPage(); });
+            if (page === 'fx-accounting') runPageInit('fx-accounting', function() { window.initFxAccounting(); });
             if (prevPage === 'internal-chat' && page !== 'internal-chat' && currentInternalThreadId) {
                 runPageInit('internal-chat-leave', function() {
                     const headerEl = document.getElementById('internalChatHeader');

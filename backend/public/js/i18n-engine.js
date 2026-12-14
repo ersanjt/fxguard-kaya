@@ -5,6 +5,7 @@
  */
 (function () {
     const fa = {
+        nav_fx_accounting: 'حسابداری صرافی',
         nav_modules_group: 'ماژول‌های سازمان',
         nav_records: 'ماژول‌های سازمان',
         nav_appointments: 'نوبت‌ها و رزرو',
@@ -184,6 +185,7 @@
         bk_more: 'مورد دیگر',
     };
     const en = {
+        nav_fx_accounting: 'Exchange accounting',
         nav_modules_group: 'Business modules',
         nav_records: 'Business modules',
         nav_appointments: 'Appointments & bookings',
@@ -361,6 +363,7 @@
         bk_more: 'more',
     };
     const tr = {
+        nav_fx_accounting: 'Döviz muhasebesi',
         nav_modules_group: 'İş modülleri',
         nav_records: 'İş modülleri',
         nav_appointments: 'Randevular ve rezervasyon',

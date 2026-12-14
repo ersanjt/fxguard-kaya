@@ -10165,3 +10165,16 @@ body.theme-light #pageConversations.wa-conversations-theme.conv-workspace-v2 .ms
 .chat-transfer-options { display: grid; grid-template-columns: repeat(auto-fit,minmax(190px,1fr)); gap: 12px; }
 .chat-imported-label { font-size: .75rem; padding: 6px 0; color: #fbbf24; }
 #btnChatHistoryTransfer[hidden] { display: none; }
+/* Optional FX accounting module */
+#pageFxAccounting .fx-form { display:flex; flex-wrap:wrap; align-items:end; gap:12px; margin:16px 0; padding:16px; border:1px solid var(--border, #dce2e8); border-radius:12px; }
+#pageFxAccounting .fx-field { display:flex; flex-direction:column; gap:6px; flex:1 1 190px; max-width:380px; }
+#pageFxAccounting input, #pageFxAccounting select { width:100%; min-height:42px; padding:8px; color:inherit; background:var(--bg-card, #fff); border:1px solid var(--border, #dce2e8); border-radius:8px; }
+#pageFxAccounting .fx-summary { display:flex; flex-wrap:wrap; gap:16px; margin:20px 0; }
+#pageFxAccounting .fx-summary > div { flex:1; min-width:180px; padding:20px; background:var(--accent-soft, #eef4ff); border-radius:12px; }
+#pageFxAccounting .fx-summary strong { display:block; margin-top:10px; font-size:1.4rem; direction:ltr; text-align:start; }
+#pageFxAccounting .fx-table-wrap { overflow-x:auto; margin:16px 0 28px; }
+#pageFxAccounting .fx-table { width:100%; border-collapse:collapse; white-space:nowrap; }
+#pageFxAccounting .fx-table th, #pageFxAccounting .fx-table td { padding:10px 14px; text-align:start; border-bottom:1px solid var(--border, #dce2e8); }
+#pageFxAccounting .fx-receipt { display:flex; flex-wrap:wrap; align-items:center; gap:10px; padding:12px; border-bottom:1px solid var(--border, #dce2e8); }
+#pageFxAccounting .fx-receipt > span { flex:1; min-width:180px; }
+#fxAccountingError { padding:12px; border:1px solid #be3434; border-radius:8px; color:#be3434; }
