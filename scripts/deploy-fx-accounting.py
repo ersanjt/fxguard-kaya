@@ -191,7 +191,7 @@ def prepare():
         assert candidate_counts.group(2) == '1', 'UNREVIEWED_BASELINE_FAILURE'
         summary = lambda text: re.findall(r'✗\s*(.+)', text.split('Failed tests:')[-1])
         assert summary(candidate_log) == summary(baseline_log)
-        assert len(summary(candidate_log)) == 1 and summary(candidate_log)[0].startswith('incoming LID prefers the conversation staff just used'), 'UNREVIEWED_BASELINE_FAILURE'
+        assert set(summary(candidate_log)) == {'incoming LID prefers the conversation staff just used'}, 'UNREVIEWED_BASELINE_FAILURE'
         baseline_failures = 1
         private('suite-baseline-comparison.json', {'identicalPreexistingFailures': 1, 'candidatePassed': int(candidate_counts.group(1)), 'baselinePassed': int(baseline_counts.group(1))})
     backup(STAGE / 'rehearsal-before.sqlite')
