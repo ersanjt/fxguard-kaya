@@ -55,7 +55,20 @@ function createGroupManagement({
         } finally {
             await handle.close();
         }
-        if (!exclusive) await fs.rename(temp, file);
+        if (!exclusive) {
+            for (let attempt = 0; ; attempt++) {
+                try {
+                    await fs.rename(temp, file);
+                    break;
+                } catch (error) {
+                    // Windows readers can briefly hold the destination open.
+                    // Retry only the atomic receipt replacement, never the WhatsApp action.
+                    if (process.platform !== 'win32' || error.code !== 'EPERM' || attempt >= 4)
+                        throw error;
+                    await new Promise((resolve) => setTimeout(resolve, 10 * (attempt + 1)));
+                }
+            }
+        }
         if (process.platform !== 'win32') {
             const dir = await fs.open(path.dirname(file), 'r');
             try {

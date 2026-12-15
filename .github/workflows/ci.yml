@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main, codex/whatsapp-message-actions, codex/whatsapp-reply-and-actions, codex/customer-phone-search, codex/conversations-ux, codex/inbox-notifications, codex/customer-message-language, codex/contacts-and-groups, codex/socket-delivery-safety, codex/staff-attendance-reminders, codex/inbound-and-dashboard-boot, codex/inbound-history-reconciliation, codex/verified-customer-language, codex/group-system-events]
+    branches: [main, codex/whatsapp-message-actions, codex/whatsapp-reply-and-actions, codex/customer-phone-search, codex/conversations-ux, codex/inbox-notifications, codex/customer-message-language, codex/contacts-and-groups, codex/socket-delivery-safety, codex/staff-attendance-reminders, codex/inbound-and-dashboard-boot, codex/inbound-history-reconciliation, codex/verified-customer-language, codex/group-system-events, codex/self-service-chat-transfer]
 
 concurrency:
   group: ci-${{ github.workflow }}-${{ github.ref }}

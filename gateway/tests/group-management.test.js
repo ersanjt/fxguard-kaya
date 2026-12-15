@@ -223,5 +223,44 @@ test('bounded HTTP wait allows late receipt completion without resending', async
         if (s.state === 'confirmed') return;
         await new Promise((r) => setTimeout(r, 20));
     }
-    assert.fail('late completion not persisted');
+    assert.fail(
+        'late completion not persisted: ' +
+            JSON.stringify(await f.manager.status('a', p.operationId, p.actorId))
+    );
+});
+
+test('Windows receipt replacement retries file contention without repeating the group action', async (t) => {
+    const f = await fixture(t, { timeoutMs: 1000 });
+    const source = await fs.readFile(path.join(__dirname, '../src/groupManagement.js'), 'utf8');
+    let blockedRenames = 0;
+    const fixtureFs = Object.create(fs);
+    fixtureFs.rename = async (...args) => {
+        if (blockedRenames < 2) {
+            blockedRenames++;
+            throw Object.assign(new Error('Synthetic reader contention'), { code: 'EPERM' });
+        }
+        return fs.rename(...args);
+    };
+    const context = {
+        module: { exports: {} },
+        process: { platform: 'win32' },
+        setTimeout,
+        clearTimeout,
+        require(name) {
+            return name === 'fs/promises' ? fixtureFs : require(name);
+        },
+    };
+    vm.runInNewContext(source, context);
+    const manager = context.module.exports.createGroupManagement(f.options);
+    const payload = await f.payload('remove', { memberId: other });
+    const result = await manager.execute('a', payload);
+    assert.equal(result.state, 'confirmed');
+    assert.equal(blockedRenames, 2);
+    assert.equal(f.calls().removes, 1);
+    await manager.execute('a', payload);
+    assert.equal(
+        f.calls().removes,
+        1,
+        'Receipt retries and repeated requests cannot resend removal'
+    );
 });

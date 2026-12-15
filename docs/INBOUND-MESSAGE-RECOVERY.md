@@ -33,5 +33,11 @@ outbound transport, legacy markers, lease ownership, expiry and Redis outage).
 
 The live runtime contains additional journal/identity changes. Deploy these two backend
 files by a reviewed scoped patch; do not overwrite the gateway or the whole runtime
-with this checkout. The runtime's LID conversation-selection test also fails on its
-unchanged baseline and must be tracked separately from inbound lease recovery.
+with this checkout. LID selection is shared through `incomingConversationIdentity.js`: exact
+recorded aliases within the current tenant are considered together. The latest visible
+active conversation is used unless a human staff reply anchors another active copy.
+Automatic replies, hidden/closed/archived conversations and a canonical phone alone
+do not override that activity. Selection performs no merges, renames or history updates.
+The CI base-branch filter includes `codex/self-service-chat-transfer` for PR 33.
+The Windows receipt-rename regression only retries atomic file replacement; it never
+repeats a WhatsApp group action and leaves Linux behavior unchanged.

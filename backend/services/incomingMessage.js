@@ -273,74 +273,6 @@ function isIncomingMediaType(rawType, hasMedia) {
     );
 }
 
-async function pickPreferredIncomingCustomer(candidates) {
-    const list = [];
-    const seen = new Set();
-    for (const c of candidates || []) {
-        if (!c || !c.id || seen.has(c.id)) continue;
-        seen.add(c.id);
-        list.push(c);
-    }
-    if (!list.length) return null;
-    if (list.length === 1) return list[0];
-    const convs = await Conversation.findAll({
-        where: {
-            customerId: { [Op.in]: list.map((c) => c.id) },
-            status: { [Op.ne]: 'closed' },
-        },
-        order: [
-            ['lastMessageAt', 'DESC'],
-            ['updatedAt', 'DESC'],
-        ],
-        limit: 8,
-    });
-    const best = convs.find((c) => !c.isHiddenFromStaff) || convs[0];
-    if (best) return list.find((c) => c.id === best.customerId) || list[0];
-    return list[0];
-}
-
-async function findCustomerByStoredLid(lidDigits) {
-    if (!lidDigits) return null;
-    const lid = String(lidDigits);
-    const byPhone = await Customer.findOne({ where: { phone: lid } });
-    if (byPhone) return byPhone;
-    let rows = [];
-    try {
-        const dialect = sequelize.getDialect();
-        if (dialect === 'postgres') {
-            rows = await Customer.findAll({
-                where: sequelize.where(sequelize.json('customFields.whatsappLid'), lid),
-                limit: 8,
-            });
-        } else {
-            rows = await Customer.findAll({
-                where: sequelize.where(
-                    sequelize.literal(`json_extract("customFields", '$.whatsappLid')`),
-                    lid
-                ),
-                limit: 8,
-            });
-        }
-    } catch (_) {
-        rows = [];
-    }
-    const hit = rows.find((c) => String((c.customFields || {}).whatsappLid || '') === lid);
-    if (hit) return hit;
-    try {
-        const conv = await Conversation.findOne({
-            where: sequelize.where(sequelize.cast(sequelize.col('metadata'), 'CHAR'), {
-                [Op.like]: `%"whatsappLid":"${lid}"%`,
-            }),
-            include: [{ model: Customer, as: 'customer', required: true }],
-            order: [['lastMessageAt', 'DESC']],
-        });
-        if (conv && conv.customer && String((conv.metadata || {}).whatsappLid || '') === lid) {
-            return conv.customer;
-        }
-    } catch (_) {}
-    return null;
-}
-
 async function rememberCustomerLid(customer, lidDigits, conversation) {
     if (!customer || !lidDigits) return;
     const lid = String(lidDigits);
@@ -936,15 +868,12 @@ async function processIncomingMessageOwned(
         let customerCreated = false;
         try {
             if (!isGroup && incomingLid) {
-                const lidCustomer = await findCustomerByStoredLid(incomingLid);
                 const realPhone =
                     phone && !isLikelyWhatsAppLid(phone) && !/@lid$/i.test(String(phone))
                         ? phone
                         : '';
-                const phoneCustomer = realPhone
-                    ? await Customer.findOne({ where: { phone: realPhone } })
-                    : null;
-                customer = await pickPreferredIncomingCustomer([lidCustomer, phoneCustomer]);
+                const { resolveIncomingCustomer } = require('../lib/incomingConversationIdentity');
+                customer = await resolveIncomingCustomer(incomingLid, realPhone);
                 if (customer && customer.phone) phone = customer.phone;
             }
             if (!customer) {
