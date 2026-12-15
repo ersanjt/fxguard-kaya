@@ -244,9 +244,7 @@ function textContentForStoredMessage(body, resolvedMedia, hasMedia) {
     const text = body != null ? String(body).trim() : '';
     if (text && !looksLikeEmbeddedMediaPayload(text)) return text;
     const cap =
-        resolvedMedia && resolvedMedia.caption != null
-            ? String(resolvedMedia.caption).trim()
-            : '';
+        resolvedMedia && resolvedMedia.caption != null ? String(resolvedMedia.caption).trim() : '';
     if (cap && !looksLikeEmbeddedMediaPayload(cap)) return cap;
     if (hasMedia && resolvedMedia) return '';
     return text;
@@ -273,74 +271,6 @@ function isIncomingMediaType(rawType, hasMedia) {
         t === 'document' ||
         t === 'sticker'
     );
-}
-
-async function pickPreferredIncomingCustomer(candidates) {
-    const list = [];
-    const seen = new Set();
-    for (const c of candidates || []) {
-        if (!c || !c.id || seen.has(c.id)) continue;
-        seen.add(c.id);
-        list.push(c);
-    }
-    if (!list.length) return null;
-    if (list.length === 1) return list[0];
-    const convs = await Conversation.findAll({
-        where: {
-            customerId: { [Op.in]: list.map((c) => c.id) },
-            status: { [Op.ne]: 'closed' },
-        },
-        order: [
-            ['lastMessageAt', 'DESC'],
-            ['updatedAt', 'DESC'],
-        ],
-        limit: 8,
-    });
-    const best = convs.find((c) => !c.isHiddenFromStaff) || convs[0];
-    if (best) return list.find((c) => c.id === best.customerId) || list[0];
-    return list[0];
-}
-
-async function findCustomerByStoredLid(lidDigits) {
-    if (!lidDigits) return null;
-    const lid = String(lidDigits);
-    const byPhone = await Customer.findOne({ where: { phone: lid } });
-    if (byPhone) return byPhone;
-    let rows = [];
-    try {
-        const dialect = sequelize.getDialect();
-        if (dialect === 'postgres') {
-            rows = await Customer.findAll({
-                where: sequelize.where(sequelize.json('customFields.whatsappLid'), lid),
-                limit: 8,
-            });
-        } else {
-            rows = await Customer.findAll({
-                where: sequelize.where(
-                    sequelize.literal(`json_extract("customFields", '$.whatsappLid')`),
-                    lid
-                ),
-                limit: 8,
-            });
-        }
-    } catch (_) {
-        rows = [];
-    }
-    const hit = rows.find((c) => String((c.customFields || {}).whatsappLid || '') === lid);
-    if (hit) return hit;
-    try {
-        const conv = await Conversation.findOne({
-            where: sequelize.where(sequelize.cast(sequelize.col('metadata'), 'CHAR'), {
-                [Op.like]: `%"whatsappLid":"${lid}"%`,
-            }),
-            include: [{ model: Customer, as: 'customer', required: true }],
-            order: [['lastMessageAt', 'DESC']],
-        });
-        if (conv && conv.customer && String((conv.metadata || {}).whatsappLid || '') === lid) {
-            return conv.customer;
-        }
-    } catch (_) {}
-    return null;
 }
 
 async function rememberCustomerLid(customer, lidDigits, conversation) {
@@ -488,7 +418,11 @@ function inferMessageTypeFromMedia(media) {
     if (!media) return 'text';
     const mime = (media.mimetype || '').toLowerCase();
     const name = (media.filename || media.caption || '').toLowerCase();
-    if (mime.startsWith('image/') || mime === 'image/webp' || /\.(jpe?g|png|gif|webp|bmp)$/i.test(name))
+    if (
+        mime.startsWith('image/') ||
+        mime === 'image/webp' ||
+        /\.(jpe?g|png|gif|webp|bmp)$/i.test(name)
+    )
         return 'image';
     if (mime.startsWith('video/') || /\.(mp4|webm|mov|avi)$/i.test(name)) return 'video';
     if (mime.startsWith('audio/') || /\.(mp3|ogg|wav|m4a|opus|oga)$/i.test(name)) return 'audio';
@@ -783,7 +717,26 @@ async function autoAssignment(conversation, messageContent, customerId, logger) 
 /**
  * پردازش پیام ورودی — باید io, rabbitChannel, redisClient, logger پاس داده شوند
  */
-async function processIncomingMessage(messageData, { io, rabbitChannel, redisClient, logger }) {
+async function processIncomingMessage(messageData, dependencies) {
+    if (isNonChatGroupEvent(messageData)) return { ok: true, skipped: 'group_system_event' };
+    const messageId = messageData.id ? String(messageData.id).trim() : null;
+    if (
+        messageId &&
+        (await Message.findOne({ where: { whatsappId: messageId }, attributes: ['id'] }))
+    )
+        return;
+    const { withInboundMessageLease } = require('../lib/inboundMessageLease');
+    return withInboundMessageLease(dependencies.redisClient, messageId, (assertInboundLease) =>
+        processIncomingMessageOwned(messageData, { ...dependencies, assertInboundLease })
+    );
+}
+
+async function processIncomingMessageOwned(
+    messageData,
+    { io, rabbitChannel, redisClient, logger, assertInboundLease }
+) {
+    const { isDelayedInbound } = require('../lib/inboundMessageLease');
+    const isDelayedDelivery = isDelayedInbound(messageData.timestamp);
     try {
         if (isNonChatGroupEvent(messageData)) return { ok: true, skipped: 'group_system_event' };
         if (messageData.isStatus) return;
@@ -791,8 +744,7 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
         let { body } = messageData;
         const mediaCaption = media && media.caption != null ? String(media.caption).trim() : '';
         if (looksLikeEmbeddedMediaPayload(body)) {
-            body =
-                mediaCaption && !looksLikeEmbeddedMediaPayload(mediaCaption) ? mediaCaption : '';
+            body = mediaCaption && !looksLikeEmbeddedMediaPayload(mediaCaption) ? mediaCaption : '';
         } else if (
             (!body || !String(body).trim()) &&
             mediaCaption &&
@@ -866,27 +818,6 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
         }
 
         const waMsgId = messageData.id ? String(messageData.id).trim() : null;
-        if (waMsgId) {
-            if (redisClient && !redisClient.isStub) {
-                try {
-                    const dedupeKey = `wa:incoming:${waMsgId}`;
-                    const acquired = await redisClient.set(dedupeKey, '1', {
-                        NX: true,
-                        EX: 172800,
-                    });
-                    if (!acquired) {
-                        logger.debug('Duplicate whatsapp message (redis)', { waMsgId });
-                        return;
-                    }
-                } catch (_) {}
-            }
-            const existingEarly = await Message.findOne({
-                where: { whatsappId: waMsgId },
-                attributes: ['id'],
-            });
-            if (existingEarly) return;
-        }
-
         let resolvedMedia = media || null;
         let msgType = (messageData.type || 'text').toLowerCase();
         if (msgType === 'ptt') msgType = 'audio';
@@ -937,15 +868,12 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
         let customerCreated = false;
         try {
             if (!isGroup && incomingLid) {
-                const lidCustomer = await findCustomerByStoredLid(incomingLid);
                 const realPhone =
                     phone && !isLikelyWhatsAppLid(phone) && !/@lid$/i.test(String(phone))
                         ? phone
                         : '';
-                const phoneCustomer = realPhone
-                    ? await Customer.findOne({ where: { phone: realPhone } })
-                    : null;
-                customer = await pickPreferredIncomingCustomer([lidCustomer, phoneCustomer]);
+                const { resolveIncomingCustomer } = require('../lib/incomingConversationIdentity');
+                customer = await resolveIncomingCustomer(incomingLid, realPhone);
                 if (customer && customer.phone) phone = customer.phone;
             }
             if (!customer) {
@@ -1267,6 +1195,7 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
         }
         let newMessage;
         try {
+            await assertInboundLease();
             newMessage = await Message.create({
                 conversationId: conversation.id,
                 customerId: customer.id,
@@ -1347,11 +1276,11 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
             } catch (_) {}
         }
 
-        if (!isGroup && !isFromMe && customerCreated) {
+        if (!isDelayedDelivery && !isGroup && !isFromMe && customerCreated) {
             await sendFirstMessageWelcome(conversation, customer, rabbitChannel, logger);
         }
 
-        if (!isGroup && !isFromMe) {
+        if (!isDelayedDelivery && !isGroup && !isFromMe) {
             if (!conversation.assignedTo) {
                 await autoAssignment(conversation, body || '', customer.id, logger);
             } else {
@@ -1363,7 +1292,7 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
         }
 
         const autoResponseSent =
-            isGroup || isFromMe
+            isDelayedDelivery || isGroup || isFromMe
                 ? false
                 : await checkAutoResponse(
                       conversation,
@@ -1373,7 +1302,7 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
                       logger
                   );
 
-        if (!isGroup && !isFromMe && !autoResponseSent && hasText) {
+        if (!isDelayedDelivery && !isGroup && !isFromMe && !autoResponseSent && hasText) {
             const {
                 generateAIResponse,
                 isAIAnswerEnabled,
@@ -1523,24 +1452,32 @@ async function processIncomingMessage(messageData, { io, rabbitChannel, redisCli
         });
 
         if (conversation.assignedTo) {
-            await emitNewMessageToAuthorized(io, conversation, {
-                conversationId: conversation.id,
-                message: newMessage,
-                isHiddenFromStaff: !!conversation.isHiddenFromStaff,
-            }, 'assigned_message', conversation.assignedTo);
+            await emitNewMessageToAuthorized(
+                io,
+                conversation,
+                {
+                    conversationId: conversation.id,
+                    message: newMessage,
+                    isHiddenFromStaff: !!conversation.isHiddenFromStaff,
+                },
+                'assigned_message',
+                conversation.assignedTo
+            );
         }
 
-        if (!isFromMe) {
+        if (!isDelayedDelivery && !isFromMe) {
             try {
                 const pushNotificationService = require('./pushNotificationService');
-                pushNotificationService.notifyWhatsappMessage({
-                    conversation,
-                    message: newMessage,
-                    customer,
-                    isFromMe: false,
-                }).catch((err) => {
-                    logger.warn('WhatsApp push failed', { error: err.message });
-                });
+                pushNotificationService
+                    .notifyWhatsappMessage({
+                        conversation,
+                        message: newMessage,
+                        customer,
+                        isFromMe: false,
+                    })
+                    .catch((err) => {
+                        logger.warn('WhatsApp push failed', { error: err.message });
+                    });
             } catch (_) {}
         }
 

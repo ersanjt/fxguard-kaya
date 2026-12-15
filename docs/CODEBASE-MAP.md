@@ -42,6 +42,10 @@
 
 انتقال اختیاری تاریخچه توسط کارمند: `docs/CHAT-HISTORY-TRANSFER.md`؛ دو مجوز پیش‌فرض خاموش در `lib/chatTransferPermissions.js`، پارسر فایل `lib/chatTransferFile.js`، پیش‌نمایش/ثبت تراکنشی/خروجی در `services/chatTransfer.js` و `routes/chatTransfer.js`؛ رابط `public/js/modules/chat-history-transfer.js`. فقط چت تخصیص‌یافتهٔ کارمند با مجوز نمایش شماره؛ بدون Gateway، ارسال، تغییر پیام قبلی یا شمارنده.
 
+انتخاب هویت مکالمهٔ خصوصی ورودی: `backend/lib/incomingConversationIdentity.js`؛ نگاشت دقیق LID و شماره در همان سازمان، فعالیت واقعی کارمند و مکالمهٔ فعال، بدون ادغام یا تغییر تاریخچه. تست `incoming-conversation-identity.test.js`.
+
+مالکیت پردازش ورودی: `backend/lib/inboundMessageLease.js`؛ قفل کوتاه با توکن مالک، تمدید و آزادسازی در همهٔ مسیرها. قفل قدیمی دو روزه مرجع ثبت نیست؛ شناسهٔ یکتای دیتابیس مرجع جلوگیری از پیام تکراری است.
+
 رویداد سیستمی گروه واتساپ: `backend/lib/whatsappGroupEvents.js` و نسخهٔ مستقل Gateway در `gateway/src/whatsappGroupEvents.js`؛ فیلتر پیش از هر اثر جانبی در `services/incomingMessage.js` و مسیرهای native/poll/observer/delivery در Gateway. عضویت گروه فقط کش شناسایی را به‌روز می‌کند؛ نه پیام، نه پیش‌نمایش یا زمان آخرین پیام، نه شمارنده/پاسخ خودکار. کش گروه در همگام‌سازی فهرست قابل کشف است. سوابق قبلی پاک یا اصلاح نمی‌شوند.
 
 یادآوری حضور کارکنان (پیش‌فرض خاموش): `docs/STAFF-ATTENDANCE-REMINDERS.md`؛ سیاست و زمان محلی `backend/lib/staffAttendancePolicy.js`، سرویس/ارسال سیستمی `backend/services/staffAttendanceMonitor.js`، job و route هم‌نام، مدل `backend/models/StaffAttendanceMonitor.js`؛ رابط در تب حضور و غیاب `chunk-06.js` و `html-part-03.html`.
