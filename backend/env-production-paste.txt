@@ -19,7 +19,7 @@ BACKEND_PUBLIC_URL=https://kaya.fxguard.io
 # ---------- Gateway واتساپ ----------
 # روی همین سرور؛ localhost درسته
 GATEWAY_URL=http://127.0.0.1:3001
-GATEWAY_API_SECRET=fb9c511e6019a3d7f599f000cf40352d44cd0cdb5943c2d922c780ef03a8590b
+GATEWAY_API_SECRET=
 
 # ---------- ایمیل (SMTP) — اختیاری ----------
 # اگر پر نکنید، می‌توانید از «تنظیمات پنل» > «تنظیمات ایمیل (SMTP)» در خود پنل استفاده کنید.
