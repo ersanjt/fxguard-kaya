@@ -405,9 +405,33 @@
 
         let customerModalSelectedTags = [];
         let allTagsCache = [];
+        function selectCustomerPane(index) {
+            const modal = document.getElementById('customerModal');
+            modal.querySelectorAll('.cm-pane').forEach((pane, i) => { pane.hidden = index !== i; });
+            modal.querySelectorAll('[data-cm-view]').forEach((btn, i) => btn.setAttribute('aria-pressed', String(index === i)));
+            modal.querySelector('.customer-modal-body').scrollTop = 0;
+        }
+
         function openCustomerModal(customerId) {
             const modal = document.getElementById('customerModal');
             if (!modal) return;
+            const birthday = document.getElementById('customerModalBirthDate');
+            const today = new Date();
+            birthday.max = new Date(today.getTime() - today.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+            birthday.defaultValue = '';
+            const labels = {
+                fa: ['مشخصات مشتری', 'نشانی و ارتباطات', 'مدیریت مشتری', 'تغییر تصویر پروفایل'],
+                tr: ['Profil', 'İletişim', 'Yönetim', 'Fotoğrafı değiştir'],
+                ar: ['الملف الشخصي', 'الاتصال', 'الإدارة', 'تغيير الصورة']
+            }[LANG] || ['Profile', 'Contact', 'Management', 'Change photo'];
+            modal.querySelectorAll('[data-cm-view]').forEach((btn, i) => {
+                btn.querySelector('span').textContent = labels[i];
+                btn.onclick = () => selectCustomerPane(i);
+            });
+            const upload = document.getElementById('btnCustomerModalAvatarUpload');
+            upload.setAttribute('aria-label', labels[3]);
+            upload.title = labels[3];
+            selectCustomerPane(0);
             modal.style.display = 'flex';
             document.getElementById('customerModalId').value = customerId || '';
             document.getElementById('customerModalTitle').textContent = customerId ? (LANG === 'fa' ? 'ویرایش مشتری' : 'Edit customer') : t('customer_add');
@@ -424,6 +448,7 @@
             if (phoneInput) {
                 // برای مشتری جدید همیشه تلفن لازم است؛ برای ویرایش فقط با دسترسی نمایش
                 const allowPhone = !customerId || seePhoneModal;
+                phoneInput.closest('.customer-modal-field').hidden = !allowPhone;
                 phoneInput.disabled = !allowPhone;
                 phoneInput.style.display = allowPhone ? '' : 'none';
                 const phoneLabelEl = document.querySelector('label[for="customerModalPhone"]');
@@ -435,6 +460,7 @@
             if (customerId) {
                 (async function() {
                     const res = await apiFetch('/api/customers/' + customerId);
+                    if (document.getElementById('customerModalId').value !== String(customerId)) return;
                     if (res.ok && res.data) {
                         const c = res.data;
                         document.getElementById('customerModalName').value = c.name || '';
@@ -448,7 +474,9 @@
                         renderCustomerModalCustomFields(c.customFields || {});
                         if (currentCustomerId === customerId) currentCustomerData = c;
                         // لود فیلدهای جدید
-                        const _map = { customerModalBirthDate: 'birthDate', customerModalNationalId: 'nationalId', customerModalNationality: 'nationality', customerModalGender: 'gender', customerModalOccupation: 'occupation', customerModalCompanyName: 'companyName', customerModalAddress: 'address', customerModalCity: 'city', customerModalCountry: 'country', customerModalPostalCode: 'postalCode', customerModalInstagram: 'instagram', customerModalTelegram: 'telegram', customerModalWebsite: 'website' };
+                        birthday.value = String(c.birthDate || '').slice(0, 10);
+                        birthday.defaultValue = birthday.value;
+                        const _map = { customerModalNationalId: 'nationalId', customerModalNationality: 'nationality', customerModalGender: 'gender', customerModalOccupation: 'occupation', customerModalCompanyName: 'companyName', customerModalAddress: 'address', customerModalCity: 'city', customerModalCountry: 'country', customerModalPostalCode: 'postalCode', customerModalInstagram: 'instagram', customerModalTelegram: 'telegram', customerModalWebsite: 'website' };
                         Object.keys(_map).forEach(function(fid) { const el = document.getElementById(fid); if (el) el.value = c[_map[fid]] || ''; });
                     }
                     renderCustomerModalTags();
@@ -485,7 +513,7 @@
                 img.onerror = function() { el.textContent = '?'; };
                 img.src = disp;
             } else {
-                el.innerHTML = ''; el.textContent = '?';
+                el.textContent = (document.getElementById('customerModalName').value.trim().charAt(0) || '+');
             }
         }
         async function loadAllTagsForModal() {
@@ -653,14 +681,14 @@
             const customFields = getCustomerModalCustomFields();
             // فیلدهای جدید
             const _getVal = function(fid) { const el = document.getElementById(fid); return el ? (el.value || '').trim() : ''; };
+            const birthday = document.getElementById('customerModalBirthDate');
+            if (!birthday.validity.valid) {
+                selectCustomerPane(0);
+                birthday.reportValidity();
+                return;
+            }
             const extraFields = {
-                birthDate: (function() {
-                    const raw = _getVal('customerModalBirthDate');
-                    if (!raw) return undefined;
-                    if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) return raw;
-                    const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-                    return m ? (m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0')) : undefined;
-                })(),
+                birthDate: birthday.value || (birthday.defaultValue ? null : undefined),
                 nationalId: _getVal('customerModalNationalId') || undefined,
                 nationality: _getVal('customerModalNationality') || undefined,
                 gender: _getVal('customerModalGender') || undefined,
@@ -674,8 +702,8 @@
                 telegram: (function() { const v = _getVal('customerModalTelegram'); return (!v || v === '@username') ? undefined : v; })(),
                 website: _getVal('customerModalWebsite') || undefined
             };
-            if (!name) { toast(LANG === 'fa' ? 'نام الزامی است' : 'Name required', true); return; }
-            if (!id && !phone) { toast(LANG === 'fa' ? 'تلفن برای مشتری جدید الزامی است' : 'Phone required', true); return; }
+            if (!name) { selectCustomerPane(0); toast(LANG === 'fa' ? 'نام الزامی است' : 'Name required', true); return; }
+            if (!id && !phone) { selectCustomerPane(0); toast(LANG === 'fa' ? 'تلفن برای مشتری جدید الزامی است' : 'Phone required', true); return; }
             const seePhoneSave = typeof canViewCustomerPhoneUi === 'function' ? canViewCustomerPhoneUi() : !!(currentUser && currentUser.permissions && currentUser.permissions.view_customer_phone);
             if (id) {
                 const body = Object.assign({ name: name || undefined, email: email || undefined, status: status, notes: notes || undefined, customFields: customFields, profilePic: profilePic || undefined }, extraFields);

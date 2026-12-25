@@ -603,12 +603,28 @@ async function runTests() {
                 name: 'Ali Mohammadi',
                 phone: '09121234567',
                 email: 'ali@test.com',
+                birthDate: '2000-02-29',
                 status: 'active',
             });
         assert.strictEqual(r.status, 201, `Create customer failed: ${JSON.stringify(r.body)}`);
         assert(r.body.id);
         assert.strictEqual(r.body.name, 'Ali Mohammadi');
         createdCustomerId = r.body.id;
+        assert.strictEqual(r.body.birthDate, '2000-02-29');
+    });
+
+    await test('Customer birth date persists, rejects invalid dates and can be cleared', async () => {
+        const url = '/api/customers/' + createdCustomerId;
+        const auth = 'Bearer ' + adminToken;
+        const edit = birthDate => req.put(url).set('Authorization', auth).send({ birthDate });
+        const load = async () => (await req.get(url).set('Authorization', auth)).body.birthDate;
+        assert.strictEqual(await load(), '2000-02-29');
+        assert.strictEqual((await edit('2025-02-29')).status, 400);
+        assert.strictEqual((await edit('2999-12-31')).status, 400);
+        assert.strictEqual((await edit('1995-01-07')).status, 200);
+        assert.strictEqual(await load(), '1995-01-07');
+        assert.strictEqual((await edit(null)).status, 200);
+        assert.strictEqual(await load(), null);
     });
 
     await test('POST /api/customers cannot inject id field (mass assignment guard)', async () => {

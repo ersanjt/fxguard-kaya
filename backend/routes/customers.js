@@ -8,6 +8,7 @@ const { sequelize, Customer, Conversation, Message, CustomerNote, CustomerDocume
 const { loadCustomerFields, mergeCustomerCustomFields } = require('../lib/customerFields');
 const { logActivity } = require('../services/activityLog');
 const { Op } = require('sequelize');
+const { normalizeBirthDate } = require('../lib/customerBirthDate');
 const { getAccessibleCustomerIds, canAccessCustomer } = require('../lib/customerAccess');
 const { normalizePhone, isGroupJid } = require('../lib/phoneUtils');
 const { isValidUUID, parsePagination, safeString } = require('../lib/validation');
@@ -322,15 +323,8 @@ router.post('/', async (req, res, next) => {
                 });
             }
         }
-        let safeBirthDate = null;
-        if (birthDate) {
-            const raw = String(birthDate).trim();
-            if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) safeBirthDate = raw;
-            else {
-                const m = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
-                if (m) safeBirthDate = m[3] + '-' + m[1].padStart(2, '0') + '-' + m[2].padStart(2, '0');
-            }
-        }
+        const safeBirthDate = normalizeBirthDate(birthDate);
+        if (safeBirthDate === false) return res.status(400).json({ error: 'تاریخ تولد معتبر نیست' });
         const cfFields = await loadCustomerFields(models);
         const cfMerged = mergeCustomerCustomFields(cfFields, null, customFields, { partial: false });
         if (!cfMerged.ok) return res.status(400).json({ error: cfMerged.errors[0], errors: cfMerged.errors });
@@ -411,7 +405,12 @@ router.put('/:id', async (req, res, next) => {
             } catch (_) {}
         }
         // فیلدهای شخصی
-        const personalFields = ['birthDate', 'nationalId', 'nationality', 'gender', 'occupation', 'companyName', 'address', 'city', 'country', 'postalCode', 'instagram', 'telegram', 'website'];
+        if (req.body.birthDate !== undefined) {
+            const date = normalizeBirthDate(req.body.birthDate);
+            if (date === false) return res.status(400).json({ error: 'تاریخ تولد معتبر نیست' });
+            updateData.birthDate = date;
+        }
+        const personalFields = ['nationalId', 'nationality', 'gender', 'occupation', 'companyName', 'address', 'city', 'country', 'postalCode', 'instagram', 'telegram', 'website'];
         personalFields.forEach(f => { if (req.body[f] !== undefined) updateData[f] = req.body[f] || null; });
         const role = req.user.role;
         const canEditStatus = ['owner', 'admin', 'manager'].indexOf(role) !== -1 || (req.user.permissions && req.user.permissions.manage_users);
