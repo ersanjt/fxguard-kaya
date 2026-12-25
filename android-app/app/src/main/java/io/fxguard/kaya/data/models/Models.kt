@@ -341,6 +341,8 @@ data class OrgUser(
     val avatar: String?,
 )
 
+data class RateStrip(val items: List<DashItem>, val stale: Boolean, val updatedAt: String?)
+
 data class DashItem(
     val id: String,
     val title: String,

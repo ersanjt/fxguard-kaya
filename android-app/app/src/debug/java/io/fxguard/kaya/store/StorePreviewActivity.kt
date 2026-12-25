@@ -148,6 +148,7 @@ private fun PreviewShell(lang: String, screen: String) {
                 onRefresh = {},
                 onSend = { _, _, _, _, _ -> },
                 onDelete = {},
+                onRead = {},
             )
             else -> DashboardScreen(
                 lang = lang,

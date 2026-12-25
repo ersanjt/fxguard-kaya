@@ -49,6 +49,28 @@ final class SessionStore: ObservableObject {
         }
     }
 
+    var dismissedAnnouncementIds: Set<String>? {
+        get {
+            guard isLoggedIn, let raw = Keychain.get("kaya.staff.dismissed-announcements") else { return nil }
+            return try? JSONDecoder().decode(Set<String>.self, from: Data(raw.utf8))
+        }
+        set {
+            if let ids = newValue, let data = try? JSONEncoder().encode(ids), let raw = String(data: data, encoding: .utf8) {
+                Keychain.set("kaya.staff.dismissed-announcements", raw)
+            } else {
+                Keychain.delete("kaya.staff.dismissed-announcements")
+            }
+        }
+    }
+
+    var dashboardRatesCollapsed: Bool {
+        get { isLoggedIn && Keychain.get("kaya.staff.rates-collapsed") == "1" }
+        set {
+            if newValue { Keychain.set("kaya.staff.rates-collapsed", "1") }
+            else { Keychain.delete("kaya.staff.rates-collapsed") }
+        }
+    }
+
     var isLoggedIn: Bool { !(token ?? "").isEmpty }
 
     var apiHost: String? { URL(string: baseUrl)?.host?.lowercased() }
@@ -87,11 +109,15 @@ final class SessionStore: ObservableObject {
     }
 
     func saveLogin(token: String, user: StaffUser) {
+        dismissedAnnouncementIds = nil
+        dashboardRatesCollapsed = false
         self.token = token
         self.user = user
     }
 
     func clearSession() {
+        dismissedAnnouncementIds = nil
+        dashboardRatesCollapsed = false
         token = nil
         user = nil
     }

@@ -29,6 +29,7 @@ struct StaffUser: Codable, Identifiable {
     var username: String
     var role: String
     var avatar: String?
+    var permissions: [String]? = nil
 }
 
 struct ConversationRow: Identifiable {
@@ -229,6 +230,12 @@ struct OrgUser: Identifiable {
     var branchName: String?
     var departmentName: String?
     var avatar: String?
+}
+
+struct RateStrip {
+    var items: [DashItem]
+    var stale: Bool
+    var updatedAt: String?
 }
 
 struct DashItem: Identifiable {

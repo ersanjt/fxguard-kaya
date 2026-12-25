@@ -16,6 +16,7 @@ import io.fxguard.kaya.data.models.ConversationRow
 import io.fxguard.kaya.data.models.CustomerDraft
 import io.fxguard.kaya.data.models.CustomerRow
 import io.fxguard.kaya.data.models.DashItem
+import io.fxguard.kaya.data.models.RateStrip
 import io.fxguard.kaya.data.models.DashboardStats
 import io.fxguard.kaya.data.models.InboxFilter
 import io.fxguard.kaya.data.models.LoginResult
@@ -454,7 +455,7 @@ class ApiClient(private val session: SessionStore) {
     }
 
     suspend fun announcements(): List<AnnouncementRow> {
-        return getOptional("/api/announcements/for-me") { root ->
+        return get("/api/announcements/for-me") { root ->
             val arr = root.optJSONArray("data") ?: root.optJSONArray("announcements")
             arr?.toObjList().orEmpty().map { parseAnnouncement(it) }
         }
@@ -496,7 +497,34 @@ class ApiClient(private val session: SessionStore) {
         delete("/api/announcements/$id") { it }
     }
 
+    suspend fun rateStrip(): RateStrip = get("/api/rates") { root ->
+        RateStrip(
+            items = root.optJSONArray("items")?.toObjList().orEmpty().map { item ->
+                DashItem(item.optString("key"), item.optString("label").ifBlank { item.optString("key") },
+                    item.optStr("value").orEmpty())
+            },
+            stale = root.optBoolean("stale", true),
+            updatedAt = root.optStr("updatedAt"),
+        )
+    }
+
     suspend fun dashModule(page: String): List<DashItem> = when (page) {
+        "appointments" -> get("/api/appointments") { root ->
+            root.optJSONArray("data")?.toObjList().orEmpty().map { o ->
+                val customer = o.optJSONObject("customer")?.optStr("name")
+                val service = o.optJSONObject("service")?.optStr("name")
+                val staff = o.optJSONObject("staff")?.optStr("name")
+                DashItem(
+                    id = o.optString("id"),
+                    title = listOfNotNull(customer, service).joinToString(" · ").ifBlank { o.optString("title") },
+                    subtitle = listOfNotNull(o.optStr("startAt")?.let { raw ->
+                        runCatching { java.time.Instant.parse(raw).atZone(java.time.ZoneId.systemDefault())
+                            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) }.getOrElse { raw }
+                    }, staff).joinToString(" · "),
+                    meta = o.optString("status"),
+                )
+            }
+        }
         "departments" -> getOptional("/api/departments") { root ->
             root.optJSONArray("data")?.toObjList().orEmpty().map { o ->
                 val users = o.optJSONArray("users")?.length() ?: 0

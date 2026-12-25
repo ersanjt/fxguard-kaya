@@ -9,6 +9,19 @@ import Foundation
 
 enum L10n {
     private static let fa: [String: String] = [
+        "appointment_scheduled": "رزرو شده",
+        "appointment_confirmed": "تأیید شده",
+        "appointment_arrived": "حضور یافته",
+        "appointment_completed": "انجام شده",
+        "appointment_cancelled": "لغو شده",
+        "appointment_no_show": "عدم حضور",
+        "strip_expand": "نمایش",
+        "strip_collapse": "بستن",
+        "rates_toman": "تومان",
+        "rates_stale": "آخرین نرخ ذخیره‌شده",
+        "ann_mark_read": "خواندم",
+        "dash_page_appointments": "نوبت‌ها",
+        "appointments_week": "هفت روز آینده",
         "login_title": "پورتال کارکنان",
         "login_sub": "ورود به پورتال از سراسر دنیا",
         "login_email": "ایمیل یا نام کاربری",
@@ -266,6 +279,19 @@ enum L10n {
     ]
 
     private static let en: [String: String] = [
+        "appointment_scheduled": "Scheduled",
+        "appointment_confirmed": "Confirmed",
+        "appointment_arrived": "Arrived",
+        "appointment_completed": "Completed",
+        "appointment_cancelled": "Cancelled",
+        "appointment_no_show": "No show",
+        "strip_expand": "Show",
+        "strip_collapse": "Hide",
+        "rates_toman": "Toman",
+        "rates_stale": "Last saved rates",
+        "ann_mark_read": "Mark read",
+        "dash_page_appointments": "Appointments",
+        "appointments_week": "Next 7 days",
         "login_title": "Staff Portal",
         "login_sub": "Sign in to the portal from anywhere",
         "login_email": "Email or username",
@@ -523,6 +549,19 @@ enum L10n {
     ]
 
     private static let tr: [String: String] = [
+        "appointment_scheduled": "Planlandı",
+        "appointment_confirmed": "Onaylandı",
+        "appointment_arrived": "Geldi",
+        "appointment_completed": "Tamamlandı",
+        "appointment_cancelled": "İptal edildi",
+        "appointment_no_show": "Gelmedi",
+        "strip_expand": "Göster",
+        "strip_collapse": "Gizle",
+        "rates_toman": "Tümen",
+        "rates_stale": "Son kaydedilen kurlar",
+        "ann_mark_read": "Okundu",
+        "dash_page_appointments": "Randevular",
+        "appointments_week": "Önümüzdeki 7 gün",
         "login_title": "Personel Portalı",
         "login_sub": "Dünyanın her yerinden giriş yapın",
         "login_email": "E-posta veya kullanıcı adı",

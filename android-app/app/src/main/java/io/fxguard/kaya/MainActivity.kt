@@ -49,6 +49,7 @@ import io.fxguard.kaya.data.models.ConversationRow
 import io.fxguard.kaya.data.models.CustomerDraft
 import io.fxguard.kaya.data.models.CustomerRow
 import io.fxguard.kaya.data.models.DashItem
+import io.fxguard.kaya.data.models.RateStrip
 import io.fxguard.kaya.data.models.DashboardStats
 import io.fxguard.kaya.data.models.InboxFilter
 import io.fxguard.kaya.data.models.OrgUser
@@ -71,6 +72,7 @@ import io.fxguard.kaya.ui.common.InAppPushBanner
 import io.fxguard.kaya.ui.home.AnnouncementsScreen
 import io.fxguard.kaya.ui.home.DashModuleScreen
 import io.fxguard.kaya.ui.home.DashboardScreen
+import io.fxguard.kaya.ui.home.DashboardNotices
 import io.fxguard.kaya.ui.home.MoreMenuScreen
 import io.fxguard.kaya.ui.home.StaffActivityScreen
 import io.fxguard.kaya.ui.home.UsersScreen
@@ -230,6 +232,51 @@ class StaffViewModel(
         private set
     var announcementSending by mutableStateOf(false)
         private set
+    var announcementDismissedIds by mutableStateOf<Set<String>?>(null)
+        private set
+    val announcementStripCollapsed: Boolean get() = announcementDismissedIds != null
+    val unreadAnnouncements: Int get() = announcements.count { !it.read }
+    var rateStrip by mutableStateOf<RateStrip?>(null)
+        private set
+    var ratesCollapsed by mutableStateOf(false)
+        private set
+    var ratesError by mutableStateOf<String?>(null)
+        private set
+    var ratesLoading by mutableStateOf(false)
+        private set
+    private var announcementLoading = false
+
+    fun canAccess(section: String): Boolean = user?.permissions?.contains(section) == true
+
+    fun toggleAnnouncementStrip() {
+        announcementDismissedIds = if (announcementStripCollapsed) null else announcements.map { it.id }.toSet()
+        session.dismissedAnnouncementIds = announcementDismissedIds
+    }
+
+    fun toggleRatesStrip() {
+        ratesCollapsed = !ratesCollapsed
+        session.dashboardRatesCollapsed = ratesCollapsed
+        if (!ratesCollapsed && rateStrip == null) refreshRates()
+    }
+
+    fun refreshRates() {
+        if (!canAccess("rates") || ratesCollapsed || ratesLoading) return
+        val token = session.token ?: return
+        ratesLoading = true
+        viewModelScope.launch {
+            try {
+                val result = api.rateStrip()
+                if (session.token != token || gate != Gate.App) return@launch
+                rateStrip = result
+                ratesError = null
+            } catch (e: Exception) {
+                if (session.token == token && gate == Gate.App) ratesError = L10n.error(e, lang)
+            } finally {
+                if (session.token == token) ratesLoading = false
+            }
+        }
+    }
+
     var announcementError by mutableStateOf<String?>(null)
         private set
     var dashStats by mutableStateOf(DashboardStats())
@@ -318,6 +365,14 @@ class StaffViewModel(
                     "ticket", "ticket_assigned", "ticket_reply_notification" -> refreshTickets(silent = true)
                     "task_assigned" -> refreshTasks(silent = true)
                     "important_announcement" -> refreshAnnouncements()
+                }
+            }
+        }
+        viewModelScope.launch {
+            while (true) {
+                delay(60_000)
+                if (gate == Gate.App && (tab == StaffTab.Dashboard || tab == StaffTab.Announcements)) {
+                    refreshAnnouncements()
                 }
             }
         }
@@ -546,6 +601,8 @@ class StaffViewModel(
     }
 
     private fun enterApp() {
+        announcementDismissedIds = session.dismissedAnnouncementIds
+        ratesCollapsed = session.dashboardRatesCollapsed
         gate = Gate.App
         socket.connect()
         viewModelScope.launch { runCatching { api.setOnline() } }
@@ -650,10 +707,18 @@ class StaffViewModel(
             tasks = emptyList()
             teamThreads = emptyList()
             announcements = emptyList()
+            announcementDismissedIds = null
+            announcementLoading = false
+            rateStrip = null
+            ratesError = null
+            ratesLoading = false
+            ratesCollapsed = false
             announcementUsers = emptyList()
             announcementDepartments = emptyList()
             announcementError = null
             dashModuleItems = emptyList()
+            dashInfoKey = null
+            dashModuleLoading = false
             dashModuleError = null
             openChat = null
             openThread = null
@@ -938,24 +1003,46 @@ class StaffViewModel(
     }
 
     fun refreshAnnouncements() {
+        if (announcementLoading || !canAccess("announcements")) return
+        val token = session.token ?: return
+        announcementLoading = true
         viewModelScope.launch {
             try {
                 val rows = api.announcements()
+                if (session.token != token || gate != Gate.App) return@launch
+                announcementDismissedIds?.let { dismissed ->
+                    if (rows.any { it.id !in dismissed }) {
+                        announcementDismissedIds = null
+                        session.dismissedAnnouncementIds = null
+                    }
+                }
                 announcements = rows
                 announcementError = null
-                val unread = rows.filter { !it.read }
-                unread.forEach { runCatching { api.markAnnouncementRead(it.id) } }
-                if (unread.isNotEmpty()) {
-                    announcements = announcements.map { it.copy(read = true) }
+                if (tab == StaffTab.Announcements && canSendAnnouncements()) {
+                    val targets = api.announcementTargets()
+                    if (session.token == token && gate == Gate.App) {
+                        announcementUsers = targets.first
+                        announcementDepartments = targets.second
+                    }
                 }
             } catch (e: Exception) {
-                announcementError = L10n.error(e, lang)
+                if (session.token == token && gate == Gate.App) announcementError = L10n.error(e, lang)
+            } finally {
+                if (session.token == token) announcementLoading = false
             }
-            if (canSendAnnouncements()) {
-                runCatching { api.announcementTargets() }.onSuccess {
-                    announcementUsers = it.first
-                    announcementDepartments = it.second
+        }
+    }
+
+    fun markAnnouncementRead(id: String) {
+        val token = session.token ?: return
+        viewModelScope.launch {
+            try {
+                api.markAnnouncementRead(id)
+                if (session.token == token && gate == Gate.App) {
+                    announcements = announcements.map { if (it.id == id) it.copy(read = true) else it }
                 }
+            } catch (e: Exception) {
+                if (session.token == token && gate == Gate.App) announcementError = L10n.error(e, lang)
             }
         }
     }
@@ -988,6 +1075,7 @@ class StaffViewModel(
     }
 
     fun refreshDashboard() {
+        if (rateStrip == null) refreshRates()
         viewModelScope.launch {
             dashLoading = true
             dashError = null
@@ -1027,6 +1115,7 @@ class StaffViewModel(
                 refreshOrgUsers()
             }
             else -> {
+                dashModuleItems = emptyList()
                 dashInfoKey = page
                 refreshDashModule()
             }
@@ -1036,15 +1125,21 @@ class StaffViewModel(
     fun refreshDashModule() {
         val page = dashInfoKey ?: return
         if (page == "staff-activity" || page == "users") return
+        val token = session.token ?: return
         viewModelScope.launch {
             dashModuleLoading = true
             dashModuleError = null
             try {
-                dashModuleItems = api.dashModule(page)
+                val rows = api.dashModule(page)
+                if (dashInfoKey == page && session.token == token) {
+                    dashModuleItems = if (page == "appointments") rows.map { row ->
+                        row.copy(meta = L10n.t(lang, "appointment_${row.meta}"))
+                    } else rows
+                }
             } catch (e: Exception) {
-                dashModuleError = L10n.error(e, lang)
+                if (dashInfoKey == page && session.token == token) dashModuleError = L10n.error(e, lang)
             } finally {
-                dashModuleLoading = false
+                if (dashInfoKey == page && session.token == token) dashModuleLoading = false
             }
         }
     }
@@ -1409,8 +1504,8 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
                     tab = vm.tab,
                     onTab = vm::selectTab,
                     convBadge = vm.unreadTotal,
-                    annBadge = vm.announcements.size,
-                    notifyBadge = vm.announcements.size + vm.tickets.size,
+                    annBadge = vm.unreadAnnouncements,
+                    notifyBadge = vm.unreadAnnouncements,
                     avatarUrl = vm.mediaUrl(vm.user?.avatar),
                     avatarLetter = vm.user?.name?.firstOrNull()?.toString() ?: "?",
                     onMenu = { vm.selectTab(StaffTab.More) },
@@ -1506,6 +1601,23 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
                                     onQuickNewConv = vm::quickNewConv,
                                     onQuickNewCustomer = vm::quickNewCustomer,
                                     onQuickNewTicket = { vm.openMore(MoreDest.Tickets) },
+                                    canViewAppointments = vm.canAccess("appointments"),
+                                    dashboardNotices = {
+                                        DashboardNotices(
+                                            lang = vm.lang,
+                                            announcements = vm.announcements,
+                                            announcementsCollapsed = vm.announcementStripCollapsed,
+                                            onToggleAnnouncements = vm::toggleAnnouncementStrip,
+                                            onOpenAnnouncements = { vm.selectTab(StaffTab.Announcements) },
+                                            canViewRates = vm.canAccess("rates"),
+                                            rates = vm.rateStrip,
+                                            ratesCollapsed = vm.ratesCollapsed,
+                                            ratesLoading = vm.ratesLoading,
+                                            ratesError = vm.ratesError,
+                                            onToggleRates = vm::toggleRatesStrip,
+                                            onRefreshRates = vm::refreshRates,
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -1560,6 +1672,7 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
                             onRefresh = vm::refreshAnnouncements,
                             onSend = vm::sendAnnouncement,
                             onDelete = vm::deleteAnnouncement,
+                            onRead = vm::markAnnouncementRead,
                         )
                         StaffTab.More -> when (vm.moreDest) {
                             MoreDest.Menu -> MoreMenuScreen(
@@ -1651,6 +1764,7 @@ private fun dashPageTitleKey(page: String?): String = when (page) {
     "services" -> "dash_page_services"
     "supervision" -> "dash_page_supervision"
     "staff-activity" -> "dash_page_staff"
+    "appointments" -> "dash_page_appointments"
     "panel-settings" -> "dash_page_appearance"
     "system-status" -> "dash_page_system"
     else -> "dashboard"

@@ -72,6 +72,44 @@ final class StaffAppModel: ObservableObject {
     @Published var announcementUsers: [AnnouncementTarget] = []
     @Published var announcementDepartments: [AnnouncementTarget] = []
     @Published var announcementSending = false
+    @Published var announcementDismissedIds: Set<String>?
+    var announcementStripCollapsed: Bool { announcementDismissedIds != nil }
+    var unreadAnnouncements: Int { announcements.filter { !$0.read }.count }
+    @Published var rateStrip: RateStrip?
+    @Published var ratesCollapsed = false
+    @Published var ratesError: String?
+    @Published var ratesLoading = false
+    private var announcementLoading = false
+
+    func canAccess(_ section: String) -> Bool { user?.permissions?.contains(section) == true }
+
+    func toggleAnnouncementStrip() {
+        announcementDismissedIds = announcementStripCollapsed ? nil : Set(announcements.map { $0.id })
+        session.dismissedAnnouncementIds = announcementDismissedIds
+    }
+
+    func toggleRatesStrip() {
+        ratesCollapsed.toggle()
+        session.dashboardRatesCollapsed = ratesCollapsed
+        if !ratesCollapsed && rateStrip == nil { refreshRates() }
+    }
+
+    func refreshRates() {
+        guard canAccess("rates"), !ratesCollapsed, !ratesLoading, let token = session.token else { return }
+        ratesLoading = true
+        Task {
+            defer { if session.token == token { ratesLoading = false } }
+            do {
+                let result = try await api.rateStrip()
+                guard session.token == token, gate == .app else { return }
+                rateStrip = result
+                ratesError = nil
+            } catch {
+                if session.token == token && gate == .app { ratesError = errMsg(error) }
+            }
+        }
+    }
+
     @Published var announcementError: String?
     @Published var dashStats = DashboardStats()
     @Published var dashLoading = false
@@ -158,7 +196,7 @@ final class StaffAppModel: ObservableObject {
     var authToken: String? { session.token }
 
     func customerAvatarUrl(_ id: String?) -> URL? { api.customerAvatarUrl(id) }
-    var notifyBadge: Int { announcements.count + tickets.count }
+    var notifyBadge: Int { unreadAnnouncements }
 
     var headerTitle: String {
         if tab == .dashboard, let key = dashInfoKey {
@@ -327,6 +365,8 @@ final class StaffAppModel: ObservableObject {
     }
 
     private func enterApp() {
+        announcementDismissedIds = session.dismissedAnnouncementIds
+        ratesCollapsed = session.dashboardRatesCollapsed
         gate = .app
         StaffLocalPush.shared.attach()
         StaffLocalPush.shared.onTap = { [weak self] conversationId, threadId in
@@ -366,6 +406,12 @@ final class StaffAppModel: ObservableObject {
             tasks = []
             teamThreads = []
             announcements = []
+            announcementDismissedIds = nil
+            announcementLoading = false
+            rateStrip = nil
+            ratesCollapsed = false
+            ratesLoading = false
+            ratesError = nil
             announcementUsers = []
             announcementDepartments = []
             announcementError = nil
@@ -375,6 +421,8 @@ final class StaffAppModel: ObservableObject {
             tasksError = nil
             teamError = nil
             dashModuleItems = []
+            dashInfoKey = nil
+            dashModuleLoading = false
             dashModuleError = nil
             openChat = nil
             openThread = nil
@@ -820,30 +868,42 @@ final class StaffAppModel: ObservableObject {
     }
 
     func refreshAnnouncements() {
+        guard !announcementLoading, canAccess("announcements"), let token = session.token else { return }
+        announcementLoading = true
         Task {
+            defer { if session.token == token { announcementLoading = false } }
             do {
                 let rows = try await api.announcements()
+                guard session.token == token, gate == .app else { return }
+                if let dismissed = announcementDismissedIds, rows.contains(where: { !dismissed.contains($0.id) }) {
+                    announcementDismissedIds = nil
+                    session.dismissedAnnouncementIds = nil
+                }
                 announcements = rows
                 announcementError = nil
-                let unread = rows.filter { !$0.read }
-                for item in unread {
-                    await api.markAnnouncementRead(id: item.id)
-                }
-                if !unread.isEmpty {
-                    announcements = announcements.map { row in
-                        var copy = row
-                        copy.read = true
-                        return copy
-                    }
-                }
-            } catch {
-                announcementError = errMsg(error)
-            }
-            if canSendAnnouncements {
-                if let targets = try? await api.announcementTargets() {
+                if tab == .announcements && canSendAnnouncements {
+                    let targets = try await api.announcementTargets()
+                    guard session.token == token, gate == .app else { return }
                     announcementUsers = targets.users
                     announcementDepartments = targets.departments
                 }
+            } catch {
+                if session.token == token && gate == .app { announcementError = errMsg(error) }
+            }
+        }
+    }
+
+    func markAnnouncementRead(_ id: String) {
+        guard let token = session.token else { return }
+        Task {
+            do {
+                try await api.markAnnouncementRead(id: id)
+                guard session.token == token, gate == .app else { return }
+                if let index = announcements.firstIndex(where: { $0.id == id }) {
+                    announcements[index].read = true
+                }
+            } catch {
+                if session.token == token && gate == .app { announcementError = errMsg(error) }
             }
         }
     }
@@ -881,6 +941,7 @@ final class StaffAppModel: ObservableObject {
     }
 
     func refreshDashboard() {
+        if rateStrip == nil { refreshRates() }
         Task {
             dashLoading = true
             defer { dashLoading = false }
@@ -915,18 +976,29 @@ final class StaffAppModel: ObservableObject {
             dashInfoKey = "users"
             refreshOrgUsers()
         default:
+            dashModuleItems = []
             dashInfoKey = page
             refreshDashModule()
         }
     }
 
     func refreshDashModule() {
-        guard let page = dashInfoKey, page != "staff-activity", page != "users" else { return }
+        guard let page = dashInfoKey, page != "staff-activity", page != "users", let token = session.token else { return }
         Task {
             dashModuleLoading = true
-            defer { dashModuleLoading = false }
-            dashModuleItems = await api.dashModule(page: page)
-            dashModuleError = nil
+            defer { if dashInfoKey == page && session.token == token { dashModuleLoading = false } }
+            do {
+                let items = try await api.dashModule(page: page)
+                guard dashInfoKey == page, gate == .app, session.token == token else { return }
+                dashModuleItems = page == "appointments" ? items.map { item in
+                    var row = item
+                    row.meta = L10n.t(lang, "appointment_\(item.meta)")
+                    return row
+                } : items
+                dashModuleError = nil
+            } catch {
+                if dashInfoKey == page && gate == .app && session.token == token { dashModuleError = errMsg(error) }
+            }
         }
     }
 
@@ -1056,6 +1128,14 @@ final class StaffAppModel: ObservableObject {
     }
 
     private func startPolling() {
+        Task {
+            while !Task.isCancelled {
+                try? await Task.sleep(nanoseconds: 60_000_000_000)
+                guard !Task.isCancelled else { break }
+                guard gate == .app, (tab == .dashboard || tab == .announcements) else { continue }
+                refreshAnnouncements()
+            }
+        }
         Task {
             while !Task.isCancelled {
                 let interval: UInt64 = socket.isConnected

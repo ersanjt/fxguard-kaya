@@ -490,7 +490,7 @@ final class ApiClient {
     }
 
     func announcements() async throws -> [AnnouncementRow] {
-        let obj = (try? await request(path: "/api/announcements/for-me", method: "GET")) ?? [:]
+        let obj = try await request(path: "/api/announcements/for-me", method: "GET")
         let rows = (obj["data"] as? [[String: Any]]) ?? (obj["announcements"] as? [[String: Any]]) ?? []
         return rows.map { parseAnnouncement($0) }
     }
@@ -518,16 +518,44 @@ final class ApiClient {
         return parseAnnouncement((obj["data"] as? [String: Any]) ?? obj)
     }
 
-    func markAnnouncementRead(id: String) async {
-        _ = try? await request(path: "/api/announcements/\(id)/read", method: "POST", body: [:])
+    func markAnnouncementRead(id: String) async throws {
+        _ = try await request(path: "/api/announcements/\(id)/read", method: "POST", body: [:])
     }
 
     func deleteAnnouncement(id: String) async throws {
         _ = try await request(path: "/api/announcements/\(id)", method: "DELETE")
     }
 
-    func dashModule(page: String) async -> [DashItem] {
+    func rateStrip() async throws -> RateStrip {
+        let root = try await request(path: "/api/rates", method: "GET")
+        let items = (root["items"] as? [[String: Any]] ?? []).map { o in
+            DashItem(id: o["key"] as? String ?? "", title: o["label"] as? String ?? o["key"] as? String ?? "",
+                     subtitle: o["value"].map { String(describing: $0) } ?? "")
+        }
+        return RateStrip(items: items, stale: root["stale"] as? Bool ?? true, updatedAt: root["updatedAt"] as? String)
+    }
+
+    func dashModule(page: String) async throws -> [DashItem] {
         switch page {
+        case "appointments":
+            let root = try await request(path: "/api/appointments", method: "GET")
+            return (root["data"] as? [[String: Any]] ?? []).map { o in
+                let customer = (o["customer"] as? [String: Any])?["name"] as? String
+                let service = (o["service"] as? [String: Any])?["name"] as? String
+                let staff = (o["staff"] as? [String: Any])?["name"] as? String
+                let name = [customer, service].compactMap { $0 }.joined(separator: " · ")
+                let rawDate = o["startAt"] as? String ?? ""
+                let iso = ISO8601DateFormatter()
+                iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                let date = iso.date(from: rawDate) ?? ISO8601DateFormatter().date(from: rawDate)
+                let fmt = DateFormatter()
+                fmt.dateStyle = .medium
+                fmt.timeStyle = .short
+                let start = date.map { fmt.string(from: $0) } ?? rawDate
+                return DashItem(id: o["id"] as? String ?? "", title: name.isEmpty ? (o["title"] as? String ?? "") : name,
+                    subtitle: [start, staff].compactMap { $0 }.joined(separator: " · "),
+                    meta: o["status"] as? String ?? "")
+            }
         case "departments":
             return listItems(await getSoft("/api/departments")) { o in
                 let users = (o["users"] as? [Any])?.count ?? 0
@@ -801,7 +829,9 @@ final class ApiClient {
             email: obj["email"] as? String ?? "",
             username: obj["username"] as? String ?? "",
             role: obj["role"] as? String ?? "",
-            avatar: obj["avatar"] as? String
+            avatar: obj["avatar"] as? String,
+            permissions: (obj["permissions"] as? [String: Bool])?.filter { $0.value }.map { $0.key }
+                ?? (obj["permissions"] as? [String])
         )
     }
 

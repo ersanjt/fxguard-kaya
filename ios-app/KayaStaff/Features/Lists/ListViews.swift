@@ -39,6 +39,7 @@ struct DashboardView: View {
                         .foregroundStyle(KayaColor.accent)
                     }
                 }
+                dashboardNotices
                 HStack {
                     Text(L10n.t(model.lang, "dashboard_kpi_title")).fontWeight(.semibold).foregroundStyle(KayaColor.text)
                     Spacer()
@@ -74,7 +75,7 @@ struct DashboardView: View {
                 HStack(spacing: 8) {
                     quick("dashboard_quick_new_conv", "bubble.left") { model.quickNewConv() }
                     quick("dashboard_quick_new_customer", "person.badge.plus") { model.quickNewCustomer() }
-                    quick("dashboard_quick_new_ticket", "ticket") { model.openMore(.tickets) }
+                    quick("tickets", "ticket") { model.openMore(.tickets) }
                 }
                 Text(L10n.t(model.lang, "dashboard_sections")).fontWeight(.semibold).foregroundStyle(KayaColor.text).padding(.top, 8)
                 HStack(alignment: .top, spacing: 8) {
@@ -89,6 +90,9 @@ struct DashboardView: View {
                     }
                     VStack(spacing: 8) {
                         groupTitle("dashboard_group_organization")
+                        if model.canAccess("appointments") {
+                            panel("dash_page_appointments", L10n.t(model.lang, "appointments_week"), "calendar") { model.openDashPage("appointments") }
+                        }
                         panel("tasks", "\(s.tasksPending) \(L10n.t(model.lang, "status_pending"))", "checklist") { model.openDashPage("tasks") }
                         panel("dash_page_processes", nil, "arrow.up.left.and.arrow.down.right") { model.openDashPage("processes") }
                         panel("dash_page_users", nil, "person") { model.openDashPage("users") }
@@ -121,6 +125,68 @@ struct DashboardView: View {
         }
         .background(KayaColor.bg)
         .onAppear { model.refreshDashboard() }
+    }
+
+    @ViewBuilder private var dashboardNotices: some View {
+        if !model.announcements.isEmpty {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(L10n.t(model.lang, "announcements")).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Button(L10n.t(model.lang, model.announcementStripCollapsed ? "strip_expand" : "strip_collapse")) {
+                        model.toggleAnnouncementStrip()
+                    }.frame(minHeight: 44)
+                }
+                if !model.announcementStripCollapsed, let row = model.announcements.first(where: { !$0.read }) ?? model.announcements.first {
+                    Button { model.selectTab(.announcements) } label: {
+                        HStack {
+                            Text(row.title).lineLimit(2).frame(maxWidth: .infinity, alignment: .leading)
+                            Image(systemName: "megaphone")
+                        }.frame(minHeight: 44)
+                    }
+                }
+            }
+            .foregroundStyle(KayaColor.text)
+            .padding(.horizontal, 12)
+            .background(KayaColor.accent.opacity(0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        if model.canAccess("rates") {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack {
+                    Text(L10n.t(model.lang, "dash_page_rates")).font(.subheadline.weight(.semibold))
+                    Spacer()
+                    Button(L10n.t(model.lang, model.ratesCollapsed ? "strip_expand" : "strip_collapse")) {
+                        model.toggleRatesStrip()
+                    }.frame(minHeight: 44)
+                }
+                if !model.ratesCollapsed {
+                    HStack {
+                        Text(L10n.t(model.lang, "rates_toman") + ((model.rateStrip?.stale == true || model.ratesError != nil) ? " · " + L10n.t(model.lang, "rates_stale") : ""))
+                            .font(.caption)
+                        Spacer()
+                        Button(L10n.t(model.lang, "dashboard_refresh")) { model.refreshRates() }.disabled(model.ratesLoading)
+                            .font(.caption).frame(minHeight: 44)
+                    }
+                    if model.ratesLoading { ProgressView().tint(KayaColor.accent) }
+                    if let error = model.ratesError { Text(error).font(.caption).foregroundStyle(KayaColor.danger) }
+                    if let rates = model.rateStrip {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 16) {
+                                ForEach(rates.items) { item in
+                                    Text("\(item.title): \(item.subtitle)").font(.subheadline)
+                                }
+                            }.padding(.bottom, 8)
+                        }
+                        if let updated = rates.updatedAt { Text(updated).font(.caption2).foregroundStyle(KayaColor.text3) }
+                    }
+                }
+            }
+            .foregroundStyle(KayaColor.text)
+            .padding(.horizontal, 12)
+            .background(KayaColor.accent.opacity(0.12))
+            .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
     }
 
     private var convMeta: String {
@@ -205,6 +271,7 @@ func dashPageTitleKey(_ page: String) -> String {
     case "services": return "dash_page_services"
     case "supervision": return "dash_page_supervision"
     case "staff-activity": return "dash_page_staff"
+    case "appointments": return "dash_page_appointments"
     case "panel-settings": return "dash_page_appearance"
     case "system-status": return "dash_page_system"
     default: return "dashboard"
@@ -282,7 +349,6 @@ struct DashModuleView: View {
         }
         .padding(16)
         .background(KayaColor.bg)
-        .onAppear { model.refreshDashModule() }
     }
 }
 
@@ -985,6 +1051,10 @@ struct AnnouncementsView: View {
                     .background(row.isImportant ? KayaColor.danger : KayaColor.bg)
                     .clipShape(RoundedRectangle(cornerRadius: 8))
                 Spacer()
+                if !row.read {
+                    Button(L10n.t(model.lang, "ann_mark_read")) { model.markAnnouncementRead(row.id) }
+                        .font(.caption).foregroundStyle(KayaColor.accent).frame(minHeight: 44)
+                }
                 if row.canDelete {
                     Button { deleteId = row.id } label: {
                         Text(L10n.t(model.lang, "ann_delete")).font(.caption).foregroundStyle(KayaColor.danger)

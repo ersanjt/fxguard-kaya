@@ -132,7 +132,7 @@ struct MainShellView: View {
             tabItem(.dashboard, "chart.bar", "dashboard", 0)
             tabItem(.inbox, "bubble.left.and.bubble.right", "inbox", model.unreadTotal)
             tabItem(.customers, "person.2", "customers", 0)
-            tabItem(.announcements, "megaphone", "announcements", model.announcements.count)
+            tabItem(.announcements, "megaphone", "announcements", model.unreadAnnouncements)
             tabItem(.more, "ellipsis", "more", 0)
         }
         .padding(.top, 6)
