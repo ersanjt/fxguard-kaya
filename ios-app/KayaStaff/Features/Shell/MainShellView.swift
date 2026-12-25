@@ -55,6 +55,11 @@ struct MainShellView: View {
             }
         }
         .background(KayaColor.bg)
+        .sheet(item: $model.workSelection, onDismiss: { model.resetWork() }) { selection in
+            WorkEditorView(selection: selection)
+                .environmentObject(model)
+                .interactiveDismissDisabled(model.workActionBusy)
+        }
         .onChange(of: model.tab) { _, tab in
             model.load(for: tab)
         }
@@ -132,7 +137,7 @@ struct MainShellView: View {
             tabItem(.dashboard, "chart.bar", "dashboard", 0)
             tabItem(.inbox, "bubble.left.and.bubble.right", "inbox", model.unreadTotal)
             tabItem(.customers, "person.2", "customers", 0)
-            tabItem(.announcements, "megaphone", "announcements", model.announcements.count)
+            tabItem(.announcements, "megaphone", "announcements", model.unreadAnnouncements)
             tabItem(.more, "ellipsis", "more", 0)
         }
         .padding(.top, 6)

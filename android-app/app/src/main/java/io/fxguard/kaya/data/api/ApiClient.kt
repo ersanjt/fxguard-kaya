@@ -16,6 +16,7 @@ import io.fxguard.kaya.data.models.ConversationRow
 import io.fxguard.kaya.data.models.CustomerDraft
 import io.fxguard.kaya.data.models.CustomerRow
 import io.fxguard.kaya.data.models.DashItem
+import io.fxguard.kaya.data.models.RateStrip
 import io.fxguard.kaya.data.models.DashboardStats
 import io.fxguard.kaya.data.models.InboxFilter
 import io.fxguard.kaya.data.models.LoginResult
@@ -28,6 +29,9 @@ import io.fxguard.kaya.data.models.TeamColleague
 import io.fxguard.kaya.data.models.TeamMessage
 import io.fxguard.kaya.data.models.TeamThread
 import io.fxguard.kaya.data.models.TicketRow
+import io.fxguard.kaya.data.models.WorkKind
+import io.fxguard.kaya.data.models.WorkComment
+import io.fxguard.kaya.data.models.WorkDetail
 import io.fxguard.kaya.data.models.TimelineItem
 import io.fxguard.kaya.data.models.UploadedFile
 import io.fxguard.kaya.data.models.optObj
@@ -320,8 +324,9 @@ class ApiClient(private val session: SessionStore) {
         }
     }
 
-    suspend fun tickets(): List<TicketRow> {
-        return getOptional("/api/tickets?page=1&limit=50") { root ->
+    suspend fun tickets(search: String = ""): List<TicketRow> {
+        val query = java.net.URLEncoder.encode(search.trim(), "UTF-8")
+        return get("/api/tickets?page=1&limit=100&search=$query") { root ->
             root.optJSONArray("data")?.toObjList().orEmpty().map { o ->
                 TicketRow(
                     id = o.optString("id"),
@@ -335,8 +340,9 @@ class ApiClient(private val session: SessionStore) {
         }
     }
 
-    suspend fun tasks(): List<TaskRow> {
-        return getOptional("/api/tasks?page=1&limit=50") { root ->
+    suspend fun tasks(search: String = ""): List<TaskRow> {
+        val query = java.net.URLEncoder.encode(search.trim(), "UTF-8")
+        return get("/api/tasks?page=1&limit=100&search=$query") { root ->
             root.optJSONArray("data")?.toObjList().orEmpty().map { o ->
                 TaskRow(
                     id = o.optString("id"),
@@ -347,6 +353,33 @@ class ApiClient(private val session: SessionStore) {
                 )
             }
         }
+    }
+
+    private fun workPath(kind: WorkKind, id: String): String {
+        require(runCatching { java.util.UUID.fromString(id).toString().equals(id, true) }.getOrDefault(false))
+        return "/api/${kind.section}/$id"
+    }
+    suspend fun workDetail(kind: WorkKind, id: String): WorkDetail = get(workPath(kind, id)) { o ->
+        WorkDetail(o.optString("id"), o.optString("title"), o.optStr("description").orEmpty(),
+            o.optString("status"), o.optString("priority"),
+            o.optObj("assignee")?.optStr("name") ?: o.optObj("department")?.optStr("name"),
+            o.optStr("dueDate"), o.optJSONArray(kind.commentsPath)?.toObjList().orEmpty().map { c ->
+                WorkComment(c.optString("id"), c.optObj("user")?.optStr("name").orEmpty(),
+                    c.optStr("content").orEmpty(), c.optStr("createdAt").orEmpty())
+            })
+    }
+    suspend fun createWork(kind: WorkKind, title: String, description: String, priority: String, assignedTo: String?) {
+        val body = JSONObject().put("title", title).put("description", description).put("priority", priority)
+        if (!assignedTo.isNullOrBlank()) body.put("assignedTo", assignedTo)
+        post("/api/${kind.section}", body) { it }
+    }
+    suspend fun changeWorkStatus(kind: WorkKind, id: String, status: String) {
+        require(status in kind.statuses)
+        if (kind == WorkKind.Task) post(workPath(kind, id) + "/updates", JSONObject().put("statusChange", status)) { it }
+        else put(workPath(kind, id), JSONObject().put("status", status)) { it }
+    }
+    suspend fun addWorkComment(kind: WorkKind, id: String, content: String) {
+        post(workPath(kind, id) + "/${kind.commentsPath}", JSONObject().put("content", content)) { it }
     }
 
     suspend fun teamThreads(): Pair<List<TeamThread>, Int> {
@@ -454,7 +487,7 @@ class ApiClient(private val session: SessionStore) {
     }
 
     suspend fun announcements(): List<AnnouncementRow> {
-        return getOptional("/api/announcements/for-me") { root ->
+        return get("/api/announcements/for-me") { root ->
             val arr = root.optJSONArray("data") ?: root.optJSONArray("announcements")
             arr?.toObjList().orEmpty().map { parseAnnouncement(it) }
         }
@@ -496,7 +529,34 @@ class ApiClient(private val session: SessionStore) {
         delete("/api/announcements/$id") { it }
     }
 
+    suspend fun rateStrip(): RateStrip = get("/api/rates") { root ->
+        RateStrip(
+            items = root.optJSONArray("items")?.toObjList().orEmpty().map { item ->
+                DashItem(item.optString("key"), item.optString("label").ifBlank { item.optString("key") },
+                    item.optStr("value").orEmpty())
+            },
+            stale = root.optBoolean("stale", true),
+            updatedAt = root.optStr("updatedAt"),
+        )
+    }
+
     suspend fun dashModule(page: String): List<DashItem> = when (page) {
+        "appointments" -> get("/api/appointments") { root ->
+            root.optJSONArray("data")?.toObjList().orEmpty().map { o ->
+                val customer = o.optJSONObject("customer")?.optStr("name")
+                val service = o.optJSONObject("service")?.optStr("name")
+                val staff = o.optJSONObject("staff")?.optStr("name")
+                DashItem(
+                    id = o.optString("id"),
+                    title = listOfNotNull(customer, service).joinToString(" · ").ifBlank { o.optString("title") },
+                    subtitle = listOfNotNull(o.optStr("startAt")?.let { raw ->
+                        runCatching { java.time.Instant.parse(raw).atZone(java.time.ZoneId.systemDefault())
+                            .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) }.getOrElse { raw }
+                    }, staff).joinToString(" · "),
+                    meta = o.optString("status"),
+                )
+            }
+        }
         "departments" -> getOptional("/api/departments") { root ->
             root.optJSONArray("data")?.toObjList().orEmpty().map { o ->
                 val users = o.optJSONArray("users")?.length() ?: 0

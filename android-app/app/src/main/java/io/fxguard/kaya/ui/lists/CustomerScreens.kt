@@ -64,6 +64,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.fxguard.kaya.data.models.CustomerDraft
+import io.fxguard.kaya.data.models.normalizeBirthDate
 import io.fxguard.kaya.data.models.CustomerRow
 import io.fxguard.kaya.data.models.TimelineItem
 import io.fxguard.kaya.ui.common.CustomerPhoto
@@ -256,7 +257,7 @@ fun CustomerDetailScreen(
     onChat: () -> Unit,
     onRetry: () -> Unit,
     onOpenConversation: (String) -> Unit,
-    onSave: (CustomerDraft) -> Unit,
+    onSave: (CustomerDraft, (String?) -> Unit) -> Unit,
     avatarUrl: (String?) -> String? = { null },
 ) {
     var tab by remember { mutableStateOf(0) }
@@ -389,7 +390,7 @@ fun CustomerDetailScreen(
                     KayaField(email, { email = it }, L10n.t(lang, "email"), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email))
                     Spacer(Modifier.height(14.dp))
                     SectionTitle(L10n.t(lang, "customer_personal"))
-                    KayaField(birthDate, { birthDate = it }, L10n.t(lang, "birth_date"))
+                    KayaField(birthDate, { birthDate = it; formError = null }, L10n.t(lang, "birth_date") + " (YYYY-MM-DD)")
                     Spacer(Modifier.height(8.dp))
                     KayaField(nationalId, { nationalId = it }, L10n.t(lang, "national_id"))
                     Spacer(Modifier.height(8.dp))
@@ -461,6 +462,11 @@ fun CustomerDetailScreen(
                             formError = L10n.t(lang, "required")
                             return@KayaPrimaryButton
                         }
+                        val normalizedBirth = normalizeBirthDate(birthDate)
+                        if (birthDate.isNotBlank() && normalizedBirth == null) {
+                            formError = L10n.t(lang, "birth_date_invalid")
+                            return@KayaPrimaryButton
+                        }
                         onSave(
                             CustomerDraft(
                                 name = name.trim(),
@@ -468,7 +474,7 @@ fun CustomerDetailScreen(
                                 email = email.trim().ifBlank { null },
                                 status = status,
                                 notes = notes.trim().ifBlank { null },
-                                birthDate = birthDate.trim().ifBlank { null },
+                                birthDate = normalizedBirth,
                                 nationalId = nationalId.trim().ifBlank { null },
                                 nationality = nationality.trim().ifBlank { null },
                                 gender = gender.trim().ifBlank { null },
@@ -482,13 +488,14 @@ fun CustomerDetailScreen(
                                 telegram = telegram.trim().ifBlank { null },
                                 website = website.trim().ifBlank { null },
                             ),
-                        )
-                        showEdit = false
+                        ) { errorMessage ->
+                            if (errorMessage == null) showEdit = false else formError = errorMessage
+                        }
                     }
                     Text(
                         L10n.t(lang, "cancel"),
                         color = KayaColors.Text2,
-                        modifier = Modifier.fillMaxWidth().clickable { showEdit = false }.padding(vertical = 12.dp),
+                        modifier = Modifier.fillMaxWidth().clickable(enabled = !saving) { showEdit = false }.padding(vertical = 12.dp),
                     )
                     Spacer(Modifier.height(24.dp))
                 }

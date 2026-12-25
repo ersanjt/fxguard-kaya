@@ -319,8 +319,8 @@ final class ApiClient {
         )
     }
 
-    func tickets() async throws -> [TicketRow] {
-        let obj = try await request(path: "/api/tickets?page=1&limit=50", method: "GET")
+    func tickets(search: String = "") async throws -> [TicketRow] {
+        let obj = try await request(path: workListPath(.ticket, search), method: "GET")
         return (obj["data"] as? [[String: Any]] ?? []).map { item in
             TicketRow(
                 id: item["id"] as? String ?? "",
@@ -332,8 +332,8 @@ final class ApiClient {
         }
     }
 
-    func tasks() async throws -> [TaskRow] {
-        let obj = (try? await request(path: "/api/tasks?page=1&limit=50", method: "GET")) ?? [:]
+    func tasks(search: String = "") async throws -> [TaskRow] {
+        let obj = try await request(path: workListPath(.task, search), method: "GET")
         return (obj["data"] as? [[String: Any]] ?? []).map { item in
             let assignee = item["assignee"] as? [String: Any]
             return TaskRow(
@@ -344,6 +344,43 @@ final class ApiClient {
                 assigneeName: assignee?["name"] as? String
             )
         }
+    }
+
+    private func workListPath(_ kind: WorkKind, _ search: String) -> String {
+        var c = URLComponents()
+        c.path = "/api/\(kind.rawValue)"
+        c.queryItems = [URLQueryItem(name: "page", value: "1"), URLQueryItem(name: "limit", value: "100"), URLQueryItem(name: "search", value: search)]
+        return c.string ?? "/api/\(kind.rawValue)?page=1&limit=100"
+    }
+    private func workPath(_ kind: WorkKind, _ id: String) throws -> String {
+        guard UUID(uuidString: id) != nil else { throw ApiError(message: "Invalid record", status: 400) }
+        return "/api/\(kind.rawValue)/\(id)"
+    }
+    func workDetail(kind: WorkKind, id: String) async throws -> WorkDetail {
+        let o = try await request(path: workPath(kind, id), method: "GET")
+        let comments = (o[kind.commentsPath] as? [[String: Any]] ?? []).map { c in
+            WorkComment(id: c["id"] as? String ?? "", author: (c["user"] as? [String: Any])?["name"] as? String ?? "",
+                        content: c["content"] as? String ?? "", createdAt: c["createdAt"] as? String ?? "")
+        }
+        return WorkDetail(id: o["id"] as? String ?? id, title: o["title"] as? String ?? "",
+            description: o["description"] as? String ?? "", status: o["status"] as? String ?? "",
+            priority: o["priority"] as? String ?? "",
+            assignee: (o["assignee"] as? [String: Any])?["name"] as? String ?? (o["department"] as? [String: Any])?["name"] as? String,
+            dueDate: o["dueDate"] as? String, comments: comments)
+    }
+    func createWork(kind: WorkKind, title: String, description: String, priority: String, assignedTo: String?) async throws {
+        var body: [String: Any] = ["title": title, "description": description, "priority": priority]
+        if let assignedTo, !assignedTo.isEmpty { body["assignedTo"] = assignedTo }
+        _ = try await request(path: "/api/\(kind.rawValue)", method: "POST", body: body)
+    }
+    func changeWorkStatus(kind: WorkKind, id: String, status: String) async throws {
+        guard kind.statuses.contains(status) else { throw ApiError(message: "Invalid status", status: 400) }
+        let path = try workPath(kind, id)
+        if kind == .task { _ = try await request(path: path + "/updates", method: "POST", body: ["statusChange": status]) }
+        else { _ = try await request(path: path, method: "PUT", body: ["status": status]) }
+    }
+    func addWorkComment(kind: WorkKind, id: String, content: String) async throws {
+        _ = try await request(path: workPath(kind, id) + "/" + kind.commentsPath, method: "POST", body: ["content": content])
     }
 
     func teamThreads() async throws -> [TeamThread] {
@@ -490,7 +527,7 @@ final class ApiClient {
     }
 
     func announcements() async throws -> [AnnouncementRow] {
-        let obj = (try? await request(path: "/api/announcements/for-me", method: "GET")) ?? [:]
+        let obj = try await request(path: "/api/announcements/for-me", method: "GET")
         let rows = (obj["data"] as? [[String: Any]]) ?? (obj["announcements"] as? [[String: Any]]) ?? []
         return rows.map { parseAnnouncement($0) }
     }
@@ -518,16 +555,44 @@ final class ApiClient {
         return parseAnnouncement((obj["data"] as? [String: Any]) ?? obj)
     }
 
-    func markAnnouncementRead(id: String) async {
-        _ = try? await request(path: "/api/announcements/\(id)/read", method: "POST", body: [:])
+    func markAnnouncementRead(id: String) async throws {
+        _ = try await request(path: "/api/announcements/\(id)/read", method: "POST", body: [:])
     }
 
     func deleteAnnouncement(id: String) async throws {
         _ = try await request(path: "/api/announcements/\(id)", method: "DELETE")
     }
 
-    func dashModule(page: String) async -> [DashItem] {
+    func rateStrip() async throws -> RateStrip {
+        let root = try await request(path: "/api/rates", method: "GET")
+        let items = (root["items"] as? [[String: Any]] ?? []).map { o in
+            DashItem(id: o["key"] as? String ?? "", title: o["label"] as? String ?? o["key"] as? String ?? "",
+                     subtitle: o["value"].map { String(describing: $0) } ?? "")
+        }
+        return RateStrip(items: items, stale: root["stale"] as? Bool ?? true, updatedAt: root["updatedAt"] as? String)
+    }
+
+    func dashModule(page: String) async throws -> [DashItem] {
         switch page {
+        case "appointments":
+            let root = try await request(path: "/api/appointments", method: "GET")
+            return (root["data"] as? [[String: Any]] ?? []).map { o in
+                let customer = (o["customer"] as? [String: Any])?["name"] as? String
+                let service = (o["service"] as? [String: Any])?["name"] as? String
+                let staff = (o["staff"] as? [String: Any])?["name"] as? String
+                let name = [customer, service].compactMap { $0 }.joined(separator: " · ")
+                let rawDate = o["startAt"] as? String ?? ""
+                let iso = ISO8601DateFormatter()
+                iso.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+                let date = iso.date(from: rawDate) ?? ISO8601DateFormatter().date(from: rawDate)
+                let fmt = DateFormatter()
+                fmt.dateStyle = .medium
+                fmt.timeStyle = .short
+                let start = date.map { fmt.string(from: $0) } ?? rawDate
+                return DashItem(id: o["id"] as? String ?? "", title: name.isEmpty ? (o["title"] as? String ?? "") : name,
+                    subtitle: [start, staff].compactMap { $0 }.joined(separator: " · "),
+                    meta: o["status"] as? String ?? "")
+            }
         case "departments":
             return listItems(await getSoft("/api/departments")) { o in
                 let users = (o["users"] as? [Any])?.count ?? 0
@@ -801,7 +866,9 @@ final class ApiClient {
             email: obj["email"] as? String ?? "",
             username: obj["username"] as? String ?? "",
             role: obj["role"] as? String ?? "",
-            avatar: obj["avatar"] as? String
+            avatar: obj["avatar"] as? String,
+            permissions: (obj["permissions"] as? [String: Bool])?.filter { $0.value }.map { $0.key }
+                ?? (obj["permissions"] as? [String])
         )
     }
 

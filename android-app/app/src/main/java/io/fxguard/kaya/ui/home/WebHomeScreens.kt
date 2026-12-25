@@ -82,6 +82,7 @@ import io.fxguard.kaya.data.models.AnnouncementRow
 import io.fxguard.kaya.data.models.AnnouncementTarget
 import io.fxguard.kaya.data.models.DashboardStats
 import io.fxguard.kaya.data.models.DashItem
+import io.fxguard.kaya.data.models.RateStrip
 import io.fxguard.kaya.data.models.OrgUser
 import io.fxguard.kaya.data.models.StaffLoginRow
 import io.fxguard.kaya.data.models.StaffPresence
@@ -106,6 +107,8 @@ fun DashboardScreen(
     onQuickNewConv: () -> Unit,
     onQuickNewCustomer: () -> Unit,
     onQuickNewTicket: () -> Unit,
+    canViewAppointments: Boolean = false,
+    dashboardNotices: @Composable () -> Unit = {},
 ) {
     val n = { v: Int -> dashDigits(lang, v) }
     Column(
@@ -129,6 +132,7 @@ fun DashboardScreen(
             }
         }
         StatusLine(error, onRefresh, L10n.t(lang, "retry"))
+        dashboardNotices()
         Spacer(Modifier.height(14.dp))
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(L10n.t(lang, "dashboard_kpi_title"), color = KayaColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp, modifier = Modifier.weight(1f))
@@ -192,6 +196,9 @@ fun DashboardScreen(
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 GroupTitle(L10n.t(lang, "dashboard_group_organization"))
+                if (canViewAppointments) {
+                    PanelCard(lang, "dash_page_appointments", L10n.t(lang, "appointments_week"), Icons.AutoMirrored.Outlined.Assignment) { onPage("appointments") }
+                }
                 PanelCard(lang, "tasks", "${n(stats.tasksPending)} ${L10n.t(lang, "status_pending")}", Icons.AutoMirrored.Outlined.Assignment) { onPage("tasks") }
                 PanelCard(lang, "dash_page_processes", null, Icons.Outlined.OpenInFull) { onPage("processes") }
                 PanelCard(lang, "dash_page_users", null, Icons.Outlined.Person) { onPage("users") }
@@ -226,6 +233,67 @@ fun DashboardScreen(
 }
 
 @Composable
+fun DashboardNotices(
+    lang: String,
+    announcements: List<AnnouncementRow>,
+    announcementsCollapsed: Boolean,
+    onToggleAnnouncements: () -> Unit,
+    onOpenAnnouncements: () -> Unit,
+    canViewRates: Boolean,
+    rates: RateStrip?,
+    ratesCollapsed: Boolean,
+    ratesLoading: Boolean,
+    ratesError: String?,
+    onToggleRates: () -> Unit,
+    onRefreshRates: () -> Unit,
+) {
+    if (announcements.isNotEmpty()) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(KayaColors.AccentSoft).padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(L10n.t(lang, "announcements"), modifier = Modifier.weight(1f), color = KayaColors.Text, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onToggleAnnouncements) {
+                    Text(L10n.t(lang, if (announcementsCollapsed) "strip_expand" else "strip_collapse"))
+                }
+            }
+            if (!announcementsCollapsed) {
+                Row(Modifier.fillMaxWidth().clickable(onClick = onOpenAnnouncements).padding(bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text((announcements.firstOrNull { !it.read } ?: announcements.first()).title,
+                        modifier = Modifier.weight(1f), color = KayaColors.Text, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    Icon(Icons.Outlined.Campaign, contentDescription = L10n.t(lang, "announcements"), tint = KayaColors.Accent)
+                }
+            }
+        }
+    }
+    if (canViewRates) {
+        Column(Modifier.fillMaxWidth().padding(top = 8.dp).clip(RoundedCornerShape(10.dp)).background(KayaColors.AccentSoft).padding(horizontal = 10.dp, vertical = 4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(L10n.t(lang, "dash_page_rates"), modifier = Modifier.weight(1f), color = KayaColors.Text, fontWeight = FontWeight.SemiBold)
+                TextButton(onClick = onToggleRates) {
+                    Text(L10n.t(lang, if (ratesCollapsed) "strip_expand" else "strip_collapse"))
+                }
+            }
+            if (!ratesCollapsed) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(L10n.t(lang, "rates_toman") + if (rates?.stale == true || ratesError != null) " · " + L10n.t(lang, "rates_stale") else "",
+                        modifier = Modifier.weight(1f), color = KayaColors.Text2, fontSize = 12.sp)
+                    TextButton(onClick = onRefreshRates, enabled = !ratesLoading) { Text(L10n.t(lang, "dashboard_refresh")) }
+                }
+                if (ratesLoading) CircularProgressIndicator(Modifier.size(18.dp), color = KayaColors.Accent)
+                if (ratesError != null) Text(ratesError, color = KayaColors.Danger, fontSize = 12.sp)
+                if (rates != null && rates.items.isNotEmpty()) {
+                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        rates.items.forEach { item ->
+                            Text("${item.title}: ${item.subtitle}", color = KayaColors.Text, fontSize = 13.sp)
+                        }
+                    }
+                    rates.updatedAt?.let { Text(it, color = KayaColors.Text3, fontSize = 11.sp) }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 fun DashModuleScreen(
     lang: String,
     titleKey: String,
@@ -236,7 +304,6 @@ fun DashModuleScreen(
     onRefresh: () -> Unit,
 ) {
     var query by remember { mutableStateOf("") }
-    LaunchedEffect(titleKey) { onRefresh() }
     val q = query.trim()
     val filtered = rows.filter { row ->
         q.isBlank() || listOf(row.title, row.subtitle, row.meta).any { it.contains(q, ignoreCase = true) }
@@ -757,6 +824,7 @@ fun MoreMenuScreen(
     lang: String,
     onOpen: (MoreDest) -> Unit,
     onLogout: () -> Unit,
+    onWebWorkspace: () -> Unit,
 ) {
     Column(
         Modifier
@@ -770,6 +838,8 @@ fun MoreMenuScreen(
         MoreRow(L10n.t(lang, "tasks"), Icons.AutoMirrored.Outlined.Assignment) { onOpen(MoreDest.Tasks) }
         MoreRow(L10n.t(lang, "team"), Icons.Outlined.Forum) { onOpen(MoreDest.Team) }
         MoreRow(L10n.t(lang, "profile_me"), Icons.Outlined.Person) { onOpen(MoreDest.Profile) }
+        MoreRow(L10n.t(lang, "web_workspace"), Icons.Outlined.OpenInFull) { onWebWorkspace() }
+        Text(L10n.t(lang, "web_workspace_hint"), color = KayaColors.Text3, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
         MoreRow(L10n.t(lang, "logout"), Icons.AutoMirrored.Outlined.Logout) { onLogout() }
     }
 }
@@ -787,6 +857,7 @@ fun AnnouncementsScreen(
     onRefresh: () -> Unit,
     onSend: (title: String, body: String, important: Boolean, targetType: String, targetId: String?) -> Unit,
     onDelete: (String) -> Unit,
+    onRead: (String) -> Unit,
 ) {
     var formOpen by remember { mutableStateOf(true) }
     var title by remember { mutableStateOf("") }
@@ -1054,7 +1125,7 @@ fun AnnouncementsScreen(
                 }
             } else {
                 items(filtered, key = { it.id }) { row ->
-                    AnnouncementCard(lang, row) { if (row.canDelete) deleteId = row.id }
+                    AnnouncementCard(lang, row, onRead = { onRead(row.id) }) { if (row.canDelete) deleteId = row.id }
                 }
             }
         }
@@ -1078,7 +1149,7 @@ fun AnnouncementsScreen(
 }
 
 @Composable
-private fun AnnouncementCard(lang: String, row: AnnouncementRow, onDelete: () -> Unit) {
+private fun AnnouncementCard(lang: String, row: AnnouncementRow, onRead: () -> Unit, onDelete: () -> Unit) {
     Column(
         Modifier
             .fillMaxWidth()
@@ -1097,6 +1168,9 @@ private fun AnnouncementCard(lang: String, row: AnnouncementRow, onDelete: () ->
                     .padding(horizontal = 8.dp, vertical = 3.dp),
             )
             Spacer(Modifier.weight(1f))
+            if (!row.read) {
+                TextButton(onClick = onRead) { Text(L10n.t(lang, "ann_mark_read"), color = KayaColors.Accent) }
+            }
             if (row.canDelete) {
                 Text(
                     L10n.t(lang, "ann_delete"),

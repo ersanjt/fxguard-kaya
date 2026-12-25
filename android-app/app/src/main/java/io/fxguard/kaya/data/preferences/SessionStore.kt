@@ -86,10 +86,27 @@ class SessionStore(context: Context) {
             prefs.edit().remove(KEY_USER).apply()
         }
 
+    var dismissedAnnouncementIds: Set<String>?
+        get() = if (secureStorageOk && isLoggedIn) secure.getStringSet("dismissed_announcements", null)?.toSet() else null
+        set(value) {
+            if (!secureStorageOk) return
+            val editor = secure.edit()
+            if (value == null) editor.remove("dismissed_announcements") else editor.putStringSet("dismissed_announcements", value)
+            editor.apply()
+        }
+
+    var dashboardRatesCollapsed: Boolean
+        get() = secureStorageOk && isLoggedIn && secure.getBoolean("rates_collapsed", false)
+        set(value) {
+            if (secureStorageOk) secure.edit().putBoolean("rates_collapsed", value).apply()
+        }
+
     val isLoggedIn: Boolean get() = !token.isNullOrBlank()
 
     fun saveLogin(token: String, user: StaffUser) {
         if (!secureStorageOk) return
+        dismissedAnnouncementIds = null
+        dashboardRatesCollapsed = false
         this.token = token
         userJson = user.toJson().toString()
     }
@@ -104,6 +121,8 @@ class SessionStore(context: Context) {
     }
 
     fun clearSession() {
+        dismissedAnnouncementIds = null
+        dashboardRatesCollapsed = false
         token = null
         userJson = null
     }
