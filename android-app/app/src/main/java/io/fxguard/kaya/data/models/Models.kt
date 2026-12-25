@@ -365,3 +365,32 @@ fun JSONObject.optStr(key: String): String? {
 
 fun JSONArray.toObjList(): List<JSONObject> =
     (0 until length()).mapNotNull { i -> optJSONObject(i) }
+
+
+enum class WorkKind(val section: String, val commentsPath: String) {
+    Ticket("tickets", "replies"), Task("tasks", "updates");
+    val statuses: List<String> get() = when (this) {
+        Ticket -> listOf("open", "in_progress", "resolved", "closed", "archived")
+        Task -> listOf("pending", "in_progress", "done", "cancelled")
+    }
+}
+data class WorkSelection(val kind: WorkKind, val recordId: String?)
+data class WorkComment(val id: String, val author: String, val content: String, val createdAt: String)
+data class WorkDetail(
+    val id: String, val title: String, val description: String, val status: String, val priority: String,
+    val assignee: String?, val dueDate: String?, val comments: List<WorkComment>,
+)
+
+/** Match the web API calendar-date rules; no time-zone conversion of the value. */
+fun normalizeBirthDate(raw: String): String? {
+    val value = raw.trim()
+    if (value.isEmpty()) return null
+    val legacy = Regex("^(\\d{1,2})/(\\d{1,2})/(\\d{4})$").matchEntire(value)
+    val iso = if (legacy != null) {
+        val (_, month, day, year) = legacy.groupValues
+        "$year-${month.padStart(2, '0')}-${day.padStart(2, '0')}"
+    } else value
+    if (!Regex("^[1-9]\\d{3}-\\d{2}-\\d{2}$").matches(iso)) return null
+    val date = runCatching { java.time.LocalDate.parse(iso) }.getOrNull() ?: return null
+    return if (date <= java.time.LocalDate.now()) iso else null
+}

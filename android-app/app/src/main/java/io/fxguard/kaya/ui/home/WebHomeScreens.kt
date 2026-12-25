@@ -179,7 +179,7 @@ fun DashboardScreen(
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             QuickBtn(L10n.t(lang, "dashboard_quick_new_conv"), Icons.AutoMirrored.Outlined.Chat, Modifier.weight(1f), onQuickNewConv)
             QuickBtn(L10n.t(lang, "dashboard_quick_new_customer"), Icons.Outlined.PersonAdd, Modifier.weight(1f), onQuickNewCustomer)
-            QuickBtn(L10n.t(lang, "tickets"), Icons.Outlined.ConfirmationNumber, Modifier.weight(1f), onQuickNewTicket)
+            QuickBtn(L10n.t(lang, "dashboard_quick_new_ticket"), Icons.Outlined.ConfirmationNumber, Modifier.weight(1f), onQuickNewTicket)
         }
         Spacer(Modifier.height(18.dp))
         Text(L10n.t(lang, "dashboard_sections"), color = KayaColors.Text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
@@ -824,6 +824,7 @@ fun MoreMenuScreen(
     lang: String,
     onOpen: (MoreDest) -> Unit,
     onLogout: () -> Unit,
+    onWebWorkspace: () -> Unit,
 ) {
     Column(
         Modifier
@@ -837,6 +838,8 @@ fun MoreMenuScreen(
         MoreRow(L10n.t(lang, "tasks"), Icons.AutoMirrored.Outlined.Assignment) { onOpen(MoreDest.Tasks) }
         MoreRow(L10n.t(lang, "team"), Icons.Outlined.Forum) { onOpen(MoreDest.Team) }
         MoreRow(L10n.t(lang, "profile_me"), Icons.Outlined.Person) { onOpen(MoreDest.Profile) }
+        MoreRow(L10n.t(lang, "web_workspace"), Icons.Outlined.OpenInFull) { onWebWorkspace() }
+        Text(L10n.t(lang, "web_workspace_hint"), color = KayaColors.Text3, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 8.dp))
         MoreRow(L10n.t(lang, "logout"), Icons.AutoMirrored.Outlined.Logout) { onLogout() }
     }
 }

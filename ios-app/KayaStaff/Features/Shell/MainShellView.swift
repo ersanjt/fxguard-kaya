@@ -55,6 +55,11 @@ struct MainShellView: View {
             }
         }
         .background(KayaColor.bg)
+        .sheet(item: $model.workSelection, onDismiss: { model.resetWork() }) { selection in
+            WorkEditorView(selection: selection)
+                .environmentObject(model)
+                .interactiveDismissDisabled(model.workActionBusy)
+        }
         .onChange(of: model.tab) { _, tab in
             model.load(for: tab)
         }

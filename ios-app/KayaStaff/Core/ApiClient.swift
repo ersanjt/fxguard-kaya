@@ -319,8 +319,8 @@ final class ApiClient {
         )
     }
 
-    func tickets() async throws -> [TicketRow] {
-        let obj = try await request(path: "/api/tickets?page=1&limit=50", method: "GET")
+    func tickets(search: String = "") async throws -> [TicketRow] {
+        let obj = try await request(path: workListPath(.ticket, search), method: "GET")
         return (obj["data"] as? [[String: Any]] ?? []).map { item in
             TicketRow(
                 id: item["id"] as? String ?? "",
@@ -332,8 +332,8 @@ final class ApiClient {
         }
     }
 
-    func tasks() async throws -> [TaskRow] {
-        let obj = (try? await request(path: "/api/tasks?page=1&limit=50", method: "GET")) ?? [:]
+    func tasks(search: String = "") async throws -> [TaskRow] {
+        let obj = try await request(path: workListPath(.task, search), method: "GET")
         return (obj["data"] as? [[String: Any]] ?? []).map { item in
             let assignee = item["assignee"] as? [String: Any]
             return TaskRow(
@@ -344,6 +344,43 @@ final class ApiClient {
                 assigneeName: assignee?["name"] as? String
             )
         }
+    }
+
+    private func workListPath(_ kind: WorkKind, _ search: String) -> String {
+        var c = URLComponents()
+        c.path = "/api/\(kind.rawValue)"
+        c.queryItems = [URLQueryItem(name: "page", value: "1"), URLQueryItem(name: "limit", value: "100"), URLQueryItem(name: "search", value: search)]
+        return c.string ?? "/api/\(kind.rawValue)?page=1&limit=100"
+    }
+    private func workPath(_ kind: WorkKind, _ id: String) throws -> String {
+        guard UUID(uuidString: id) != nil else { throw ApiError(message: "Invalid record", status: 400) }
+        return "/api/\(kind.rawValue)/\(id)"
+    }
+    func workDetail(kind: WorkKind, id: String) async throws -> WorkDetail {
+        let o = try await request(path: workPath(kind, id), method: "GET")
+        let comments = (o[kind.commentsPath] as? [[String: Any]] ?? []).map { c in
+            WorkComment(id: c["id"] as? String ?? "", author: (c["user"] as? [String: Any])?["name"] as? String ?? "",
+                        content: c["content"] as? String ?? "", createdAt: c["createdAt"] as? String ?? "")
+        }
+        return WorkDetail(id: o["id"] as? String ?? id, title: o["title"] as? String ?? "",
+            description: o["description"] as? String ?? "", status: o["status"] as? String ?? "",
+            priority: o["priority"] as? String ?? "",
+            assignee: (o["assignee"] as? [String: Any])?["name"] as? String ?? (o["department"] as? [String: Any])?["name"] as? String,
+            dueDate: o["dueDate"] as? String, comments: comments)
+    }
+    func createWork(kind: WorkKind, title: String, description: String, priority: String, assignedTo: String?) async throws {
+        var body: [String: Any] = ["title": title, "description": description, "priority": priority]
+        if let assignedTo, !assignedTo.isEmpty { body["assignedTo"] = assignedTo }
+        _ = try await request(path: "/api/\(kind.rawValue)", method: "POST", body: body)
+    }
+    func changeWorkStatus(kind: WorkKind, id: String, status: String) async throws {
+        guard kind.statuses.contains(status) else { throw ApiError(message: "Invalid status", status: 400) }
+        let path = try workPath(kind, id)
+        if kind == .task { _ = try await request(path: path + "/updates", method: "POST", body: ["statusChange": status]) }
+        else { _ = try await request(path: path, method: "PUT", body: ["status": status]) }
+    }
+    func addWorkComment(kind: WorkKind, id: String, content: String) async throws {
+        _ = try await request(path: workPath(kind, id) + "/" + kind.commentsPath, method: "POST", body: ["content": content])
     }
 
     func teamThreads() async throws -> [TeamThread] {

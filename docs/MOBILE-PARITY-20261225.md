@@ -2,7 +2,7 @@
 
 Owner: Ersan Jahed Tabrizi | Scope: Kaya Staff Android (Kotlin/Compose) and iOS (SwiftUI).
 
-Baseline: production repository `ersanjt/fxguard-kaya` main at `3db202a` (source review; not an audit of installed store binaries or live deployment). Android source was 1.1.0 (2); iOS source was 1.0.0 (1).
+Baseline: production repository `ersanjt/fxguard-kaya` main at `3db202a`, subsequently checked against main `7001124` (source review; not an audit of installed store binaries or live deployment). Android source was 1.1.0 (2); iOS source was 1.0.0 (1).
 
 ## This candidate
 - Session-scoped announcement and rate strips on the dashboard; dismissing content is independent of marking it read. A new announcement ID clears the dismissal. Settings survive app-process recreation for the current login and are cleared on a new login/logout. State is stored with existing secure session mechanisms.
@@ -12,13 +12,17 @@ Baseline: production repository `ersanjt/fxguard-kaya` main at `3db202a` (source
 - Locales: fa/en/tr. Existing native navigation, authentication, pinning, push and chat architecture remain in place.
 - Candidate version metadata: Android versionCode 3 / versionName 1.2.0; iOS build 2 / marketing version 1.2.0. Check published store build numbers before signing or uploading.
 
+- Native tickets/tasks: server-side search, create with priority and assignee, detail, status transitions, replies/updates; use the existing authenticated endpoints and permissions. Search returns up to 100 results per query.
+- Customer edits: normalize ISO and legacy US calendar dates and reject invalid/future dates; preserve form until server confirms the save.
+- Full web workspace accessible from More via the configured server URL in the system browser. The browser uses its own login/cookies; there is no token transfer and no bypass of permissions. Complex modules still require web access where dedicated native views are missing.
+
 ## Parity gaps still to implement and verify
 
 | Area | Existing mobile behavior / gap | Next work |
 |---|---|---|
 | WhatsApp inbox | Native conversation filters, messages, voice, media; latest web notification/audio handling and outbound queue states need contract tests | Delivery/pending/failure UI, voice quality, conversation actions, real-device resilience |
-| Customers | Native create/edit/profile + timeline and birthDate fields; latest web responsive editor and field schema are not fully represented | Schema-driven typed custom fields, date validation, notes/attachments, records and appointments in profile |
-| Tickets/tasks | Native lists; the dashboard ticket shortcut previously said 'new' despite opening a list | Native create/detail/replies/status/assignment workflows, task editing |
+| Customers | Native create/edit/profile + timeline and birthDate fields; latest web responsive editor and field schema are not fully represented | Schema-driven typed custom fields, notes/attachments, records and appointments in profile |
+| Tickets/tasks | Native list/search/create/detail/replies/status and initial assignment; dashboard shortcut opens creation | Pagination, edit and reassignment of existing records, attachment support |
 | Dynamic modules and records | Web supports custom objects, record schema, industry templates; native clients do not implement them | Permission + hidden-nav aware schema browsing, forms and record CRUD |
 | Appointments | New seven-day native read-only list | Filter/calendar, availability, create/edit/status transitions and conflict handling |
 | Rates/exchange | Existing rate list and limited history; new dashboard strip | Multi-currency history and permitted exchange/service operations; preserve provider quota |
@@ -38,4 +42,4 @@ Baseline: production repository `ersanjt/fxguard-kaya` main at `3db202a` (source
 
 Local environment: lint/quality cannot run without npm dependencies; Gradle wrapper download is blocked by network restrictions; Windows has no Xcode. CI should run on repository builders.
 
-Local verification: PASS — git diff --check, Kotlin PSI syntax parsing for all 8 changed Kotlin/Gradle source files, static cross-platform API/source and 13×3 locale key checks. Native compilation and real-device tests remain pending. Source upload was blocked pending explicit authorization; no production deployment was attempted.
+Local verification: PASS — git diff --check, Kotlin PSI syntax parsing for all 8 changed Kotlin/Gradle source files, static cross-platform API/source and 13×3 locale key checks. Native compilation and real-device tests remain pending. Stage 1 committed to draft PR #36; its GitHub Actions Android/iOS builds, dashboard, backend, gateway and engineering gates passed. Stage 2 adds native work and customer edits; rerun all checks on this candidate. No production deployment was attempted.

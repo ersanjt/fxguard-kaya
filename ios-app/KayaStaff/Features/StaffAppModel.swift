@@ -52,6 +52,105 @@ final class StaffAppModel: ObservableObject {
     @Published var customerTimeline: [TimelineItem] = []
     @Published var customerDetailLoading = false
     @Published var customerSaving = false
+    @Published var workSelection: WorkSelection?
+    @Published var workDetail: WorkDetail?
+    @Published var workDetailLoading = false
+    @Published var workActionBusy = false
+    @Published var workActionError: String?
+    @Published var ticketSearch = ""
+    @Published var taskSearch = ""
+    func searchWork(_ kind: WorkKind, query: String) {
+        if kind == .ticket { ticketSearch = query.trimmingCharacters(in: .whitespacesAndNewlines); refreshTickets() }
+        else { taskSearch = query.trimmingCharacters(in: .whitespacesAndNewlines); refreshTasks() }
+    }
+    @Published var workComment = ""
+    @Published var workAssignees: [TeamColleague] = []
+
+    var webWorkspaceURL: URL? {
+        URL(string: session.baseUrl.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + "/dashboard")
+    }
+    func openWork(_ kind: WorkKind, id: String? = nil) {
+        guard canAccess(kind.rawValue), gate == .app, !workActionBusy else { return }
+        resetWork()
+        let selection = WorkSelection(kind: kind, recordId: id)
+        workSelection = selection
+        if id != nil { refreshWorkDetail() }
+        else if canAccess("internal_chat"), let token = session.token {
+            Task {
+                let users = (try? await api.teamUsers()) ?? []
+                guard session.token == token, workSelection == selection else { return }
+                workAssignees = users
+            }
+        }
+    }
+    func resetWork() {
+        workSelection = nil
+        workDetail = nil
+        workDetailLoading = false
+        workActionBusy = false
+        workActionError = nil
+        workComment = ""
+        workAssignees = []
+    }
+    func refreshWorkDetail() {
+        guard let selection = workSelection, let id = selection.recordId, let token = session.token, !workDetailLoading else { return }
+        workDetailLoading = true
+        workActionError = nil
+        Task {
+            defer { if session.token == token && workSelection == selection { workDetailLoading = false } }
+            do {
+                let detail = try await api.workDetail(kind: selection.kind, id: id)
+                guard session.token == token, workSelection == selection else { return }
+                workDetail = detail
+            } catch {
+                if session.token == token && workSelection == selection { workActionError = errMsg(error) }
+            }
+        }
+    }
+    func createWork(title: String, description: String, priority: String, assignee: String?) {
+        guard let selection = workSelection, selection.recordId == nil, !workActionBusy else { return }
+        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 300 else { return }
+        let chosen = assignee.flatMap { $0.isEmpty ? nil : $0 }
+        let assigned = selection.kind == .task ? (chosen ?? user?.id) : chosen
+        guard selection.kind != .task || assigned != nil else { return }
+        performWorkAction(selection) {
+            try await self.api.createWork(kind: selection.kind, title: trimmed, description: description, priority: priority, assignedTo: assigned)
+        }
+    }
+    func changeWorkStatus(_ status: String) {
+        guard let selection = workSelection, let id = selection.recordId, selection.kind.statuses.contains(status),
+              status != workDetail?.status, !workDetailLoading else { return }
+        performWorkAction(selection) { try await self.api.changeWorkStatus(kind: selection.kind, id: id, status: status) }
+    }
+    func sendWorkComment() {
+        guard let selection = workSelection, let id = selection.recordId, !workDetailLoading else { return }
+        let content = workComment.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !content.isEmpty, content.count <= (selection.kind == .task ? 5000 : 10000) else { return }
+        performWorkAction(selection, clearComment: true) { try await self.api.addWorkComment(kind: selection.kind, id: id, content: content) }
+    }
+    private func performWorkAction(_ selection: WorkSelection, clearComment: Bool = false, action: @escaping () async throws -> Void) {
+        guard !workActionBusy, canAccess(selection.kind.rawValue), let token = session.token else { return }
+        workActionBusy = true
+        workActionError = nil
+        Task {
+            defer { if session.token == token && workSelection == selection { workActionBusy = false } }
+            do {
+                try await action()
+                guard session.token == token, gate == .app, workSelection == selection else { return }
+                workActionBusy = false
+                if selection.recordId == nil { resetWork() }
+                else {
+                    if clearComment { workComment = "" }
+                    refreshWorkDetail()
+                }
+                if selection.kind == .task { refreshTasks() } else { refreshTickets() }
+            } catch {
+                if session.token == token && workSelection == selection { workActionError = errMsg(error) }
+            }
+        }
+    }
+
     @Published var tickets: [TicketRow] = []
     @Published var ticketsLoading = false
     @Published var ticketsError: String?
@@ -399,6 +498,11 @@ final class StaffAppModel: ObservableObject {
     }
 
     private func resetToLogin() {
+            resetWork()
+            ticketSearch = ""
+            taskSearch = ""
+            ticketsLoading = false
+            tasksLoading = false
             session.clearSession()
             inbox = []
             customers = []
@@ -427,6 +531,7 @@ final class StaffAppModel: ObservableObject {
             openChat = nil
             openThread = nil
             customerProfile = nil
+            customerSaving = false
             user = nil
             tab = .dashboard
             moreDest = .menu
@@ -712,18 +817,23 @@ final class StaffAppModel: ObservableObject {
         updateCustomer(current)
     }
 
-    func updateCustomer(_ draft: CustomerRow) {
-        guard let current = customerProfile else { return }
+    func updateCustomer(_ draft: CustomerRow, completion: @escaping (String?) -> Void = { _ in }) {
+        guard let current = customerProfile, let token = session.token, !customerSaving else { return }
+        customerSaving = true
         Task {
-            customerSaving = true
-            defer { customerSaving = false }
+            defer { if session.token == token { customerSaving = false } }
             do {
                 let updated = try await api.updateCustomer(id: current.id, draft: draft)
+                guard session.token == token, customerProfile?.id == current.id else { return }
                 customerProfile = updated
                 customersError = nil
                 refreshCustomers()
+                completion(nil)
             } catch {
-                customersError = errMsg(error)
+                if session.token == token, customerProfile?.id == current.id {
+                    customersError = errMsg(error)
+                    completion(customersError)
+                }
             }
         }
     }
@@ -757,13 +867,18 @@ final class StaffAppModel: ObservableObject {
     }
 
     func refreshTickets(silent: Bool = false) {
+        guard canAccess("tickets"), let token = session.token else { return }
+        let query = ticketSearch
         Task {
             if !silent { ticketsLoading = true }
-            defer { ticketsLoading = false }
+            defer { if session.token == token && query == ticketSearch { ticketsLoading = false } }
             do {
-                tickets = try await api.tickets()
+                let rows = try await api.tickets(search: query)
+                guard session.token == token, gate == .app, query == ticketSearch else { return }
+                tickets = rows
                 ticketsError = nil
             } catch {
+                guard session.token == token, gate == .app, query == ticketSearch else { return }
                 if !silent || tickets.isEmpty {
                     ticketsError = errMsg(error)
                 }
@@ -772,13 +887,18 @@ final class StaffAppModel: ObservableObject {
     }
 
     func refreshTasks(silent: Bool = false) {
+        guard canAccess("tasks"), let token = session.token else { return }
+        let query = taskSearch
         Task {
             if !silent { tasksLoading = true }
-            defer { tasksLoading = false }
+            defer { if session.token == token && query == taskSearch { tasksLoading = false } }
             do {
-                tasks = try await api.tasks()
+                let rows = try await api.tasks(search: query)
+                guard session.token == token, gate == .app, query == taskSearch else { return }
+                tasks = rows
                 tasksError = nil
             } catch {
+                guard session.token == token, gate == .app, query == taskSearch else { return }
                 if !silent || tasks.isEmpty {
                     tasksError = errMsg(error)
                 }

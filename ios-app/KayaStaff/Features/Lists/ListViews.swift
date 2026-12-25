@@ -75,7 +75,7 @@ struct DashboardView: View {
                 HStack(spacing: 8) {
                     quick("dashboard_quick_new_conv", "bubble.left") { model.quickNewConv() }
                     quick("dashboard_quick_new_customer", "person.badge.plus") { model.quickNewCustomer() }
-                    quick("tickets", "ticket") { model.openMore(.tickets) }
+                    quick("dashboard_quick_new_ticket", "ticket") { model.openWork(.ticket) }
                 }
                 Text(L10n.t(model.lang, "dashboard_sections")).fontWeight(.semibold).foregroundStyle(KayaColor.text).padding(.top, 8)
                 HStack(alignment: .top, spacing: 8) {
@@ -769,6 +769,13 @@ struct MoreMenuView: View {
                 moreRow(L10n.t(model.lang, "tasks"), "checklist") { model.openMore(.tasks) }
                 moreRow(L10n.t(model.lang, "team"), "person.3") { model.openMore(.team) }
                 moreRow(L10n.t(model.lang, "profile_me"), "person.crop.circle") { model.openMore(.profile) }
+                if let url = model.webWorkspaceURL {
+                    Link(destination: url) {
+                        HStack { Image(systemName: "globe"); Text(L10n.t(model.lang, "web_workspace")); Spacer(); Image(systemName: "arrow.up.right") }
+                            .padding(14).foregroundStyle(KayaColor.text).background(KayaColor.card).clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    Text(L10n.t(model.lang, "web_workspace_hint")).font(.caption).foregroundStyle(KayaColor.text3)
+                }
                 moreRow(L10n.t(model.lang, "logout"), "rectangle.portrait.and.arrow.right") { model.logout() }
             }
             .padding(16)
@@ -1462,7 +1469,7 @@ struct CustomerDetailView: View {
                         editField(L10n.t(model.lang, "phone"), text: $editPhone, ltr: true)
                         editField(L10n.t(model.lang, "email"), text: $editEmail)
                         section(L10n.t(model.lang, "customer_personal"))
-                        editField(L10n.t(model.lang, "birth_date"), text: $editBirthDate)
+                        editField(L10n.t(model.lang, "birth_date") + " (YYYY-MM-DD)", text: $editBirthDate)
                         editField(L10n.t(model.lang, "national_id"), text: $editNationalId)
                         editField(L10n.t(model.lang, "nationality"), text: $editNationality)
                         HStack(spacing: 6) {
@@ -1552,7 +1559,12 @@ struct CustomerDetailView: View {
         draft.email = blankToNil(editEmail)
         draft.status = editStatus
         draft.notes = blankToNil(editNotes)
-        draft.birthDate = blankToNil(editBirthDate)
+        let normalizedBirth = normalizeBirthDate(editBirthDate)
+        if blankToNil(editBirthDate) != nil && normalizedBirth == nil {
+            formError = L10n.t(model.lang, "birth_date_invalid")
+            return
+        }
+        draft.birthDate = normalizedBirth
         draft.nationalId = blankToNil(editNationalId)
         draft.nationality = blankToNil(editNationality)
         draft.gender = blankToNil(editGender)
@@ -1565,8 +1577,9 @@ struct CustomerDetailView: View {
         draft.instagram = blankToNil(editInstagram)
         draft.telegram = blankToNil(editTelegram)
         draft.website = blankToNil(editWebsite)
-        model.updateCustomer(draft)
-        showEdit = false
+        model.updateCustomer(draft) { error in
+            if let error { formError = error } else { showEdit = false }
+        }
     }
 
     private func section(_ title: String) -> some View {
@@ -1655,59 +1668,138 @@ private func shortDate(_ raw: String?) -> String {
     return String(raw.prefix(10))
 }
 
-struct TicketsView: View {
-    @EnvironmentObject var model: StaffAppModel
 
-    var body: some View {
-        listStack(
-            lang: model.lang,
-            loading: model.ticketsLoading && model.tickets.isEmpty,
-            empty: model.tickets.isEmpty,
-            emptyKey: "empty_tickets",
-            error: model.ticketsError,
-            onRetry: { model.refreshTickets() }
-        ) {
-            List(model.tickets) { row in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(row.title).foregroundStyle(KayaColor.text).fontWeight(.medium)
-                    Text([row.ticketNumber, row.status, row.priority].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(KayaColor.text2)
-                }
-                .listRowBackground(KayaColor.card)
-            }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+struct TicketsView: View {
+    var body: some View { NativeWorkList(kind: .ticket) }
+}
+struct TasksView: View {
+    var body: some View { NativeWorkList(kind: .task) }
+}
+private struct NativeWorkList: View {
+    @EnvironmentObject var model: StaffAppModel
+    let kind: WorkKind
+    @State private var query = ""
+
+    private var items: [WorkDetail] {
+        let rows: [WorkDetail]
+        if kind == .ticket {
+            rows = model.tickets.map { WorkDetail(id: $0.id, title: $0.title, description: $0.ticketNumber ?? "", status: $0.status, priority: $0.priority, assignee: nil, dueDate: nil, comments: []) }
+        } else {
+            rows = model.tasks.map { WorkDetail(id: $0.id, title: $0.title, description: "", status: $0.status, priority: $0.priority, assignee: $0.assigneeName, dueDate: nil, comments: []) }
         }
-        .onAppear { model.refreshTickets() }
+        return rows
+    }
+    var body: some View {
+        VStack(spacing: 8) {
+            if model.canAccess(kind.rawValue) {
+                HStack {
+                    TextField(L10n.t(model.lang, "search"), text: $query).textFieldStyle(.roundedBorder).onSubmit { model.searchWork(kind, query: query) }
+                    Button { model.searchWork(kind, query: query) } label: { Image(systemName: "magnifyingglass") }.accessibilityLabel(L10n.t(model.lang, "search"))
+                    Button { query = ""; model.searchWork(kind, query: "") } label: { Image(systemName: "xmark.circle") }.accessibilityLabel(L10n.t(model.lang, "work_clear_search"))
+                    Button { model.openWork(kind) } label: { Label(L10n.t(model.lang, "work_create"), systemImage: "plus") }
+                        .frame(minHeight: 44)
+                }.padding(.horizontal, 12)
+                listStack(lang: model.lang, loading: kind == .ticket ? model.ticketsLoading : model.tasksLoading,
+                    empty: items.isEmpty, emptyKey: kind == .ticket ? "empty_tickets" : "empty_tasks",
+                    error: kind == .ticket ? model.ticketsError : model.tasksError,
+                    onRetry: { if kind == .ticket { model.refreshTickets() } else { model.refreshTasks() } }) {
+                    ScrollView {
+                        LazyVStack(spacing: 8) {
+                            ForEach(items, id: \.id) { row in
+                                Button { model.openWork(kind, id: row.id) } label: {
+                                    HStack {
+                                        VStack(alignment: .leading, spacing: 4) {
+                                            Text(row.title).foregroundStyle(KayaColor.text).fontWeight(.medium)
+                                            Text([row.description, L10n.t(model.lang, "work_\(row.status)"), L10n.t(model.lang, "work_\(row.priority)"), row.assignee ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(KayaColor.text2)
+                                        }
+                                        Spacer()
+                                        Image(systemName: "chevron.forward").foregroundStyle(KayaColor.text3)
+                                    }.padding(12).background(KayaColor.card).clipShape(RoundedRectangle(cornerRadius: 12))
+                                }.buttonStyle(.plain)
+                            }
+                        }.padding(.horizontal, 12)
+                    }
+                }
+            } else {
+                Text(L10n.t(model.lang, "work_access_denied")).foregroundStyle(KayaColor.text2)
+            }
+        }
+        .background(KayaColor.bg)
+        .onAppear { query = kind == .ticket ? model.ticketSearch : model.taskSearch }
     }
 }
 
-struct TasksView: View {
+struct WorkEditorView: View {
     @EnvironmentObject var model: StaffAppModel
+    let selection: WorkSelection
+    @State private var title = ""
+    @State private var description = ""
+    @State private var priority = "normal"
+    @State private var assigned = ""
+    @State private var status = ""
+    private var creating: Bool { selection.recordId == nil }
+    private var assignees: [TeamColleague] { model.workAssignees.filter { $0.id != model.user?.id } }
 
     var body: some View {
-        listStack(
-            lang: model.lang,
-            loading: model.tasksLoading && model.tasks.isEmpty,
-            empty: model.tasks.isEmpty,
-            emptyKey: "empty_tasks",
-            error: model.tasksError,
-            onRetry: { model.refreshTasks() }
-        ) {
-            List(model.tasks) { row in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(row.title).foregroundStyle(KayaColor.text).fontWeight(.medium)
-                    Text([row.status, row.priority, row.assigneeName].compactMap { $0 }.joined(separator: " · "))
-                        .font(.caption)
-                        .foregroundStyle(KayaColor.text2)
+        NavigationStack {
+            Form {
+                if let error = model.workActionError { Text(error).foregroundStyle(KayaColor.danger) }
+                if creating {
+                    Section {
+                        TextField(L10n.t(model.lang, "work_title"), text: $title, axis: .vertical).onChange(of: title) { _, value in title = String(value.prefix(300)) }
+                        TextField(L10n.t(model.lang, "work_description"), text: $description, axis: .vertical).lineLimit(3...8)
+                        Picker(L10n.t(model.lang, "work_priority"), selection: $priority) {
+                            ForEach(["low", "normal", "high", "urgent"], id: \.self) { Text(L10n.t(model.lang, "work_\($0)")).tag($0) }
+                        }
+                        Picker(L10n.t(model.lang, "work_assignee"), selection: $assigned) {
+                            if selection.kind == .ticket { Text(L10n.t(model.lang, "work_unassigned")).tag("") }
+                            if let user = model.user { Text(user.name).tag(user.id) }
+                            ForEach(assignees) { Text($0.name).tag($0.id) }
+                        }
+                        Button(L10n.t(model.lang, "work_create")) { model.createWork(title: title, description: description, priority: priority, assignee: assigned) }
+                          .disabled(model.workActionBusy || title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || (selection.kind == .task && assigned.isEmpty))
+                    }
+                } else if let detail = model.workDetail {
+                    Section {
+                        Text(detail.title).font(.headline)
+                        if !detail.description.isEmpty { Text(detail.description) }
+                        if let assignee = detail.assignee { LabeledContent(L10n.t(model.lang, "work_assignee"), value: assignee) }
+                        if let due = detail.dueDate { LabeledContent(L10n.t(model.lang, "work_due"), value: String(due.prefix(10))) }
+                        LabeledContent(L10n.t(model.lang, "work_priority"), value: L10n.t(model.lang, "work_\(detail.priority)"))
+                        Picker(L10n.t(model.lang, "work_status"), selection: $status) {
+                            ForEach(selection.kind.statuses, id: \.self) { Text(L10n.t(model.lang, "work_\($0)")).tag($0) }
+                        }
+                        Button(L10n.t(model.lang, "work_save_status")) { model.changeWorkStatus(status) }
+                            .disabled(model.workActionBusy || model.workDetailLoading || status.isEmpty || status == detail.status)
+                    }
+                    Section(L10n.t(model.lang, "work_comments")) {
+                        ForEach(detail.comments) { item in
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(item.author + " · " + String(item.createdAt.prefix(16))).font(.caption).foregroundStyle(KayaColor.text3)
+                                Text(item.content)
+                            }
+                        }
+                        TextField(L10n.t(model.lang, "work_comment"), text: $model.workComment, axis: .vertical).lineLimit(2...6)
+                        Button(L10n.t(model.lang, "send")) { model.sendWorkComment() }
+                            .disabled(model.workActionBusy || model.workDetailLoading || model.workComment.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || model.workComment.count > (selection.kind == .task ? 5000 : 10000))
+                    }
+                } else {
+                    if model.workDetailLoading { ProgressView() }
+                    Button(L10n.t(model.lang, "dashboard_refresh")) { model.refreshWorkDetail() }.disabled(model.workDetailLoading)
                 }
-                .listRowBackground(KayaColor.card)
+                if model.workActionBusy { ProgressView() }
             }
-            .listStyle(.plain)
-            .scrollContentBackground(.hidden)
+            .navigationTitle(L10n.t(model.lang, creating ? (selection.kind == .ticket ? "dashboard_quick_new_ticket" : "work_new_task") : selection.kind.rawValue))
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button(L10n.t(model.lang, "back")) { model.resetWork() }.disabled(model.workActionBusy) }
+                if !creating {
+                    ToolbarItem(placement: .primaryAction) { Button(L10n.t(model.lang, "dashboard_refresh")) { model.refreshWorkDetail() }.disabled(model.workActionBusy || model.workDetailLoading) }
+                }
+            }
+            .onAppear { if selection.kind == .task { assigned = model.user?.id ?? "" }; status = model.workDetail?.status ?? "" }
+            .onChange(of: model.workDetail?.status) { _, value in status = value ?? "" }
         }
-        .onAppear { model.refreshTasks() }
     }
 }
 

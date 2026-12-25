@@ -61,6 +61,10 @@ import io.fxguard.kaya.data.models.TeamColleague
 import io.fxguard.kaya.data.models.TeamMessage
 import io.fxguard.kaya.data.models.TeamThread
 import io.fxguard.kaya.data.models.TicketRow
+import io.fxguard.kaya.data.models.WorkKind
+import io.fxguard.kaya.data.models.WorkSelection
+import io.fxguard.kaya.data.models.WorkDetail
+import io.fxguard.kaya.ui.lists.WorkDialog
 import io.fxguard.kaya.data.models.TimelineItem
 import io.fxguard.kaya.data.preferences.SessionStore
 import io.fxguard.kaya.data.realtime.SocketService
@@ -198,6 +202,118 @@ class StaffViewModel(
         private set
     var customerSaving by mutableStateOf(false)
         private set
+    var workSelection by mutableStateOf<WorkSelection?>(null)
+        private set
+    var workDetail by mutableStateOf<WorkDetail?>(null)
+        private set
+    var workDetailLoading by mutableStateOf(false)
+        private set
+    var workActionBusy by mutableStateOf(false)
+        private set
+    var workActionError by mutableStateOf<String?>(null)
+        private set
+    var ticketSearch by mutableStateOf("")
+        private set
+    var taskSearch by mutableStateOf("")
+        private set
+    fun searchWork(kind: WorkKind, query: String) {
+        if (kind == WorkKind.Ticket) { ticketSearch = query.trim(); refreshTickets() }
+        else { taskSearch = query.trim(); refreshTasks() }
+    }
+    var workComment by mutableStateOf("")
+    var workAssignees by mutableStateOf<List<TeamColleague>>(emptyList())
+        private set
+
+    fun openWork(kind: WorkKind, id: String? = null) {
+        if (!canAccess(kind.section) || gate != Gate.App || workActionBusy) return
+        resetWork()
+        val selection = WorkSelection(kind, id)
+        workSelection = selection
+        if (id != null) refreshWorkDetail()
+        else if (canAccess("internal_chat")) {
+            val token = session.token ?: return
+            viewModelScope.launch {
+                val users = runCatching { api.teamUsers() }.getOrDefault(emptyList())
+                if (session.token == token && workSelection === selection) workAssignees = users
+            }
+        }
+    }
+    fun closeWork() { if (!workActionBusy) resetWork() }
+    private fun resetWork() {
+        workSelection = null
+        workDetail = null
+        workDetailLoading = false
+        workActionBusy = false
+        workActionError = null
+        workComment = ""
+        workAssignees = emptyList()
+    }
+    fun refreshWorkDetail() {
+        val selection = workSelection ?: return
+        val id = selection.recordId ?: return
+        val token = session.token ?: return
+        if (workDetailLoading) return
+        workDetailLoading = true
+        workActionError = null
+        viewModelScope.launch {
+            try {
+                val detail = api.workDetail(selection.kind, id)
+                if (session.token == token && workSelection === selection) workDetail = detail
+            } catch (e: Exception) {
+                if (session.token == token && workSelection === selection) workActionError = L10n.error(e, lang)
+            } finally {
+                if (session.token == token && workSelection === selection) workDetailLoading = false
+            }
+        }
+    }
+    fun createWork(title: String, description: String, priority: String, assignee: String?) {
+        val selection = workSelection ?: return
+        if (selection.recordId != null || title.isBlank() || title.trim().length > 300 || workActionBusy) return
+        val assigneeId = if (selection.kind == WorkKind.Task) assignee?.ifBlank { null } ?: user?.id else assignee
+        if (selection.kind == WorkKind.Task && assigneeId.isNullOrBlank()) return
+        performWorkAction(selection) { api.createWork(selection.kind, title.trim(), description.trim(), priority, assigneeId) }
+    }
+    fun changeWorkStatus(status: String) {
+        val selection = workSelection ?: return
+        val id = selection.recordId ?: return
+        if (status == workDetail?.status || status !in selection.kind.statuses || workDetailLoading) return
+        performWorkAction(selection) { api.changeWorkStatus(selection.kind, id, status) }
+    }
+    fun sendWorkComment() {
+        val selection = workSelection ?: return
+        val id = selection.recordId ?: return
+        val text = workComment.trim()
+        if (text.isBlank() || text.length > (if (selection.kind == WorkKind.Task) 5000 else 10000) || workDetailLoading) return
+        performWorkAction(selection, clearComment = true) { api.addWorkComment(selection.kind, id, text) }
+    }
+    private fun performWorkAction(selection: WorkSelection, clearComment: Boolean = false, action: suspend () -> Unit) {
+        if (workActionBusy || !canAccess(selection.kind.section)) return
+        val token = session.token ?: return
+        workActionBusy = true
+        workActionError = null
+        viewModelScope.launch {
+            try {
+                action()
+                if (session.token == token && gate == Gate.App && workSelection === selection) {
+                    workActionBusy = false
+                    if (selection.recordId == null) resetWork()
+                    else {
+                        if (clearComment) workComment = ""
+                        refreshWorkDetail()
+                    }
+                    if (selection.kind == WorkKind.Task) refreshTasks() else refreshTickets()
+                }
+            } catch (e: Exception) {
+                if (session.token == token && workSelection === selection) workActionError = L10n.error(e, lang)
+            } finally {
+                if (session.token == token && workSelection === selection) workActionBusy = false
+            }
+        }
+    }
+
+    // Authenticated browser workspace has its own cookie session; never pass a native JWT.
+    fun webWorkspaceUrl(): String = session.baseUrl.trimEnd('/') + "/dashboard"
+
     var tickets by mutableStateOf<List<TicketRow>>(emptyList())
         private set
     var ticketsLoading by mutableStateOf(false)
@@ -697,12 +813,18 @@ class StaffViewModel(
     }
 
     private fun resetToLogin() {
+            resetWork()
+            ticketSearch = ""
+            taskSearch = ""
+            ticketsLoading = false
+            tasksLoading = false
             session.clearSession()
             user = null
             inbox = emptyList()
             tickets = emptyList()
             customers = emptyList()
             customerProfile = null
+            customerSaving = false
             customerTimeline = emptyList()
             tasks = emptyList()
             teamThreads = emptyList()
@@ -950,32 +1072,45 @@ class StaffViewModel(
     }
 
     fun refreshTickets(silent: Boolean = false) {
+        if (!canAccess("tickets")) return
+        val token = session.token ?: return
+        val query = ticketSearch
         viewModelScope.launch {
             if (!silent) ticketsLoading = true
             try {
-                tickets = api.tickets()
+                val rows = api.tickets(query)
+                if (session.token != token || gate != Gate.App || query != ticketSearch) return@launch
+                tickets = rows
                 if (!showTasks) workError = null
             } catch (e: Exception) {
+                if (session.token != token || gate != Gate.App || query != ticketSearch) return@launch
                 if (!silent || tickets.isEmpty()) {
                     workError = L10n.error(e, lang)
                 }
             } finally {
-                ticketsLoading = false
+                if (session.token == token && query == ticketSearch) ticketsLoading = false
             }
         }
     }
 
     fun refreshTasks(silent: Boolean = false) {
+        if (!canAccess("tasks")) return
+        val token = session.token ?: return
+        val query = taskSearch
         viewModelScope.launch {
             if (!silent) tasksLoading = true
             try {
-                tasks = api.tasks()
+                val rows = api.tasks(query)
+                if (session.token != token || gate != Gate.App || query != taskSearch) return@launch
+                tasks = rows
+                if (showTasks) workError = null
             } catch (e: Exception) {
+                if (session.token != token || gate != Gate.App || query != taskSearch) return@launch
                 if (!silent && workError == null) {
                     workError = L10n.error(e, lang)
                 }
             } finally {
-                tasksLoading = false
+                if (session.token == token && query == taskSearch) tasksLoading = false
             }
         }
     }
@@ -1272,13 +1407,16 @@ class StaffViewModel(
         }
     }
 
-    fun updateCustomer(draft: CustomerDraft) {
+    fun updateCustomer(draft: CustomerDraft, completion: (String?) -> Unit) {
         val current = customerProfile ?: return
+        val token = session.token ?: return
+        if (customerSaving) return
+        customerSaving = true
         viewModelScope.launch {
-            customerSaving = true
             customersError = null
             try {
                 val updated = api.updateCustomer(current.id, draft)
+                if (session.token != token || customerProfile?.id != current.id) return@launch
                 customerProfile = updated.copy(
                     departmentName = updated.departmentName ?: current.departmentName,
                     assigneeName = updated.assigneeName ?: current.assigneeName,
@@ -1287,10 +1425,14 @@ class StaffViewModel(
                     firstContactAt = updated.firstContactAt ?: current.firstContactAt,
                 )
                 refreshCustomers()
+                completion(null)
             } catch (e: Exception) {
-                customersError = L10n.error(e, lang)
+                if (session.token == token && customerProfile?.id == current.id) {
+                    customersError = L10n.error(e, lang)
+                    completion(customersError)
+                }
             } finally {
-                customerSaving = false
+                if (session.token == token) customerSaving = false
             }
         }
     }
@@ -1600,7 +1742,7 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
                                     onPage = vm::openDashPage,
                                     onQuickNewConv = vm::quickNewConv,
                                     onQuickNewCustomer = vm::quickNewCustomer,
-                                    onQuickNewTicket = { vm.openMore(MoreDest.Tickets) },
+                                    onQuickNewTicket = { vm.openWork(WorkKind.Ticket) },
                                     canViewAppointments = vm.canAccess("appointments"),
                                     dashboardNotices = {
                                         DashboardNotices(
@@ -1679,6 +1821,9 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
                                 lang = vm.lang,
                                 onOpen = vm::openMore,
                                 onLogout = vm::logout,
+                                onWebWorkspace = {
+                                    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(vm.webWorkspaceUrl()))) }
+                                },
                             )
                             MoreDest.Tickets, MoreDest.Tasks -> WorkScreen(
                                 lang = vm.lang,
@@ -1692,6 +1837,12 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
                                 tasksLoading = vm.tasksLoading,
                                 tasks = vm.tasks,
                                 error = vm.workError,
+                                initialQuery = if (vm.showTasks) vm.taskSearch else vm.ticketSearch,
+                                onSearch = vm::searchWork,
+                                canViewTickets = vm.canAccess("tickets"),
+                                canViewTasks = vm.canAccess("tasks"),
+                                onCreate = { vm.openWork(it) },
+                                onOpen = { kind, id -> vm.openWork(kind, id) },
                                 onRetry = {
                                     vm.refreshTickets()
                                     vm.refreshTasks()
@@ -1734,6 +1885,16 @@ private fun StaffApp(vm: StaffViewModel, launchIntent: Intent?, onLaunchConsumed
                         }
                     }
                 }
+            }
+            vm.workSelection?.let { selection ->
+                WorkDialog(
+                    lang = vm.lang, selection = selection, detail = vm.workDetail, loading = vm.workDetailLoading,
+                    busy = vm.workActionBusy, error = vm.workActionError, assignees = vm.workAssignees,
+                    selfId = vm.user?.id.orEmpty(), selfName = vm.user?.name.orEmpty(),
+                    comment = vm.workComment, onComment = { vm.workComment = it },
+                    onCreate = vm::createWork, onStatus = vm::changeWorkStatus, onSend = vm::sendWorkComment,
+                    onRefresh = vm::refreshWorkDetail, onClose = vm::closeWork,
+                )
             }
             val push = vm.inAppPush
             if (push != null) {

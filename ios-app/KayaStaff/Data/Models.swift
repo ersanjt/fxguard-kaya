@@ -251,3 +251,53 @@ struct ApiError: LocalizedError {
     var isNetwork: Bool = false
     var errorDescription: String? { message }
 }
+
+
+enum WorkKind: String {
+    case ticket = "tickets", task = "tasks"
+    var commentsPath: String { self == .ticket ? "replies" : "updates" }
+    var statuses: [String] {
+        self == .ticket ? ["open", "in_progress", "resolved", "closed", "archived"] : ["pending", "in_progress", "done", "cancelled"]
+    }
+}
+struct WorkSelection: Identifiable, Equatable {
+    var kind: WorkKind
+    var recordId: String?
+    let generation = UUID()
+    var id: UUID { generation }
+}
+struct WorkComment: Identifiable {
+    var id: String
+    var author: String
+    var content: String
+    var createdAt: String
+}
+struct WorkDetail {
+    var id: String
+    var title: String
+    var description: String
+    var status: String
+    var priority: String
+    var assignee: String?
+    var dueDate: String?
+    var comments: [WorkComment]
+}
+
+func normalizeBirthDate(_ raw: String) -> String? {
+    let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+    if value.isEmpty { return nil }
+    var iso = value
+    let parts = value.split(separator: "/", omittingEmptySubsequences: false)
+    if parts.count == 3, (1...2).contains(parts[0].count), (1...2).contains(parts[1].count),
+       parts[2].count == 4, let month = Int(parts[0]), let day = Int(parts[1]) {
+        iso = String(format: "%@-%02d-%02d", String(parts[2]), month, day)
+    }
+    guard iso.range(of: "^[1-9][0-9]{3}-[0-9]{2}-[0-9]{2}$", options: .regularExpression) != nil else { return nil }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.dateFormat = "yyyy-MM-dd"
+    formatter.isLenient = false
+    guard let date = formatter.date(from: iso), formatter.string(from: date) == iso, date <= Date() else { return nil }
+    return iso
+}
