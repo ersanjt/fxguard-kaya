@@ -9856,3 +9856,98 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
     display: none !important;
 }
 
+
+/* Customer editor */
+#customerModal { padding: 14px; background: rgb(3 9 22 / 68%); backdrop-filter: blur(6px); }
+#customerModal .modal-box.customer-modal-box {
+    --cm-blue: #438fff;
+    --cm-tint: color-mix(in srgb, var(--cm-blue) 12%, var(--bg-card));
+    width: min(740px, 100%); max-width: 100%; max-height: calc(100dvh - 28px);
+    display: flex; flex-direction: column; border-radius: 22px; background: var(--bg-card);
+    box-shadow: 0 24px 90px #02061766; border: 1px solid var(--border); margin: auto;
+}
+#customerModal [hidden] { display: none !important; }
+#customerModal .customer-modal-header {
+    flex: none; align-items: center; padding: 22px 26px; gap: 18px; border: 0;
+    background: radial-gradient(ellipse at top right, var(--cm-tint), transparent 75%);
+}
+#customerModal .customer-modal-close {
+    position: static; display: grid; place-items: center; margin: 0; width: 34px; height: 34px;
+    border: 1px solid var(--border); padding: 0; font-size: 22px; background: var(--bg-card); line-height: 1;
+}
+#customerModal .customer-modal-avatar-wrap { position: relative; display: block; }
+#customerModalAvatarPreview {
+    width: 56px; height: 56px; background: linear-gradient(140deg,#428cf7,#3056c8);
+    color: white; font-weight: 700; border: 2px solid #ffffff42;
+}
+#btnCustomerModalAvatarUpload {
+    position: absolute; bottom: -3px; inset-inline-end: -5px; display: grid; place-items: center;
+    width: 27px; height: 27px; padding: 0; background: var(--bg-card); color: var(--text-primary);
+    border-radius: 50%; cursor: pointer; border: 1px solid var(--border);
+}
+#btnCustomerModalAvatarUpload svg { width: 15px; }
+#customerModal .cm-nav {
+    display: flex; flex: none; margin: 0 26px; padding: 4px; gap: 4px;
+    border-radius: 14px; background: var(--bg-secondary); border: 1px solid var(--border);
+}
+#customerModal .cm-nav button {
+    flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center;
+    padding: 10px 3px; gap: 8px; border: 1px solid transparent; border-radius: 10px;
+    background: transparent; color: var(--text-secondary); cursor: pointer; font: 600 14px var(--font);
+}
+#customerModal .cm-nav button:hover { background: var(--bg-hover); }
+#customerModal .cm-nav [aria-pressed=true] { background: var(--cm-tint); border-color: #438fff60; color: #86bcff; }
+.theme-light #customerModal .cm-nav [aria-pressed=true] { color: #164db0; }
+#customerModal .customer-modal-body {
+    min-height: 0; height: 466px; max-height: none; padding: 20px 26px;
+    scrollbar-width: thin; scrollbar-color: var(--border) transparent; overscroll-behavior: contain;
+}
+#customerModal .customer-modal-section { margin: 0; min-width: 0; }
+#customerModal .customer-modal-section + section { margin-top: 19px; }
+#customerModal .customer-modal-section-title {
+    display: flex; gap: 10px; align-items: center; color: var(--text-primary); font-size: 15px;
+    font-weight: 700; letter-spacing: normal; text-transform: none; margin: 0 0 12px;
+}
+#customerModal .customer-modal-section-title::before { content:''; width: 4px; height: 15px; background:var(--cm-blue); border-radius: 4px; }
+#customerModal .customer-modal-section-title::after { content:''; height:1px; flex:1; background:var(--border); }
+#customerModal .customer-modal-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 13px 16px; }
+#customerModal .cm-three { grid-template-columns: repeat(3,minmax(0,1fr)); }
+#customerModal .customer-modal-field { min-width: 0; }
+#customerModal .cm-company { grid-column: span 2; }
+#customerModal .customer-modal-field label { font-size: 13px; margin-bottom: 5px; color: var(--text-secondary); }
+#customerModal :is(input:not([type=hidden],[type=file],[type=checkbox]),select,textarea) {
+    box-sizing: border-box; min-width: 0; height: 43px; border: 1px solid var(--border);
+    border-radius: 10px; font: 400 14px var(--font); padding: 8px 12px;
+    color: var(--text-primary); background-color: var(--bg-secondary);
+}
+#customerModal :is(input,select,textarea):focus { outline: none; border-color: var(--cm-blue); box-shadow: 0 0 0 3px #438fff25; }
+#customerModal input[type=date] { color-scheme: dark; width: 100%; }
+.theme-light #customerModal input[type=date] { color-scheme: light; }
+#customerModal .customer-modal-tags-list:empty, #customerModalCustomFields:empty { display: none; }
+#customerModal .customer-modal-tags-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#customerModalTagSelect { flex: 1; }
+#customerModal .customer-modal-status-wrap { flex-flow: row wrap; align-items: center; gap: 12px; }
+#customerModal .customer-modal-footer { flex: none; padding: 15px 26px; background: var(--bg-card); gap: 8px; }
+#customerModal .customer-modal-footer-right { margin: 0; margin-inline-start: auto; }
+#customerModal .customer-modal-footer button { border-radius: 10px; height: 42px; padding: 0 18px; }
+#customerModal .customer-modal-save { background: #2264d8; color: white; border: 0; }
+#customerModal .customer-modal-save:hover { background: #1954bd; }
+#customerModal #btnCustomerModalDelete { color: #ff848b; background: #f4495610; border: 1px solid #f449563d; }
+.theme-light #customerModal #btnCustomerModalDelete { color: #b51d37; }
+#customerModal #btnCustomerModalDelete:hover { background: #ef444425; }
+@media (max-width: 620px) {
+    #customerModal { padding: 6px; }
+    #customerModal .modal-box.customer-modal-box { border-radius: 16px; max-height: calc(100dvh - 12px); }
+    #customerModal .customer-modal-header { padding: 15px; gap: 12px; }
+    #customerModal .customer-modal-subtitle { font-size: 11px; }
+    #customerModal .cm-nav { margin: 0 12px; }
+    #customerModal .cm-nav button { flex-direction: column; gap: 3px; font-size: 11px; padding: 6px 0; }
+    #customerModal .customer-modal-body { padding: 16px; height: 650px; }
+    #customerModal .customer-modal-grid { grid-template-columns: minmax(0,1fr); gap: 10px; }
+    #customerModal .cm-three { grid-template-columns: repeat(2,minmax(0,1fr)); }
+    #customerModal .customer-modal-footer { padding: 12px; }
+    #customerModal .customer-modal-footer button { padding: 0 10px; font-size: 13px; min-width: 0; }
+    #customerModal .customer-modal-save { min-width: 78px !important; }
+    #customerModalTagSelect { flex-basis: 100%; }
+    #customerModal .cm-three .customer-modal-field:last-child:nth-child(odd) { grid-column: 1 / -1; }
+}
