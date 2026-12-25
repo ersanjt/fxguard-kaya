@@ -8,7 +8,7 @@
                         if (data && isSameCallThread(data.threadId)) { hideInternalCallModal(); internalCallPendingOffer = null; internalCallIsIncoming = false; toast(t('call_rejected')); }
                     });
                     socket.on('unanswered_alert', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
                         const mins = data.minutesWaiting || 0;
                         const waitStr = mins < 60 ? (mins + tt(' دقیقه', ' min', ' dk')) : (mins < 1440 ? (Math.floor(mins / 60) + tt(' ساعت', ' hr', ' sa')) : (Math.floor(mins / 1440) + tt(' روز', ' days', ' gün')));
@@ -18,7 +18,7 @@
                         if (active && active.getAttribute('data-page') === 'conversations') debouncedLoadConversations(400);
                     });
                     socket.on('conversation_escalated', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
                         const dept = data.department || tt('پشتیبانی', 'Support', 'Destek');
                         const msg = tt('ارجاع: ', 'Escalated: ', 'Yönlendirildi: ') + cust + tt(' به ', ' to ', ' → ') + dept;
@@ -27,7 +27,7 @@
                         if (active && active.getAttribute('data-page') === 'conversations') debouncedLoadConversations(400);
                     });
                     socket.on('important_announcement', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         window._lastImportantAnnouncementId = data.id;
                         const a = { id: data.id, title: data.title, body: data.body, fromUser: data.fromUser, targetType: 'all', targetId: null, createdAt: new Date().toISOString() };
                         showAnnouncementModal(a);
@@ -37,7 +37,7 @@
                     });
                     socket.on('main_admin_critical_alert', function(data) {
                         try {
-                            playInternalChatSound();
+                            playNotificationSound('alert');
                             const sev = (data && data.severity) || 'ALERT';
                             const title = (data && data.title) || tt('هشدار سیستم', 'System alert', 'Sistem uyarısı');
                             const body = String((data && data.body) || '').replace(/\n/g, ' ').trim();
@@ -68,38 +68,74 @@
         function stopNavBadgeRefresh() { if (navBadgeRefreshInterval) { clearInterval(navBadgeRefreshInterval); navBadgeRefreshInterval = null; } }
         let callRingtoneInterval = null;
         let callRingtoneCtx = null;
-        function showDesktopNotification(data) {
+        function showDesktopNotification(data, sounded) {
             try {
                 if (!('Notification' in window) || Notification.permission === 'denied') return;
-                if (Notification.permission === 'default') { Notification.requestPermission(function(p) { if (p === 'granted' && data) showDesktopNotification(data); }); return; }
+                if (Notification.permission === 'default') { Notification.requestPermission(function(p) { if (p === 'granted' && data) showDesktopNotification(data, sounded); }); return; }
                 const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
                 let preview = (data.message && data.message.content) ? String(data.message.content).slice(0, 80) : '';
                 if (preview.length >= 80) preview += '…';
                 const notifIcon = typeof resolvePanelFaviconHref === 'function' ? resolvePanelFaviconHref(PANEL_BRANDING_STATE || {}) : '/brand/kaya-favicon-32.png';
-                const n = new Notification(tt('پیام جدید از ', 'New message from ', 'Yeni mesaj: ') + cust, { body: preview || tt('پیام واتساپ', 'WhatsApp message', 'WhatsApp mesajı'), icon: notifIcon });
+                const n = new Notification(tt('پیام جدید از ', 'New message from ', 'Yeni mesaj: ') + cust, { body: preview || tt('پیام واتساپ', 'WhatsApp message', 'WhatsApp mesajı'), icon: notifIcon, silent: !!sounded });
                 n.onclick = function() { window.focus(); n.close(); if (data.conversationId) { showPage('conversations'); setTimeout(function() { openChat(data.conversationId, cust, typeof customerUiPhone === 'function' ? customerUiPhone(data.customer) : '', data.customer && data.customer.profilePic); }, 200); } };
             } catch (e) {}
         }
 
-        function playInternalChatSound() {
+        var inboxNoticeSeen = new Map();
+        function isNewIncomingInboxNotice(data) {
+            if (!data || data.isHiddenFromStaff || (data.conversation && data.conversation.isHiddenFromStaff)) return false;
+            const message = data.message || {};
+            if ((message.direction || data.direction) !== 'incoming') return false;
+            const convId = data.conversationId || (data.conversation && data.conversation.id);
+            const id = message.id || message.whatsappId;
+            if (!convId || !id) return false;
+            const key = String(convId) + ':' + String(id);
+            if (inboxNoticeSeen.has(key)) return false;
+            inboxNoticeSeen.set(key, true);
+            if (inboxNoticeSeen.size > 300) inboxNoticeSeen.delete(inboxNoticeSeen.keys().next().value);
+            return true;
+        }
+        // Each note is [frequency in Hz, offset in seconds, duration in seconds].
+        const notificationTones = {
+            conversation: [[880, 0, 0.32]],
+            internal: [[523.25, 0, 0.10], [659.25, 0.12, 0.12]],
+            alert: [[784, 0, 0.14], [659.25, 0.15, 0.14], [523.25, 0.30, 0.28]]
+        };
+        let notificationAudio = null;
+        function prepareNotificationAudio() {
             try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const playTone = function(freq, start, dur, vol) {
+                if (!notificationAudio || notificationAudio.state === 'closed') {
+                    notificationAudio = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (notificationAudio.state !== 'running') notificationAudio.resume().catch(function() {});
+            } catch (e) {}
+        }
+        document.addEventListener('click', prepareNotificationAudio, { once: true });
+        document.addEventListener('keydown', prepareNotificationAudio, { once: true });
+
+        function playNotificationSound(kind) {
+            prepareNotificationAudio();
+            const ctx = notificationAudio;
+            // Avoid queuing old notifications while autoplay is blocked.
+            if (!ctx || ctx.state !== 'running') return false;
+            try {
+                const now = ctx.currentTime;
+                for (const [frequency, offset, duration] of notificationTones[kind]) {
+                    const start = now + offset;
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
                     osc.connect(gain);
                     gain.connect(ctx.destination);
-                    osc.frequency.value = freq;
+                    osc.frequency.value = frequency;
                     osc.type = 'sine';
                     gain.gain.setValueAtTime(0, start);
-                    gain.gain.linearRampToValueAtTime(vol || 0.08, start + 0.02);
-                    gain.gain.exponentialRampToValueAtTime(0.001, start + (dur || 0.15));
+                    gain.gain.linearRampToValueAtTime(0.06, start + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
                     osc.start(start);
-                    osc.stop(start + (dur || 0.15));
-                };
-                playTone(523.25, 0, 0.1, 0.06);
-                playTone(659.25, 0.12, 0.12, 0.05);
-            } catch (e) {}
+                    osc.stop(start + duration);
+                }
+                return true;
+            } catch (e) { return false; }
         }
         function playCallRingtone() {
             stopCallRingtone();
