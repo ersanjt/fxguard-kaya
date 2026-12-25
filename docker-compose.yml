@@ -156,7 +156,7 @@ services:
       REACT_APP_GATEWAY_URL: http://localhost:3001
       REACT_APP_WS_URL: ws://localhost:3002
     ports:
-      - "3000:80"
+      - "3000:8080"
     depends_on:
       - backend
       - whatsapp-gateway

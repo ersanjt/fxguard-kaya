@@ -3,7 +3,7 @@
  * مشترک بین API داشبورد و بات تلگرام — با کش آخرین پاسخ موفق
  */
 
-const axios = require('axios');
+const navasanQuota = require('./navasanQuota');
 const logger = require('../config/logger');
 const defaultRateCurrencies = require('./defaultRateCurrencies');
 const { navasanLatestUrl } = require('./navasanApiKey');
@@ -12,6 +12,7 @@ const { fetchRawAlanChand, clearAlanChandCache } = require('./alanChandApi');
 const { ensureTenantCurrencies, loadTickerConfig } = require('./tenantRates');
 
 const lastRatesByTenant = new Map();
+const lastFetch = new Map();
 
 function tenantCacheKey() {
     const { getCurrentTenantId } = require('./tenantContext');
@@ -69,48 +70,45 @@ function applyAdjustment(rawNum, adj) {
     return Number(rawNum);
 }
 
-async function fetchRawNavasanOnly(apiKey) {
+async function fetchRawNavasanOnly(apiKey, source) {
     const latestUrl = navasanLatestUrl(apiKey);
     if (!latestUrl) return null;
-    return axios.get(latestUrl, { timeout: 12000 }).then((r) => r.data || {}).catch((e) => {
+    return navasanQuota.get(latestUrl, { timeout: 12000 }, source).catch((e) => {
         logger.warn('Navasan API error', { error: e.message || e.code });
         return null;
     });
 }
 
-async function fetchRawNavasan() {
+async function fetchRawNavasan(source = 'health') {
     const creds = await getRatesApiCredentials();
     const hasApiKey = creds.hasApiKey;
-    let raw = null;
     const provider = creds.provider;
 
     const bucket = tenantCacheKey();
     if (provider === 'alanchand') {
         const alan = await fetchRawAlanChand(creds.alanChandKey);
         if (alan.ok && alan.raw && Object.keys(alan.raw).length > 0) {
+            lastFetch.delete(bucket);
             lastRatesByTenant.set(bucket, alan.raw);
             return { raw: alan.raw, fromCache: !!alan.fromCache, hasApiKey, provider: 'alanchand' };
         }
         logger.warn('Alan Chand API error', { error: alan.error || 'empty' });
-        if (creds.navasanKey) {
-            raw = await fetchRawNavasanOnly(creds.navasanKey);
-            if (raw && typeof raw === 'object' && Object.keys(raw).length > 0) {
-                lastRatesByTenant.set(bucket, raw);
-                return { raw, fromCache: false, hasApiKey, provider: 'navasan' };
-            }
-        }
-    } else if (provider === 'navasan') {
-        raw = await fetchRawNavasanOnly(creds.navasanKey);
-    } else {
-        logger.warn('Rates API key not set — using cached rates only');
     }
-
-    if (raw && typeof raw === 'object' && Object.keys(raw).length > 0) {
-        lastRatesByTenant.set(bucket, raw);
-        return { raw, fromCache: false, hasApiKey, provider: provider || 'navasan' };
+    if (provider === 'navasan' || (provider === 'alanchand' && creds.navasanKey)) {
+        const response = await fetchRawNavasanOnly(creds.navasanKey, source);
+        const raw = response?.data;
+        if (raw && typeof raw === 'object' && !Array.isArray(raw) &&
+            Object.values(raw).some(row => Number.isFinite(Number(row?.value)) && Number(row.value) > 0)) {
+            const fetchedAt = new Date(response.at).toISOString();
+            lastRatesByTenant.set(bucket, raw);
+            lastFetch.set(bucket, fetchedAt);
+            return { raw, fromCache: false, hasApiKey, provider: 'navasan', fetchedAt };
+        }
     }
     const cached = lastRatesByTenant.get(bucket);
     return {
+        stale: true,
+        fetchedAt: lastFetch.get(bucket) || null,
         raw: cached && typeof cached === 'object' ? cached : {},
         fromCache: !!(cached && Object.keys(cached).length),
         hasApiKey,
@@ -119,6 +117,7 @@ async function fetchRawNavasan() {
 }
 
 function clearRatesCaches() {
+    lastFetch.delete(tenantCacheKey());
     lastRatesByTenant.delete(tenantCacheKey());
     // فقط کش همین سازمان؛ clear() سراسری نرخ بقیهٔ شرکت‌ها را بی‌دلیل باطل می‌کرد
     Promise.resolve()
@@ -151,7 +150,7 @@ async function buildRatesSnapshot(opts = {}) {
     const onlyPositive = !!opts.onlyPositive;
     const respectVisible = opts.respectVisible !== false;
 
-    const { raw, fromCache, hasApiKey, provider } = await fetchRawNavasan();
+    const { raw, fromCache, hasApiKey, provider } = await fetchRawNavasan('telegram');
     const RATES_KEYS = await getRatesKeys(models);
 
     const adjustments = {};

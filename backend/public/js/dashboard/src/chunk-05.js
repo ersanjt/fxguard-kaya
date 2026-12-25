@@ -1618,7 +1618,7 @@
             try {
                 internalCallType = type;
                 internalCallMarkedConnected = false;
-                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
                 currentInternalThreadOtherUserId = targets[0];
                 for (var i = 0; i < targets.length; i++) {
                     (function (toId) {
@@ -1651,7 +1651,7 @@
                 const type = internalCallPendingOffer.type || 'voice';
                 internalCallType = type;
                 internalCallMarkedConnected = false;
-                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
                 currentInternalThreadId = threadId;
                 const pc = createCallPeerConnection(toUserId);
                 await pc.setRemoteDescription(new RTCSessionDescription(internalCallPendingOffer.sdp));
@@ -1716,7 +1716,7 @@
                 internalCallType = type;
                 internalCallIsJoining = true;
                 internalCallMarkedConnected = false;
-                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
                 s.emit('call_invite_accept', { threadId: threadId, type: type });
                 showInternalCallModal(t('in_call'), false);
                 const localV = document.getElementById('internalCallLocalVideo');

@@ -1,0 +1,13 @@
+node_modules
+.git
+.env
+.env.*
+!.env.example
+uploads
+sessions
+.wwebjs_auth
+.wwebjs_cache
+.cache
+*.sqlite
+*.sqlite3
+*.db

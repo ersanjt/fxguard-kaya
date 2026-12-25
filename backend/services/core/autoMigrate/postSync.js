@@ -337,10 +337,7 @@ async function runPostSync(sequelize, logger, { RateCurrency }) {
 
     if (!process.env.USE_SQLITE) {
         try {
-            await mongoose.connect(process.env.MONGODB_URL || 'mongodb://localhost:27017/whatsapp_crm', {
-                useNewUrlParser: true,
-                useUnifiedTopology: true,
-            });
+            await mongoose.connect(process.env.MONGODB_URL || 'mongodb://localhost:27017/whatsapp_crm');
             if (!mongoose.models.MessageLog) {
                 const messageLogSchema = new mongoose.Schema(
                     {

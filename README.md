@@ -455,7 +455,7 @@ POST /api/auth/login
 
 Response:
 {
-  "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
+  "token": "<TOKEN_FROM_YOUR_AUTHENTICATED_SESSION>",
   "user": {
     "id": "uuid",
     "name": "User Name",
