@@ -1,5 +1,8 @@
 # Reviewed historical false positives and verified retired credentials only.
 # Never suppress a currently valid credential or broad path/rule.
+# Synthetic JWT/encryption fixtures in the isolated passive-start test.
+9d78343347c470a3d2b10bc6aa5be477eef016f4:backend/tests/passive-start.test.js:generic-api-key:28
+9d78343347c470a3d2b10bc6aa5be477eef016f4:backend/tests/passive-start.test.js:generic-api-key:29
 # Stubbed payment responses and deliberately synthetic client-token fixture.
 c41a8a86f2a2d6b6916a218aaa2003015374c206:backend/tests/payment-gateways.test.js:generic-api-key:39
 c41a8a86f2a2d6b6916a218aaa2003015374c206:backend/tests/payment-gateways.test.js:generic-api-key:140
