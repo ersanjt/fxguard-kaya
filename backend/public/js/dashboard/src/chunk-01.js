@@ -2305,11 +2305,12 @@
                         const convId = data.conversationId || (data.conversation && data.conversation.id);
                         const viewingConv = onConv && currentConvId === convId && !document.hidden && document.hasFocus() && !!document.querySelector('.chat-area.show');
                         const notifyIncoming = isNewIncomingInboxNotice(data);
+                        const sounded = notifyIncoming && !viewingConv && playNotificationSound('conversation');
                         if (onConv) debouncedLoadConversations(800);
                         refreshInboxCountersSoon();
                         if (viewingConv && convId) loadMessages(convId);
                         else if (notifyIncoming && data.customer && !viewingConv) toast((LANG === 'fa' ? 'پیام جدید از ' : LANG === 'tr' ? 'Yeni mesaj: ' : 'New message from ') + (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || t('customer'))), false);
-                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data);
+                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data, sounded);
                     });
                     socket.on('user_login', function(data) {
                         if (data && typeof handleStaffPresence === 'function') {
@@ -2319,7 +2320,7 @@
                         if (active && active.getAttribute('data-page') === 'staff-activity' && typeof loadStaffActivity === 'function') loadStaffActivity();
                     });
                     socket.on('internal_message', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('internal');
                         const fromName = (data.fromUser && data.fromUser.name) || (LANG === 'fa' ? 'کاربر' : 'User');
                         let preview = (data.message && data.message.content) ? String(data.message.content).slice(0, 50) : '';
                         if (preview.length > 50) preview += '…';
@@ -2358,7 +2359,7 @@
                         if (typeof loadInternalThreads === 'function') loadInternalThreads();
                     });
                     socket.on('ticket_reply', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         const fromName = (data.fromUser && data.fromUser.name) || (LANG === 'fa' ? 'کاربر' : 'User');
                         let preview = (data.reply && data.reply.content) ? String(data.reply.content).slice(0, 40) : '';
                         if (preview.length > 40) preview += '…';

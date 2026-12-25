@@ -1,0 +1,140 @@
+diff --git a/backend/public/js/dashboard.js b/backend/public/js/dashboard.js
+index 85ced26..d5a4317 100644
+--- a/backend/public/js/dashboard.js
++++ b/backend/public/js/dashboard.js
+@@ -2438,2 +2438,3 @@
+                         const notifyIncoming = isNewIncomingInboxNotice(data);
++                        const sounded = notifyIncoming && !viewingConv && playNotificationSound('conversation');
+                         if (onConv) debouncedLoadConversations(800);
+@@ -2442,3 +2443,3 @@
+                         else if (notifyIncoming && data.customer && !viewingConv) toast((LANG === 'fa' ? 'پیام جدید از ' : LANG === 'tr' ? 'Yeni mesaj: ' : 'New message from ') + (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || t('customer'))), false);
+-                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data);
++                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data, sounded);
+                     });
+@@ -2452,3 +2453,3 @@
+                     socket.on('internal_message', function(data) {
+-                        playInternalChatSound();
++                        playNotificationSound('internal');
+                         const fromName = (data.fromUser && data.fromUser.name) || (LANG === 'fa' ? 'کاربر' : 'User');
+@@ -2491,3 +2492,3 @@
+                     socket.on('ticket_reply', function(data) {
+-                        playInternalChatSound();
++                        playNotificationSound('alert');
+                         const fromName = (data.fromUser && data.fromUser.name) || (LANG === 'fa' ? 'کاربر' : 'User');
+@@ -2587,3 +2588,3 @@
+                     socket.on('unanswered_alert', function(data) {
+-                        playInternalChatSound();
++                        playNotificationSound('alert');
+                         const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
+@@ -2597,3 +2598,3 @@
+                     socket.on('conversation_escalated', function(data) {
+-                        playInternalChatSound();
++                        playNotificationSound('alert');
+                         const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
+@@ -2611,3 +2612,3 @@
+                     socket.on('important_announcement', function(data) {
+-                        playInternalChatSound();
++                        playNotificationSound('alert');
+                         window._lastImportantAnnouncementId = data.id;
+@@ -2621,3 +2622,3 @@
+                         try {
+-                            playInternalChatSound();
++                            playNotificationSound('alert');
+                             const sev = (data && data.severity) || 'ALERT';
+@@ -2656,6 +2657,6 @@
+         let callRingtoneCtx = null;
+-        function showDesktopNotification(data) {
++        function showDesktopNotification(data, sounded) {
+             try {
+                 if (!('Notification' in window) || Notification.permission === 'denied') return;
+-                if (Notification.permission === 'default') { Notification.requestPermission(function(p) { if (p === 'granted' && data) showDesktopNotification(data); }); return; }
++                if (Notification.permission === 'default') { Notification.requestPermission(function(p) { if (p === 'granted' && data) showDesktopNotification(data, sounded); }); return; }
+                 const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
+@@ -2664,3 +2665,3 @@
+                 const notifIcon = typeof resolvePanelFaviconHref === 'function' ? resolvePanelFaviconHref(PANEL_BRANDING_STATE || {}) : '/brand/kaya-favicon-32.png';
+-                const n = new Notification(tt('پیام جدید از ', 'New message from ', 'Yeni mesaj: ') + cust, { body: preview || tt('پیام واتساپ', 'WhatsApp message', 'WhatsApp mesajı'), icon: notifIcon });
++                const n = new Notification(tt('پیام جدید از ', 'New message from ', 'Yeni mesaj: ') + cust, { body: preview || tt('پیام واتساپ', 'WhatsApp message', 'WhatsApp mesajı'), icon: notifIcon, silent: !!sounded });
+                 n.onclick = function() { window.focus(); n.close(); if (data.conversationId) { showPage('conversations'); setTimeout(function() { openChat(data.conversationId, cust, typeof customerUiPhone === 'function' ? customerUiPhone(data.customer) : '', data.customer && data.customer.profilePic); }, 200); } };
+@@ -2669,6 +2670,29 @@
+
+-        function playInternalChatSound() {
++        // Each note is [frequency in Hz, offset in seconds, duration in seconds].
++        const notificationTones = {
++            conversation: [[880, 0, 0.32]],
++            internal: [[523.25, 0, 0.10], [659.25, 0.12, 0.12]],
++            alert: [[784, 0, 0.14], [659.25, 0.15, 0.14], [523.25, 0.30, 0.28]]
++        };
++        let notificationAudio = null;
++        function prepareNotificationAudio() {
+             try {
+-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
+-                const playTone = function(freq, start, dur, vol) {
++                if (!notificationAudio || notificationAudio.state === 'closed') {
++                    notificationAudio = new (window.AudioContext || window.webkitAudioContext)();
++                }
++                if (notificationAudio.state !== 'running') notificationAudio.resume().catch(function() {});
++            } catch (e) {}
++        }
++        document.addEventListener('click', prepareNotificationAudio, { once: true });
++        document.addEventListener('keydown', prepareNotificationAudio, { once: true });
++
++        function playNotificationSound(kind) {
++            prepareNotificationAudio();
++            const ctx = notificationAudio;
++            // Avoid queuing old notifications while autoplay is blocked.
++            if (!ctx || ctx.state !== 'running') return false;
++            try {
++                const now = ctx.currentTime;
++                for (const [frequency, offset, duration] of notificationTones[kind]) {
++                    const start = now + offset;
+                     const osc = ctx.createOscillator();
+@@ -2677,13 +2701,12 @@
+                     gain.connect(ctx.destination);
+-                    osc.frequency.value = freq;
++                    osc.frequency.value = frequency;
+                     osc.type = 'sine';
+                     gain.gain.setValueAtTime(0, start);
+-                    gain.gain.linearRampToValueAtTime(vol || 0.08, start + 0.02);
+-                    gain.gain.exponentialRampToValueAtTime(0.001, start + (dur || 0.15));
++                    gain.gain.linearRampToValueAtTime(0.06, start + 0.015);
++                    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
+                     osc.start(start);
+-                    osc.stop(start + (dur || 0.15));
+-                };
+-                playTone(523.25, 0, 0.1, 0.06);
+-                playTone(659.25, 0.12, 0.12, 0.05);
+-            } catch (e) {}
++                    osc.stop(start + duration);
++                }
++                return true;
++            } catch (e) { return false; }
+         }
+@@ -10455,3 +10478,3 @@
+             voiceRecorderState.starting = true;
+-            navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
++            navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } } }).then(function(stream) {
+                 if (currentConvId !== recordingContext.conversationId) {
+@@ -15770,3 +15793,3 @@
+                 const iceReady = loadWebrtcIceFromConfig();
+-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
++                const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
+                 await iceReady;
+@@ -15814,3 +15837,3 @@
+                 const iceReady = loadWebrtcIceFromConfig();
+-                const stream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
++                const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
+                 await iceReady;
+@@ -15886,3 +15909,3 @@
+                 internalCallMarkedConnected = false;
+-                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
++                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
+                 s.emit('call_invite_accept', { threadId: threadId, type: type });
+diff --git a/backend/public/js/modules/chat-runtime.js b/backend/public/js/modules/chat-runtime.js
+index 7daf180..559dec8 100644
+--- a/backend/public/js/modules/chat-runtime.js
++++ b/backend/public/js/modules/chat-runtime.js
+@@ -241,3 +241,3 @@ window.CRM.ChatRuntime.configureVoice = function (voice) {
+     async function microphone(id,plain,retry=false){
+-        const raw=await navigator.mediaDevices.getUserMedia({audio:{...(id?{deviceId:{exact:id}}:{}),channelCount:{ideal:1},echoCancellation:true,noiseSuppression:false,autoGainControl:!plain&&!retry}});
++        const raw=await navigator.mediaDevices.getUserMedia({audio:{...(id?{deviceId:{exact:id}}:{}),channelCount:{ideal:1},echoCancellation:true,noiseSuppression:!plain&&!retry,sampleRate:{ideal:48000},autoGainControl:!plain&&!retry}});
+         const i={raw,sent:raw,nodes:[],level:-96,post:-96};

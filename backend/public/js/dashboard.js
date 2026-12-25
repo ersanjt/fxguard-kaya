@@ -2305,11 +2305,12 @@
                         const convId = data.conversationId || (data.conversation && data.conversation.id);
                         const viewingConv = onConv && currentConvId === convId && !document.hidden && document.hasFocus() && !!document.querySelector('.chat-area.show');
                         const notifyIncoming = isNewIncomingInboxNotice(data);
+                        const sounded = notifyIncoming && !viewingConv && playNotificationSound('conversation');
                         if (onConv) debouncedLoadConversations(800);
                         refreshInboxCountersSoon();
                         if (viewingConv && convId) loadMessages(convId);
                         else if (notifyIncoming && data.customer && !viewingConv) toast((LANG === 'fa' ? 'پیام جدید از ' : LANG === 'tr' ? 'Yeni mesaj: ' : 'New message from ') + (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || t('customer'))), false);
-                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data);
+                        if (notifyIncoming && document.hidden && data.customer && typeof showDesktopNotification === 'function') showDesktopNotification(data, sounded);
                     });
                     socket.on('user_login', function(data) {
                         if (data && typeof handleStaffPresence === 'function') {
@@ -2319,7 +2320,7 @@
                         if (active && active.getAttribute('data-page') === 'staff-activity' && typeof loadStaffActivity === 'function') loadStaffActivity();
                     });
                     socket.on('internal_message', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('internal');
                         const fromName = (data.fromUser && data.fromUser.name) || (LANG === 'fa' ? 'کاربر' : 'User');
                         let preview = (data.message && data.message.content) ? String(data.message.content).slice(0, 50) : '';
                         if (preview.length > 50) preview += '…';
@@ -2358,7 +2359,7 @@
                         if (typeof loadInternalThreads === 'function') loadInternalThreads();
                     });
                     socket.on('ticket_reply', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         const fromName = (data.fromUser && data.fromUser.name) || (LANG === 'fa' ? 'کاربر' : 'User');
                         let preview = (data.reply && data.reply.content) ? String(data.reply.content).slice(0, 40) : '';
                         if (preview.length > 40) preview += '…';
@@ -2455,7 +2456,7 @@
                         if (data && isSameCallThread(data.threadId)) { hideInternalCallModal(); internalCallPendingOffer = null; internalCallIsIncoming = false; toast(t('call_rejected')); }
                     });
                     socket.on('unanswered_alert', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
                         const mins = data.minutesWaiting || 0;
                         const waitStr = mins < 60 ? (mins + tt(' دقیقه', ' min', ' dk')) : (mins < 1440 ? (Math.floor(mins / 60) + tt(' ساعت', ' hr', ' sa')) : (Math.floor(mins / 1440) + tt(' روز', ' days', ' gün')));
@@ -2465,7 +2466,7 @@
                         if (active && active.getAttribute('data-page') === 'conversations') debouncedLoadConversations(400);
                     });
                     socket.on('conversation_escalated', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
                         const dept = data.department || tt('پشتیبانی', 'Support', 'Destek');
                         const msg = tt('ارجاع: ', 'Escalated: ', 'Yönlendirildi: ') + cust + tt(' به ', ' to ', ' → ') + dept;
@@ -2474,7 +2475,7 @@
                         if (active && active.getAttribute('data-page') === 'conversations') debouncedLoadConversations(400);
                     });
                     socket.on('important_announcement', function(data) {
-                        playInternalChatSound();
+                        playNotificationSound('alert');
                         window._lastImportantAnnouncementId = data.id;
                         const a = { id: data.id, title: data.title, body: data.body, fromUser: data.fromUser, targetType: 'all', targetId: null, createdAt: new Date().toISOString() };
                         showAnnouncementModal(a);
@@ -2484,7 +2485,7 @@
                     });
                     socket.on('main_admin_critical_alert', function(data) {
                         try {
-                            playInternalChatSound();
+                            playNotificationSound('alert');
                             const sev = (data && data.severity) || 'ALERT';
                             const title = (data && data.title) || tt('هشدار سیستم', 'System alert', 'Sistem uyarısı');
                             const body = String((data && data.body) || '').replace(/\n/g, ' ').trim();
@@ -2515,38 +2516,60 @@
         function stopNavBadgeRefresh() { if (navBadgeRefreshInterval) { clearInterval(navBadgeRefreshInterval); navBadgeRefreshInterval = null; } }
         let callRingtoneInterval = null;
         let callRingtoneCtx = null;
-        function showDesktopNotification(data) {
+        function showDesktopNotification(data, sounded) {
             try {
                 if (!('Notification' in window) || Notification.permission === 'denied') return;
-                if (Notification.permission === 'default') { Notification.requestPermission(function(p) { if (p === 'granted' && data) showDesktopNotification(data); }); return; }
+                if (Notification.permission === 'default') { Notification.requestPermission(function(p) { if (p === 'granted' && data) showDesktopNotification(data, sounded); }); return; }
                 const cust = (data.customer && (typeof customerUiName === 'function' ? customerUiName(data.customer) : (data.customer.name || ''))) || tt('مشتری', 'Customer', 'Müşteri');
                 let preview = (data.message && data.message.content) ? String(data.message.content).slice(0, 80) : '';
                 if (preview.length >= 80) preview += '…';
                 const notifIcon = typeof resolvePanelFaviconHref === 'function' ? resolvePanelFaviconHref(PANEL_BRANDING_STATE || {}) : '/brand/kaya-favicon-32.png';
-                const n = new Notification(tt('پیام جدید از ', 'New message from ', 'Yeni mesaj: ') + cust, { body: preview || tt('پیام واتساپ', 'WhatsApp message', 'WhatsApp mesajı'), icon: notifIcon });
+                const n = new Notification(tt('پیام جدید از ', 'New message from ', 'Yeni mesaj: ') + cust, { body: preview || tt('پیام واتساپ', 'WhatsApp message', 'WhatsApp mesajı'), icon: notifIcon, silent: !!sounded });
                 n.onclick = function() { window.focus(); n.close(); if (data.conversationId) { showPage('conversations'); setTimeout(function() { openChat(data.conversationId, cust, typeof customerUiPhone === 'function' ? customerUiPhone(data.customer) : '', data.customer && data.customer.profilePic); }, 200); } };
             } catch (e) {}
         }
 
-        function playInternalChatSound() {
+        // Each note is [frequency in Hz, offset in seconds, duration in seconds].
+        const notificationTones = {
+            conversation: [[880, 0, 0.32]],
+            internal: [[523.25, 0, 0.10], [659.25, 0.12, 0.12]],
+            alert: [[784, 0, 0.14], [659.25, 0.15, 0.14], [523.25, 0.30, 0.28]]
+        };
+        let notificationAudio = null;
+        function prepareNotificationAudio() {
             try {
-                const ctx = new (window.AudioContext || window.webkitAudioContext)();
-                const playTone = function(freq, start, dur, vol) {
+                if (!notificationAudio || notificationAudio.state === 'closed') {
+                    notificationAudio = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (notificationAudio.state !== 'running') notificationAudio.resume().catch(function() {});
+            } catch (e) {}
+        }
+        document.addEventListener('click', prepareNotificationAudio, { once: true });
+        document.addEventListener('keydown', prepareNotificationAudio, { once: true });
+
+        function playNotificationSound(kind) {
+            prepareNotificationAudio();
+            const ctx = notificationAudio;
+            // Avoid queuing old notifications while autoplay is blocked.
+            if (!ctx || ctx.state !== 'running') return false;
+            try {
+                const now = ctx.currentTime;
+                for (const [frequency, offset, duration] of notificationTones[kind]) {
+                    const start = now + offset;
                     const osc = ctx.createOscillator();
                     const gain = ctx.createGain();
                     osc.connect(gain);
                     gain.connect(ctx.destination);
-                    osc.frequency.value = freq;
+                    osc.frequency.value = frequency;
                     osc.type = 'sine';
                     gain.gain.setValueAtTime(0, start);
-                    gain.gain.linearRampToValueAtTime(vol || 0.08, start + 0.02);
-                    gain.gain.exponentialRampToValueAtTime(0.001, start + (dur || 0.15));
+                    gain.gain.linearRampToValueAtTime(0.06, start + 0.015);
+                    gain.gain.exponentialRampToValueAtTime(0.001, start + duration);
                     osc.start(start);
-                    osc.stop(start + (dur || 0.15));
-                };
-                playTone(523.25, 0, 0.1, 0.06);
-                playTone(659.25, 0.12, 0.12, 0.05);
-            } catch (e) {}
+                    osc.stop(start + duration);
+                }
+                return true;
+            } catch (e) { return false; }
         }
         function playCallRingtone() {
             stopCallRingtone();
@@ -9985,7 +10008,7 @@
             if (voiceRecorderState.active || voiceRecorderState.starting) return;
             const recordingContext = captureReplyContext();
             voiceRecorderState.starting = true;
-            navigator.mediaDevices.getUserMedia({ audio: true }).then(function(stream) {
+            navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } } }).then(function(stream) {
                 if (currentConvId !== recordingContext.conversationId) {
                     stream.getTracks().forEach(function(track) { track.stop(); });
                     voiceRecorderState.starting = false;
@@ -15114,7 +15137,7 @@
             try {
                 internalCallType = type;
                 internalCallMarkedConnected = false;
-                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
                 currentInternalThreadOtherUserId = targets[0];
                 for (var i = 0; i < targets.length; i++) {
                     (function (toId) {
@@ -15147,7 +15170,7 @@
                 const type = internalCallPendingOffer.type || 'voice';
                 internalCallType = type;
                 internalCallMarkedConnected = false;
-                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
                 currentInternalThreadId = threadId;
                 const pc = createCallPeerConnection(toUserId);
                 await pc.setRemoteDescription(new RTCSessionDescription(internalCallPendingOffer.sdp));
@@ -15212,7 +15235,7 @@
                 internalCallType = type;
                 internalCallIsJoining = true;
                 internalCallMarkedConnected = false;
-                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: type === 'video' });
+                internalCallLocalStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 }, sampleRate: { ideal: 48000 } }, video: type === 'video' });
                 s.emit('call_invite_accept', { threadId: threadId, type: type });
                 showInternalCallModal(t('in_call'), false);
                 const localV = document.getElementById('internalCallLocalVideo');
