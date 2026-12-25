@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const axios = require('axios');
+const navasanQuota = require('../lib/navasanQuota');
 const { RateAdjustment, RateCurrency, TickerConfig, PanelSetting } = require('../models');
 const defaultRateCurrencies = require('../lib/defaultRateCurrencies');
 const logger = require('../config/logger');
@@ -88,7 +88,7 @@ router.post('/test-navasan', async (req, res, next) => {
         const apiKey = keyInput ? keyInput : creds.navasanKey;
         if (!apiKey) return res.status(400).json({ error: 'کلید API نوسان تنظیم نشده است.' });
         const url = navasanLatestUrl(apiKey);
-        const r = await axios.get(url, { timeout: 12000, validateStatus: () => true });
+        const r = await navasanQuota.get(url, { timeout: 12000, validateStatus: () => true }, 'rates-test');
         if (r.status !== 200) {
             return res.status(r.status === 429 ? 429 : 400).json({ error: navasanApiErrorMessage(r.status, r.data) });
         }
@@ -98,7 +98,7 @@ router.post('/test-navasan', async (req, res, next) => {
         const usageUrl = navasanUsageUrl(apiKey);
         if (usageUrl) {
             try {
-                const u = await axios.get(usageUrl, { timeout: 8000, validateStatus: () => true });
+                const u = await navasanQuota.get(usageUrl, { timeout: 8000, validateStatus: () => true }, 'rates-test');
                 if (u.status === 200 && u.data && u.data.monthly_usage != null) {
                     usageNote = ` مصرف ماه جاری: ${u.data.monthly_usage} درخواست.`;
                 }
@@ -147,7 +147,7 @@ router.get('/', async (req, res, _next) => {
     if (!req.canAccess('rates')) return res.status(403).json({ error: 'دسترسی ندارید' });
     try {
         const RATES_KEYS = await getRatesKeys();
-        const { raw: fetchedRaw, hasApiKey, provider } = await fetchRawNavasan();
+        const { raw: fetchedRaw, hasApiKey, provider, fetchedAt, stale } = await fetchRawNavasan('panel');
         const raw = fetchedRaw && Object.keys(fetchedRaw).length ? fetchedRaw : (getLastRatesCache() || {});
         void hasApiKey;
         const adjustments = {};
@@ -187,8 +187,10 @@ router.get('/', async (req, res, _next) => {
         const tickerDisplay = 'toman';
 
         const ts = raw.usd_sell && raw.usd_sell.timestamp ? raw.usd_sell.timestamp : null;
-        const updatedAt = ts ? new Date(ts * 1000).toISOString() : new Date().toISOString();
+        const updatedAt = ts ? new Date(ts * 1000).toISOString() : (fetchedAt || (stale ? null : new Date().toISOString()));
         res.json({
+            stale: !!stale,
+            fetchedAt,
             items,
             allItems,
             visibleKeys: visibleKeys || RATES_KEYS.map(r => r.key),
@@ -207,7 +209,7 @@ router.get('/', async (req, res, _next) => {
     }
 });
 
-// نگاشت کلید ارز به item نوسان برای dailyCurrency
+// نگاشت کلید ارز به item نوسان برای ohlcSearch
 const CURRENCY_TO_NAVASAN_ITEM = {
     usd: 'usd_sell', eur: 'mex_eur_sell', gbp: 'gbp', chf: 'chf_sell', cad: 'cad_sell',
     aud: 'aud_sell', jpy: 'jpy_sell', try: 'try_hav', aed: 'aed_sell', sar: 'sar_sell',
@@ -278,36 +280,6 @@ function pointsFromOhlcRows(rows) {
     return [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 
-/** Fallback: dailyCurrency برای هر روز (کمتر ترجیح داده می‌شود — مصرف API بالا) */
-async function fetchHistoryViaDaily(item, dayEntries, baseUrl) {
-    const BATCH_SIZE = 5;
-    const results = new Array(dayEntries.length).fill(null);
-    for (let batch = 0; batch < dayEntries.length; batch += BATCH_SIZE) {
-        const chunk = dayEntries.slice(batch, batch + BATCH_SIZE);
-        const promises = chunk.map(entry =>
-            axios.get(baseUrl + '&date=' + encodeURIComponent(entry.jalali), { timeout: 8000 })
-                .then(r => {
-                    const data = normalizeNavasanRows(r.data);
-                    if (data.length > 0) {
-                        const last = data[data.length - 1];
-                        let v = last.value;
-                        if (typeof v === 'string') v = parseFloat(v.replace(/[^\d.-]/g, ''));
-                        const num = Number(v);
-                        if (!isNaN(num)) return { date: entry.jalali, timestamp: last.timestamp || Math.floor(entry.date.getTime() / 1000), value: num };
-                    }
-                    return null;
-                })
-                .catch(() => null)
-        );
-        const batchResults = await Promise.all(promises);
-        batchResults.forEach((r, i) => { results[batch + i] = r; });
-        if (batch + BATCH_SIZE < dayEntries.length) {
-            await new Promise(r => setTimeout(r, 120));
-        }
-    }
-    return results.filter(Boolean);
-}
-
 // GET /api/rates/history — داده تاریخی برای چارت (item یا key ارز، days تعداد روز)
 router.get('/history', async (req, res, next) => {
     try {
@@ -353,24 +325,19 @@ router.get('/history', async (req, res, next) => {
         const endJ = dayEntries[dayEntries.length - 1].jalali;
 
         let points = [];
-        let source = 'ohlc';
+        const source = 'ohlc';
 
         try {
             const ohlcUrl = `https://api.navasan.tech/ohlcSearch/?api_key=${encodeURIComponent(apiKey)}&item=${encodeURIComponent(item)}&start=${encodeURIComponent(startJ)}&end=${encodeURIComponent(endJ)}`;
-            const ohlcRes = await axios.get(ohlcUrl, { timeout: 20000 });
+            const ohlcRes = await navasanQuota.get(ohlcUrl, { timeout: 20000 }, 'history');
             const rows = normalizeNavasanRows(ohlcRes.data);
             if (rows.length === 0 && ohlcRes.data && typeof ohlcRes.data === 'object' && ohlcRes.data.message) {
-                logger.warn('Navasan ohlcSearch empty or error', { key, item, message: ohlcRes.data.message });
+                return res.status(503).json({ error: navasanApiErrorMessage(503, {}) });
             }
             points = pointsFromOhlcRows(rows);
         } catch (e) {
-            logger.warn('Navasan ohlcSearch request failed', { key, item, error: e.message || e.code });
-        }
-
-        if (points.length === 0) {
-            source = 'daily';
-            const baseUrl = `https://api.navasan.tech/dailyCurrency/?api_key=${encodeURIComponent(apiKey)}&item=${encodeURIComponent(item)}`;
-            points = await fetchHistoryViaDaily(item, dayEntries, baseUrl);
+            const status = e.response?.status === 429 ? 429 : 503;
+            return res.status(status).json({ error: navasanApiErrorMessage(status, {}) });
         }
 
         let adjustment = null;

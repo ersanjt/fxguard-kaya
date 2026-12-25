@@ -692,7 +692,7 @@ const testNavasanCooldown = new Map();
 const TEST_NAVASAN_COOLDOWN_MS = 30000;
 
 router.post('/test-navasan', authMiddleware, async (req, res, _next) => {
-    const axios = require('axios');
+    const navasanQuota = require('../lib/navasanQuota');
     const {
         normalizeNavasanApiKey,
         navasanLatestUrl,
@@ -727,7 +727,7 @@ router.post('/test-navasan', authMiddleware, async (req, res, _next) => {
             return res.status(400).json({ error: 'کلید API نوسان تنظیم نشده است.' });
         }
         const url = navasanLatestUrl(apiKey);
-        const r = await axios.get(url, { timeout: 12000, validateStatus: () => true });
+        const r = await navasanQuota.get(url, { timeout: 12000, validateStatus: () => true }, 'panelSettings-test');
         if (r.status !== 200) {
             return res.status(r.status === 429 ? 429 : 400).json({
                 error: navasanApiErrorMessage(r.status, r.data),
@@ -741,7 +741,7 @@ router.post('/test-navasan', authMiddleware, async (req, res, _next) => {
         const usageUrl = navasanUsageUrl(apiKey);
         if (usageUrl) {
             try {
-                const u = await axios.get(usageUrl, { timeout: 8000, validateStatus: () => true });
+                const u = await navasanQuota.get(usageUrl, { timeout: 8000, validateStatus: () => true }, 'panelSettings-test');
                 if (u.status === 200 && u.data && u.data.monthly_usage != null) {
                     usageNote = ` مصرف ماه جاری: ${u.data.monthly_usage} درخواست.`;
                 }
