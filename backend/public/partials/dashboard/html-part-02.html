@@ -99,21 +99,16 @@
                 <div id="pageUsers" class="page users-page">
                     <header class="users-page-header">
                         <h2 class="users-page-title" data-i18n="page_users">کاربران</h2>
-                        <p class="users-page-intro text-muted" data-i18n="users_intro">فقط مدیر مجموعه یا کسی که دسترسی «مدیریت کاربران» دارد می‌تواند کاربر جدید بسازد.</p>
-                        <p class="users-page-hint text-muted" data-i18n="users_skills_hint">برای تخصیص هوشمند: «تخصص» هر کارمند را پر کنید (مثلاً امارات، حواله، دلار). مکالمات مرتبط به او وصل می‌شوند.</p>
+                        <output id="userListCount" aria-live="polite"></output>
                     </header>
                     <div class="users-toolbar">
-                        <div class="users-toolbar-primary">
-                            <button type="button" class="btn-primary" id="btnAddUser" onclick="toggleUserForm()" data-i18n="add_user">افزودن کاربر</button>
-                            <button type="button" class="btn-secondary" id="btnCancelUserForm" onclick="toggleUserForm()" style="display:none;" data-i18n="cancel">انصراف</button>
-                        </div>
                         <div class="users-toolbar-filters">
                             <div class="users-search-wrap">
-                                <input type="text" id="userSearchInput" class="users-search-input" placeholder="" data-i18n-ph="user_search_ph" aria-label="جستجوی کاربر">
+                                <input type="search" id="userSearchInput" class="users-search-input" placeholder="" data-i18n-ph="user_search_ph" aria-label="جستجوی کاربر">
                             </div>
-                            <select id="userFilterStatus" class="users-filter-select">
-                                <option value="active" data-i18n="filter_active_only">فقط فعال</option>
+                            <select id="userFilterStatus" aria-label="Account status" class="users-filter-select">
                                 <option value="" data-i18n="filter_all">همه</option>
+                                <option value="active" data-i18n="filter_active_only">فقط فعال</option>
                                 <option value="blocked" data-i18n="filter_blocked_only">فقط مسدود</option>
                             </select>
                             <select id="userFilterRole" class="users-filter-select" style="display:none;">
@@ -125,17 +120,22 @@
                                 <option value="agent" data-i18n="role_agent">کارمند</option>
                             </select>
                         </div>
+                        <div class="users-toolbar-primary">
+                            <button type="button" class="btn-primary" id="btnAddUser" onclick="toggleUserForm()" data-i18n="add_user">افزودن کاربر</button>
+                            <button type="button" class="btn-secondary" id="btnCancelUserForm" onclick="toggleUserForm()" style="display:none;" data-i18n="cancel">انصراف</button>
+                        </div>
                     </div>
                     <div id="userRolePills" class="user-role-pills">
-                        <span class="pill active" data-role="" data-i18n="all_roles">همه نقش‌ها</span>
-                        <span class="pill" data-role="owner" data-i18n="role_owner">مالک</span>
-                        <span class="pill" data-role="admin" data-i18n="role_admin">ادمین</span>
-                        <span class="pill" data-role="manager" data-i18n="role_manager">مدیر</span>
-                        <span class="pill" data-role="supervisor" data-i18n="role_supervisor">ناظر</span>
-                        <span class="pill" data-role="agent" data-i18n="role_agent">کارمند</span>
+                        <button type="button" class="pill active" data-role="" aria-pressed="true" data-i18n="all_roles">همه نقش‌ها</button>
+                        <button type="button" class="pill" data-role="owner" aria-pressed="false" data-i18n="role_owner">مالک</button>
+                        <button type="button" class="pill" data-role="admin" aria-pressed="false" data-i18n="role_admin">ادمین</button>
+                        <button type="button" class="pill" data-role="manager" aria-pressed="false" data-i18n="role_manager">مدیر</button>
+                        <button type="button" class="pill" data-role="supervisor" aria-pressed="false" data-i18n="role_supervisor">ناظر</button>
+                        <button type="button" class="pill" data-role="agent" aria-pressed="false" data-i18n="role_agent">کارمند</button>
                     </div>
                     <div id="userFormBox" class="form-box user-add-form users-add-form" style="display:none;">
                         <h3 class="users-add-form-title" data-i18n="user_add_title">کاربر جدید</h3>
+                        <p class="users-page-hint text-muted" data-i18n="users_skills_hint">برای تخصیص هوشمند: «تخصص» هر کارمند را پر کنید (مثلاً امارات، حواله، دلار). مکالمات مرتبط به او وصل می‌شوند.</p>
                         <div class="user-form-grid">
                             <div><label data-i18n="label_name">نام کامل</label><input id="userName" data-i18n-ph="user_ph_name" placeholder="نام کامل"></div>
                             <div><label data-i18n="profile_username">نام کاربری (اختیاری)</label><input id="userUsernameAdd" type="text" placeholder="username" autocomplete="username"></div>
@@ -153,6 +153,7 @@
                         <button type="button" class="btn-primary" id="btnSubmitNewUser" onclick="addUser()" style="margin-top:16px;" data-i18n="user_submit">ثبت کاربر</button>
                     </div>
                     <div id="userList" class="user-list"></div>
+                    <dialog id="userSummary" aria-labelledby="userSummaryTitle"></dialog>
                 </div>
                 <div id="pageTickets" class="page ticket-page">
                     <div class="ticket-page-header">

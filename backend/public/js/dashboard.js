@@ -5608,12 +5608,6 @@
                 if (target.closest('#btnAddUser') && typeof toggleUserForm === 'function') { e.preventDefault(); e.stopPropagation(); toggleUserForm(); return; }
                 if (target.closest('#btnCancelUserForm') && typeof toggleUserForm === 'function') { e.preventDefault(); e.stopPropagation(); toggleUserForm(); return; }
                 if (target.closest('#btnSubmitNewUser') && typeof addUser === 'function') { e.preventDefault(); e.stopPropagation(); addUser(); return; }
-                const ueBtn = target.closest('#userList .btn-user-list-edit[data-user-id]');
-                if (ueBtn && typeof openUserEdit === 'function') { e.preventDefault(); e.stopPropagation(); openUserEdit(ueBtn.getAttribute('data-user-id')); return; }
-                const usBtn = target.closest('#userList .btn-user-list-staff[data-user-id]');
-                if (usBtn && typeof openStaffDetailModal === 'function') { e.preventDefault(); e.stopPropagation(); openStaffDetailModal(usBtn.getAttribute('data-user-id')); return; }
-                const uCard = target.closest('#userList .user-card[data-user-id].user-card-clickable');
-                if (uCard && !target.closest('.user-card-actions') && typeof openStaffDetailModal === 'function') { e.preventDefault(); e.stopPropagation(); openStaffDetailModal(uCard.getAttribute('data-user-id')); return; }
                 // احراز دو مرحله‌ای — دکمه‌های پروفایل
                 if (target.closest('#totpSetupBtnDynamic') && typeof openTotpSetup === 'function') { e.preventDefault(); e.stopPropagation(); openTotpSetup(); return; }
                 if (target.closest('#totpDisableBtnDynamic') && typeof openTotpDisableModal === 'function') { e.preventDefault(); e.stopPropagation(); openTotpDisableModal(); return; }
@@ -13962,7 +13956,7 @@
             const searchEl = document.getElementById('userSearchInput');
             const roleEl = document.getElementById('userFilterRole');
             const statusEl = document.getElementById('userFilterStatus');
-            if (searchEl) searchEl.oninput = searchEl.onkeyup = function() { filterAndRenderUsers(); };
+            if (searchEl) searchEl.oninput = function() { filterAndRenderUsers(); };
             if (statusEl) statusEl.onchange = function() { filterAndRenderUsers(); };
             if (roleEl) roleEl.onchange = function() {
                 document.querySelectorAll('#userRolePills .pill').forEach(function(x) { x.classList.remove('active'); });
@@ -13993,7 +13987,6 @@
             });
         }
         function userInitial(u) {
-            if (u.avatar && String(u.avatar).trim()) return null;
             return (u.name && u.name[0]) ? u.name[0].toUpperCase() : (u.email && u.email[0] ? u.email[0].toUpperCase() : '?');
         }
         function filterAndRenderUsers() {
@@ -14011,42 +14004,88 @@
                 const username = (u.username || '').toLowerCase();
                 return name.indexOf(q) >= 0 || email.indexOf(q) >= 0 || username.indexOf(q) >= 0;
             });
+            document.querySelectorAll('#userRolePills .pill').forEach(p => p.setAttribute('aria-pressed', String(p.classList.contains('active'))));
             renderUserList(filtered);
         }
         /* ========== Kaya CRM chunk-05 | کاربران، تیکت، دپارتمان | docs/CODEBASE-MAP.md ========== */
+        function hideBrokenDirectoryAvatar(event) {
+            if (event.target.matches('.directory-avatar img')) event.target.hidden = true;
+        }
         function renderUserList(users) {
             const list = document.getElementById('userList');
             if (!list) return;
-            const canManage = (currentUser && currentUser.permissions && currentUser.permissions.manage_users);
-            const canViewActivity = currentUser && ['owner', 'admin', 'manager', 'supervisor'].indexOf(currentUser.role) !== -1;
+            const dialog = document.getElementById('userSummary');
+            const fa = LANG === 'fa';
+            const countFormat = new Intl.NumberFormat(LANG);
+            const count = countFormat.format(users.length);
+            const total = countFormat.format(userListData.length);
+            document.getElementById('userListCount').textContent = fa ? count + ' از ' + total + ' کاربر' : count + ' / ' + total;
             const roleLabels = { owner: t('role_owner'), admin: t('role_admin'), manager: t('role_manager'), supervisor: t('role_supervisor'), agent: t('role_agent') };
-            const statusLabels = { online: t('status_online'), away: t('status_away') || 'دور', busy: t('status_busy') || 'مشغول', offline: t('status_offline') || 'آفلاین' };
-            if (!users || users.length === 0) { list.innerHTML = '<div class="empty" style="grid-column:1/-1;"><span class="empty-icon">👤</span><br>' + t('empty_users') + '</div>'; return; }
-            list.innerHTML = users.map(function(u) {
-                const initial = userInitial(u) || '?';
-                const avatarUrl = (u.avatar && String(u.avatar).trim()) ? ((u.avatar.indexOf('/') === 0 ? (window.location.origin || '') : '') + u.avatar) : '';
-                const onerr = 'this.style.display=' + String.fromCharCode(39) + 'none' + String.fromCharCode(39);
-                const avatarHtml = avatarUrl ? '<span class="avatar-fallback">' + escapeHtml(initial) + '</span><img src="' + escapeHtml(avatarUrl) + '" alt="" onerror="' + onerr + '">' : initial;
-                const deptBranch = [];
-                if (u.department && u.department.name) deptBranch.push(escapeHtml(u.department.name));
-                if (u.branch && u.branch.name) deptBranch.push(escapeHtml(u.branch.name));
-                const statusClass = (u.status && ['online', 'away', 'busy'].indexOf(u.status) !== -1) ? u.status : 'offline';
-                const statusLabel = statusLabels[u.status] || statusLabels.offline;
-                const lastLoginStr = u.lastLoginAt ? timeAgo(u.lastLoginAt) : (LANG === 'fa' ? 'هرگز' : 'Never');
-                const inactiveClass = u.isActive === false ? ' inactive' : '';
-                const blockedBadge = u.isActive === false ? '<span class="badge cancelled">' + t('blocked') + '</span>' : '';
-                const protectedBadge = u.isProtectedAdmin ? '<span class="badge" style="background:#fff3cd;color:#856404;font-size:11px;">' + (LANG === 'fa' ? 'غیر قابل ویرایش' : 'Protected') + '</span>' : '';
-                const roleBadge = '<span class="badge" style="background:var(--accent-soft);color:var(--accent);">' + escapeHtml(roleLabels[u.role] || u.role) + '</span>';
-                const statusBadge = '<span class="status-dot ' + statusClass + '" title="' + escapeHtml(statusLabel) + '"></span>';
-                const btns = [];
-                if (canViewActivity) btns.push('<button type="button" class="btn-secondary btn-sm btn-user-list-staff" data-user-id="' + escapeHtml(u.id) + '">' + t('view_activity') + '</button>');
-                if (canManage) btns.push('<button type="button" class="btn-secondary btn-sm btn-user-list-edit" data-user-id="' + escapeHtml(u.id) + '">' + (u.isProtectedAdmin ? (LANG === 'fa' ? 'مشاهده' : 'View') : t('edit_access')) + '</button>');
-                const btn = btns.join(' ');
-                const cardClickClass = canViewActivity ? ' user-card-clickable' : '';
-                const cardDataId = ' data-user-id="' + escapeHtml(u.id) + '"';
-                const positionLine = u.position ? '<div class="user-card-meta" style="color:var(--accent);font-weight:500;">' + escapeHtml(u.position) + '</div>' : '';
-                return '<div class="user-card' + inactiveClass + cardClickClass + '"' + cardDataId + '><div class="user-card-header"><div class="user-card-avatar">' + avatarHtml + '</div><div class="user-card-name">' + statusBadge + ' ' + escapeHtml(u.name) + ' ' + blockedBadge + ' ' + protectedBadge + '</div></div><div class="user-card-body">' + positionLine + '<div class="user-card-email">' + escapeHtml(u.email || '') + '</div><div class="user-card-meta">' + (deptBranch.length ? deptBranch.join(' · ') : '') + '</div><div class="user-card-meta">' + (LANG === 'fa' ? 'آخرین ورود: ' : 'Last login: ') + lastLoginStr + '</div><div class="user-card-badges">' + roleBadge + '</div></div><div class="user-card-actions">' + btn + '</div></div>';
-            }).join('');
+            const statusLabels = { online: t('status_online'), away: t('status_away'), busy: t('status_busy'), offline: t('status_offline') };
+
+            function summary(u) {
+                const name = escapeHtml(u.name || u.username || u.email || '—');
+                const avatar = u.avatar ? '<img src="' + escapeHtml(u.avatar) + '" alt="" loading="lazy">' : '';
+                const portrait = '<span class="directory-avatar"><span>' + escapeHtml(userInitial(u)) + '</span>' + avatar + '</span>';
+                const status = ['online', 'away', 'busy'].includes(u.status) ? u.status : 'offline';
+                const accountStatus = u.isActive === false ? t('blocked') : statusLabels[status];
+                const role = escapeHtml(roleLabels[u.role] || u.role || '—');
+                const dot = '<span class="status-dot ' + (u.isActive === false ? 'directory-blocked' : status) + '" title="' + escapeHtml(accountStatus) + '" aria-label="' + escapeHtml(accountStatus) + '" role="img"></span>';
+                return { name, portrait, role, dot, accountStatus };
+            }
+
+            list.addEventListener('error', hideBrokenDirectoryAvatar, true);
+            dialog.addEventListener('error', hideBrokenDirectoryAvatar, true);
+            list.innerHTML = users.map(u => {
+                const { name, portrait, role, dot } = summary(u);
+                const subtitle = u.position || u.department?.name || u.email || u.username || '';
+                return '<button type="button" class="directory-person" aria-haspopup="dialog" data-summary-id="' + escapeHtml(u.id) + '">' +
+                    portrait + '<span class="directory-identity"><strong><bdi>' + name + '</bdi></strong>' +
+                    '<small><bdi>' + escapeHtml(subtitle) + '</bdi></small></span>' +
+                    '<span class="directory-meta">' + dot + '<span>' + role + '</span></span></button>';
+            }).join('') || '<div class="empty">' + escapeHtml(t('empty_users')) + '</div>';
+
+            list.onclick = event => {
+                const trigger = event.target.closest('[data-summary-id]');
+                if (!trigger) return;
+                const user = users.find(u => String(u.id) === trigger.dataset.summaryId);
+                if (!user) return;
+                const { name, portrait, role, accountStatus } = summary(user);
+                const fields = [
+                    [t('label_email'), user.email],
+                    [t('profile_username'), user.username],
+                    [t('label_position'), user.position],
+                    [t('label_dept'), user.department?.name],
+                    [t('label_branch'), user.branch?.name],
+                    [fa ? 'وضعیت' : 'Status', accountStatus],
+                    [fa ? 'آخرین ورود' : 'Last login', user.lastLoginAt ? timeAgo(user.lastLoginAt) : (fa ? 'هرگز' : 'Never')]
+                ];
+                const canManage = currentUser?.permissions?.manage_users;
+                const canViewActivity = ['owner', 'admin', 'manager', 'supervisor'].includes(currentUser?.role);
+                const editLabel = user.isProtectedAdmin ? (fa ? 'مشاهده دسترسی' : 'View access') : t('edit_access');
+                dialog.innerHTML = '<header>' + portrait + '<div><h3 id="userSummaryTitle"><bdi>' + name + '</bdi></h3><span>' + role + '</span></div>' +
+                    '<form method="dialog"><button class="directory-close" autofocus aria-label="' + (fa ? 'بستن' : 'Close') + '">×</button></form></header>' +
+                    '<dl>' + fields.map(([label, value]) => '<div><dt>' + escapeHtml(label) + '</dt><dd><bdi>' + escapeHtml(value || '—') + '</bdi></dd></div>').join('') + '</dl>' +
+                    ((canManage || canViewActivity) ? '<footer>' +
+                    (canViewActivity ? '<button type="button" class="btn-secondary" data-summary-action="activity">' + escapeHtml(t('view_activity')) + '</button>' : '') +
+                    (canManage ? '<button type="button" class="btn-primary" data-summary-action="access">' + escapeHtml(editLabel) + '</button>' : '') + '</footer>' : '');
+                dialog.onclick = event => {
+                    if (event.target === dialog) {
+                        dialog.close();
+                        return;
+                    }
+                    const action = event.target.closest('[data-summary-action]')?.dataset.summaryAction;
+                    if (action === 'activity' && canViewActivity) {
+                        dialog.close();
+                        openStaffDetailModal(user.id);
+                    }
+                    if (action === 'access' && canManage) {
+                        dialog.close();
+                        openUserEdit(user.id);
+                    }
+                };
+                dialog.showModal();
+            };
         }
         function toggleUserForm() {
             const box = document.getElementById('userFormBox');
@@ -14079,7 +14118,6 @@
             if (!res.ok) { list.innerHTML = '<div class="empty">' + t('err_generic') + ': ' + escapeHtml(res.data && res.data.error ? res.data.error : '') + '</div>'; return; }
             const data = res.data || {};
             userListData = data.data || [];
-            if (userListData.length === 0) { list.innerHTML = '<div class="empty"><span class="empty-icon">👤</span><br>' + t('empty_users') + '</div>'; return; }
             filterAndRenderUsers();
         }
         let currentEditUserId = null;

@@ -9951,3 +9951,65 @@ body.self-serve-cloud-only .whatsapp-actions a[href='https://web.whatsapp.com'] 
     #customerModalTagSelect { flex-basis: 100%; }
     #customerModal .cm-three .customer-modal-field:last-child:nth-child(odd) { grid-column: 1 / -1; }
 }
+
+/* Compact users directory */
+#pageUsers .users-page-header { display:flex; align-items:baseline; gap:12px; margin-bottom:10px; }
+#pageUsers .users-page-title { margin:0; font-size:1.2rem; }
+#userListCount { color:var(--text-secondary); font-size:.78rem; font-variant-numeric:tabular-nums; }
+#pageUsers .users-toolbar { display:flex; flex-flow:row wrap; gap:8px; margin:0 0 10px; padding:0; border:0; background:none; }
+#pageUsers .users-toolbar-filters { gap:8px; flex:1 1 240px; }
+#pageUsers .users-search-wrap { flex:1 1 130px; max-width:none; }
+#pageUsers :is(.users-search-input,.users-filter-select,.users-toolbar-primary button) { min-height:36px; padding-block:6px; margin:0; }
+#pageUsers .user-role-pills { gap:5px; margin-bottom:12px; }
+#pageUsers .user-role-pills button { font:inherit; font-size:.78rem; color:var(--text-secondary); padding:4px 10px; }
+#pageUsers .user-role-pills .active { color:var(--text-primary); border-color:var(--accent); background:var(--accent-soft); }
+#pageUsers #userList { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%, 215px),1fr)); gap:7px; }
+#userList > .empty { grid-column:1/-1; }
+.directory-person {
+    display:flex; align-items:center; min-width:0; width:100%; min-height:52px; gap:8px; padding:6px 9px;
+    border:1px solid var(--border); border-radius:11px; background:var(--bg-card);
+    font:inherit; text-align:start; color:var(--text-primary); cursor:pointer;
+}
+.directory-person:hover { background:var(--bg-hover); border-color:var(--accent); }
+#pageUsers :is(.directory-person,.user-role-pills button,.directory-close):focus-visible {
+    outline:2px solid var(--accent); outline-offset:2px;
+}
+.directory-avatar {
+    position:relative; flex:none; display:grid; place-items:center; overflow:hidden; width:32px; height:32px;
+    border-radius:9px; background:var(--accent-soft); color:var(--text-primary); font-weight:700; font-size:.8rem;
+}
+.directory-avatar img { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+.directory-identity { flex:1; min-width:0; }
+.directory-identity :is(strong,small) { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.directory-identity strong { font-size:.85rem; line-height:1.45; }
+.directory-identity small { color:var(--text-secondary); font-size:.7rem; line-height:1.45; }
+.directory-meta { flex:none; display:grid; justify-items:center; gap:4px; color:var(--text-secondary); font-size:.66rem; }
+.directory-meta .status-dot { margin:0; width:7px; height:7px; }
+.directory-meta .directory-blocked { background:#ef646b; }
+#userSummary {
+    width:min(440px,calc(100% - 24px)); max-height:calc(100dvh - 24px); overflow:auto; margin:auto; padding:0;
+    border:1px solid var(--border); border-radius:18px; background:var(--bg-card); color:var(--text-primary);
+    box-shadow:0 24px 90px rgb(0 0 0 / 40%);
+}
+#userSummary::backdrop { background:rgb(3 9 22 / 66%); backdrop-filter:blur(4px); }
+#userSummary header { display:flex; align-items:center; gap:12px; padding:18px; background:var(--accent-soft); }
+#userSummary header .directory-avatar { width:44px; height:44px; }
+#userSummary header > div { min-width:0; flex:1; overflow-wrap:anywhere; }
+#userSummary header h3 { margin:0; font-size:1rem; }
+#userSummary header span { font-size:.8rem; }
+.directory-close {
+    width:32px; height:32px; border:1px solid var(--border); border-radius:8px; background:var(--bg-card);
+    color:var(--text-primary); font-size:20px; cursor:pointer;
+}
+#userSummary dl { margin:0; padding:12px 18px; }
+#userSummary dl > div { display:grid; grid-template-columns:115px minmax(0,1fr); gap:10px; padding:8px 0; font-size:.85rem; }
+#userSummary dl > div + div { border-top:1px solid var(--border); }
+#userSummary dt { color:var(--text-secondary); }
+#userSummary dd { margin:0; overflow-wrap:anywhere; }
+#userSummary footer { display:flex; gap:8px; flex-wrap:wrap; padding:12px 18px; border-top:1px solid var(--border); }
+@media (max-width:600px) {
+    #pageUsers #userList { grid-template-columns:repeat(auto-fill,minmax(min(100%,145px),1fr)); }
+    .directory-person { padding-inline:6px; gap:5px; }
+    .directory-avatar { width:27px; height:27px; }
+    .directory-identity strong { font-size:.76rem; }
+}
