@@ -24,3 +24,7 @@ fac62496006382edd4686c49e601cbcbf68842b4:backend/env-production-paste.txt:generi
 # Matching active account rotated; old password and sessions rejected, replacement
 # login verified. No account identities or credential values belong in this file.
 0317e6433ad36b962563fdc52a495ebae00ceca4:backend/seed-admin.js:generic-api-key:9
+
+# Owner confirmed on 2026-12-25 that this historical Navasan key is inactive.
+# Removed from the example in 3b2b669. Only the original occurrence is retired.
+e8e43ab90593c96daae9ac176d9ccf6498100297:.env.example:generic-api-key:52
