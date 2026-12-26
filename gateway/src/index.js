@@ -1611,7 +1611,9 @@ function attachClientEvents(c) {
             (isGroup
                 ? serializedJid(msg.from) || serializedJid(msg.to)
                 : serializedJid(msg.id && msg.id.remote) || peerJid);
-        let chatName = chat?.name || chat?.subject || chat?.formattedTitle || null;
+        let chatName = isGroup
+            ? groupTitle(chat)
+            : chat?.name || chat?.subject || chat?.formattedTitle || null;
         const cachedChat =
             lookupCachedChat(chatId) ||
             lookupCachedChat(peerJid) ||
@@ -1619,7 +1621,7 @@ function attachClientEvents(c) {
             lookupCachedChat(contactNumber);
         if (cachedChat) {
             if (!chatId) chatId = serializedJid(cachedChat.id) || chatId;
-            if (!chatName) chatName = cachedChat.name || null;
+            if (!isGroup && !chatName) chatName = cachedChat.name || null;
         }
 
         const messageData = {
@@ -1752,10 +1754,7 @@ function attachClientEvents(c) {
             const joinId =
                 notification?.id?.id || (notification?.id && notification.id._serialized) || null;
             if (joinId && (await isDuplicateIncomingGatewayMessage(joinId))) return;
-            const groupName =
-                (chat && (chat.name || chat.subject || chat.formattedTitle)) ||
-                notification?.body ||
-                null;
+            const groupName = groupTitle(chat);
             const messageData = {
                 id: joinId || `group_join_${String(groupId)}_${Date.now()}`,
                 from: String(groupId),
@@ -2631,6 +2630,7 @@ function persistSeenChatsSoon() {
         persistSeenTimer = null;
         const payload = JSON.stringify({
             at: lastChatsCache.at || Date.now(),
+            groupTitlesFromChat: true,
             chats: (lastChatsCache.chats || []).slice(0, 2000).map((c) => ({
                 ...c,
                 profilePicUrl:
@@ -2650,9 +2650,13 @@ async function loadPersistedSeenChats() {
         if (Array.isArray(data.chats) && data.chats.length) {
             lastChatsCache = {
                 at: Number(data.at) || Date.now(),
-                chats: data.chats,
+                chats: data.chats.map((row) =>
+                    !data.groupTitlesFromChat && (row?.isGroup || /@g\.us$/i.test(row?.id))
+                        ? { ...row, name: null }
+                        : row
+                ),
             };
-            const groupsOnly = data.chats
+            const groupsOnly = lastChatsCache.chats
                 .filter((c) => c && c.isGroup)
                 .map((c) => ({ id: c.id, name: c.name }));
             if (groupsOnly.length) lastGroupsCache = { at: lastChatsCache.at, groups: groupsOnly };
@@ -2670,6 +2674,12 @@ function rememberChatRows(rows) {
     if (groupsOnly.length) lastGroupsCache = { at: Date.now(), groups: groupsOnly };
     persistSeenChatsSoon();
     return merged;
+}
+
+function groupTitle(chat) {
+    return (
+        chat?.groupMetadata?.subject || chat?.subject || chat?.name || chat?.formattedTitle || null
+    );
 }
 
 function rememberSeenChat(id, name, isGroup, preview, ts, profilePicUrl, phone, lid) {
@@ -2755,7 +2765,9 @@ async function hookChatCollectionObserver() {
                         } catch (_) {}
                         window.__kayaRememberChat(
                             String(id),
-                            c.name || c.formattedTitle || c.subject || null,
+                            c.isGroup || String(id).endsWith('@g.us')
+                                ? c.groupMetadata?.subject || c.subject || c.formattedTitle || null
+                                : c.name || c.formattedTitle || c.subject || null,
                             !!(c.isGroup || String(id).endsWith('@g.us')),
                             null,
                             c.t || null,
@@ -2838,7 +2850,7 @@ async function ingestStoreInboundMessage(raw, via) {
         },
         chat: {
             id: chatId || from,
-            name: raw.chatName || raw.notifyName || null,
+            name: raw.chatName || (!isGroup && raw.notifyName) || null,
             isGroup,
         },
         author: raw.author || null,
@@ -3343,7 +3355,13 @@ async function pollUnreadIncomingMessages() {
                         if (!packed || !packed.id || seen[packed.id]) continue;
                         if (packed.timestamp && packed.timestamp < now - 600) continue;
                         seen[packed.id] = true;
-                        packed.chatName = chat.name || chat.formattedTitle || chat.subject || '';
+                        packed.chatName =
+                            chat.isGroup || String(packed.chatId || packed.from).endsWith('@g.us')
+                                ? chat.groupMetadata?.subject ||
+                                  chat.subject ||
+                                  chat.formattedTitle ||
+                                  ''
+                                : chat.name || chat.formattedTitle || chat.subject || '';
                         out.push(packed);
                     }
                 }
@@ -3582,7 +3600,7 @@ async function extractWhatsAppChatsInBrowser() {
         const seen = Object.create(null);
         const out = [];
 
-        function pushChat(ser, name, isGroup, preview, ts, profilePicUrl, phone, lid) {
+        function pushChat(ser, name, isGroup, preview, ts, profilePicUrl, phone, lid, subject) {
             if (!ser) return;
             const s = String(ser);
             if (!s.includes('@')) return;
@@ -3594,7 +3612,7 @@ async function extractWhatsAppChatsInBrowser() {
             let lidDigits = lid ? String(lid).replace(/\D/g, '') : '';
             if (!lidDigits && s.indexOf('@lid') !== -1) lidDigits = idDigits;
             if (seen[s]) {
-                if (name && !seen[s].name) seen[s].name = String(name);
+                if (subject || (name && !seen[s].name)) seen[s].name = String(subject || name);
                 if (isGroup) seen[s].isGroup = true;
                 if (preview && !seen[s].lastPreview)
                     seen[s].lastPreview = String(preview).slice(0, 120);
@@ -3625,15 +3643,16 @@ async function extractWhatsAppChatsInBrowser() {
                 const ser = jidOf(c);
                 if (!ser) continue;
                 const isGroup = !!(forceGroup || (c && c.isGroup) || String(ser).endsWith('@g.us'));
-                const name =
-                    (c &&
-                        (c.name ||
-                            c.subject ||
-                            c.formattedTitle ||
-                            c.verifiedName ||
-                            (c.contact && (c.contact.name || c.contact.pushname)) ||
-                            (c.groupMetadata && c.groupMetadata.subject))) ||
-                    null;
+                const subject = isGroup ? c?.groupMetadata?.subject || c?.subject : null;
+                const name = isGroup
+                    ? subject || c?.formattedTitle || null
+                    : c?.name ||
+                      c?.subject ||
+                      c?.formattedTitle ||
+                      c?.verifiedName ||
+                      c?.contact?.name ||
+                      c?.contact?.pushname ||
+                      null;
                 let preview = null;
                 let ts = null;
                 try {
@@ -3678,7 +3697,7 @@ async function extractWhatsAppChatsInBrowser() {
                         }
                     } catch (_) {}
                 }
-                pushChat(ser, name, isGroup, preview, ts, pic, phoneDigits, lidDigits);
+                pushChat(ser, name, isGroup, preview, ts, pic, phoneDigits, lidDigits, subject);
             }
         }
 
@@ -3905,7 +3924,7 @@ async function listWhatsAppGroups() {
             .filter((c) => c && c.isGroup)
             .map((c) => ({
                 id: (c.id && (c.id._serialized || c.id)) || null,
-                name: c.name || c.subject || c.formattedTitle || null,
+                name: groupTitle(c),
             }))
             .filter((g) => g.id);
         lastGroupsCache = { at: Date.now(), groups };
@@ -4032,7 +4051,10 @@ async function listWhatsAppAllChats() {
                 if (!id) return null;
                 return {
                     id: String(id),
-                    name: c.name || c.subject || c.formattedTitle || null,
+                    name:
+                        c.isGroup || /@g\.us$/i.test(String(id))
+                            ? groupTitle(c)
+                            : c.name || c.subject || c.formattedTitle || null,
                     isGroup: !!c.isGroup || /@g\.us$/i.test(String(id)),
                     lastPreview: c.lastMessage
                         ? String(c.lastMessage.body || c.lastMessage.caption || '').slice(0, 120)
@@ -4374,7 +4396,10 @@ async function resolveChatsOnCurrentSession(ids) {
                     requested: raw,
                     phone: phone || null,
                     lid: lid || null,
-                    name: chat.name || chat.subject || chat.formattedTitle || null,
+                    name:
+                        chat.isGroup || /@g\.us$/i.test(ser)
+                            ? groupTitle(chat)
+                            : chat.name || chat.subject || chat.formattedTitle || null,
                     isGroup: !!chat.isGroup || /@g\.us$/i.test(ser),
                     lastPreview: chat.lastMessage
                         ? String(chat.lastMessage.body || chat.lastMessage.caption || '').slice(
