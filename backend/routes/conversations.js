@@ -464,7 +464,9 @@ router.post('/sync-groups', async (req, res, next) => {
                     looksLikeTechnicalWhatsAppLabel(s);
                 const custUpdates = {};
                 if (chatName && !looksLikeJidName(chatName)) {
-                    const nextName = preferCustomerName(customer.name, chatName);
+                    const nextName = isGroup
+                        ? chatName
+                        : preferCustomerName(customer.name, chatName);
                     if (nextName && nextName !== customer.name) custUpdates.name = nextName;
                 }
                 if (customer.isRestrictedFromStaff) custUpdates.isRestrictedFromStaff = false;
