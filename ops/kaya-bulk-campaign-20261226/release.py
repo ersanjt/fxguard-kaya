@@ -189,7 +189,15 @@ def publish():
         assert info(GW)==gw and info(REDIS)==redis,'transport was restarted'
         final_gateway=gateway()
         assert http_json('http://127.0.0.1:3202/crm-build.json')['id']==p['newBuild'],'local manifest mismatch'
-        assert http_json('https://kaya.fxguard.io/crm-build.json?bulkRelease='+p['newBuild'])['id']==p['newBuild'],'public manifest mismatch'
+        public_verified=False
+        for _ in range(5):
+            try:
+                url='https://kaya.fxguard.io/crm-build.json?bulkRelease='+p['newBuild']+'&check='+str(int(time.time()))
+                public_verified=json.loads(run(['curl','-fsS','--max-time','8',url]))['id']==p['newBuild']
+                if public_verified: break
+            except (OSError,ValueError,KeyError,subprocess.SubprocessError): pass
+            time.sleep(2)
+        assert public_verified,'public manifest mismatch'
         result={'published':True,'commit':COMMIT,'build':p['newBuild'],'backendHealthy':True,'databaseBackup':True,'gateway':final_gateway,'gatewayRestarted':False,'redisRestarted':False,'configurationPreserved':True,'files':len(installed),'mockTests':'passed'}
         write_json('published.json',result); print('PUBLISHED',json.dumps(result),flush=True)
     except BaseException:
