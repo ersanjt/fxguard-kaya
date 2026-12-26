@@ -4,6 +4,7 @@
  */
 const express = require('express');
 const router = express.Router();
+router.use('/campaign', require('./bulkCampaign'));
 const { Customer, Conversation, Message } = require('../models');
 const { sendWhatsAppMessage, getWhatsappConnectionConfig } = require('../lib/gatewayClient');
 const { isCloudApiConfigured } = require('../lib/whatsappConnectionLoader');

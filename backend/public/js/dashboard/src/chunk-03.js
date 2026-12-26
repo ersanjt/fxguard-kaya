@@ -4228,16 +4228,51 @@
                 cb.checked = !!selected[bulkId(cb.getAttribute('data-customer-id'))];
             });
         }
+        var bulkCampaign = { config: null, audience: 'customers', staffIds: [], review: null, pending: false, epoch: 0, job: null };
+        function bulkEl(id) { return document.getElementById(id); }
+        function bulkText(id, value) { var el = bulkEl(id); if (el) el.textContent = value; }
+        function bulkSetHidden(id, hidden) { var el = bulkEl(id); if (el) el.hidden = hidden; }
+        function bulkAudienceIds() {
+            return bulkCampaign.audience === 'staff' ? bulkCampaign.staffIds.slice() : (window._bulkSelectedIds || []).slice();
+        }
+        function bulkMode() { return bulkEl('bulkUseCloudTemplate') && bulkEl('bulkUseCloudTemplate').checked ? 'cloud' : 'gateway'; }
+        function bulkError(message) {
+            bulkText('bulkCampaignError', message || '');
+            bulkSetHidden('bulkCampaignError', !message);
+        }
+        function bulkInvalidateReview() {
+            bulkCampaign.review = null;
+            bulkCampaign.epoch++;
+            bulkSetHidden('bulkReviewEmpty', false);
+            bulkSetHidden('bulkReviewContent', true);
+            bulkText('bulkReviewEligible', '—');
+            bulkText('bulkReviewSkipped', '—');
+            bulkText('bulkReviewTime', '—');
+            bulkError('');
+            setBulkSubmitState();
+        }
         function setBulkSubmitState() {
-            var submitBtn = document.getElementById('bulkSendSubmitBtn');
-            if (!submitBtn) return;
-            var n = (window._bulkSelectedIds || []).length;
-            var busy = !!window._bulkSendInFlight;
-            submitBtn.disabled = busy || n === 0;
-            submitBtn.textContent = busy
-                ? bulkFmt('bulk_sending', LANG === 'fa' ? 'در حال ارسال...' : 'Sending...')
-                : (typeof t === 'function' ? t('bulk_send_submit') : (LANG === 'fa' ? 'شروع ارسال' : 'Start sending'));
-            submitBtn.title = n === 0 ? bulkFmt('bulk_err_select', LANG === 'fa' ? 'حداقل یک مشتری انتخاب کنید' : 'Select at least one customer') : '';
+            var submit = bulkEl('bulkSendSubmitBtn'), reviewBtn = bulkEl('bulkReviewBtn');
+            if (!submit || !reviewBtn) return;
+            var ids = bulkAudienceIds(), cfg = bulkCampaign.config, mode = bulkMode();
+            var running = !!window._bulkSendInFlight, busy = running || bulkCampaign.pending;
+            var cap = mode === 'gateway' && cfg ? Math.min(cfg.maxRecipients, cfg.gatewayMax) : getBulkMaxRecipients();
+            var channelReady = cfg && cfg.enabled && (mode === 'cloud' ? cfg.cloudReady : cfg.gatewayReady);
+            var consent = mode !== 'gateway' || (bulkEl('bulkGatewayConsent') && bulkEl('bulkGatewayConsent').checked);
+            var ready = !!(channelReady && consent && ids.length > 0 && ids.length <= cap);
+            submit.disabled = busy || !bulkCampaign.review;
+            submit.textContent = running ? bulkFmt('bulk_sending', 'Sending…') : bulkFmt('bulk_send_submit', 'Start sending');
+            reviewBtn.disabled = busy || !ready;
+            bulkText('bulkReviewSelected', String(ids.length));
+            bulkText('bulkSelectedCount', ids.length + ' / ' + cap);
+            bulkText('bulkReviewSender', cfg ? (mode === 'gateway' ? cfg.gatewayNumber || '—' : 'Meta Cloud API') : '—');
+            bulkEl('modalBulkSend').querySelectorAll('.bulk-compose input, .bulk-compose select, .bulk-compose textarea, .bulk-compose button').forEach(function(el) {
+                if (busy) el.disabled = true;
+                else if (el.id === 'bulkUseCloudTemplate') el.disabled = !cfg || !cfg.cloudReady;
+                else if (el.id === 'bulkUseGateway') el.disabled = !cfg || !cfg.gatewayReady;
+                else if (el.dataset.bulkStaffId) el.disabled = el.dataset.noPhone === '1';
+                else el.disabled = false;
+            });
         }
         function toggleBulkSelect(el) {
             const id = bulkId(el && el.getAttribute('data-customer-id'));
@@ -4258,7 +4293,7 @@
         function updateBulkSelectedCount() {
             const n = (window._bulkSelectedIds || []).length;
             const el = document.getElementById('bulkSelectedCount');
-            if (el) el.textContent = bulkFmt('bulk_selected_count', '{n}', { n: n });
+            if (el && bulkCampaign.audience === 'customers') el.textContent = bulkFmt('bulk_selected_count', '{n}', { n: n });
             const bar = document.getElementById('customerBulkBar');
             const barCount = document.getElementById('customerBulkBarCount');
             if (bar) bar.style.display = n > 0 ? 'flex' : 'none';
@@ -4318,164 +4353,226 @@
             toast((res.data && res.data.message) || (LANG === 'fa' ? 'مشتری‌ها از دسترس خارج شدند؛ پیام‌ها حفظ شدند' : 'Customers removed; messages preserved'));
         }
         function syncBulkSendMode() {
-            var useTpl = document.getElementById('bulkUseCloudTemplate');
-            var templateOn = !!(useTpl && useTpl.checked);
-            var tplFields = document.getElementById('bulkTemplateFields');
-            var textFields = document.getElementById('bulkFreeTextFields');
-            if (tplFields) tplFields.hidden = !templateOn;
-            if (textFields) textFields.hidden = templateOn;
+            var cloud = bulkMode() === 'cloud';
+            bulkSetHidden('bulkTemplateFields', !cloud);
+            bulkSetHidden('bulkFreeTextFields', cloud);
+            bulkSetHidden('bulkGatewayWarning', cloud);
+            var delay = bulkEl('bulkDelaySec');
+            if (delay) {
+                delay.min = cloud ? 2 : 30;
+                if (Number(delay.value) < Number(delay.min)) delay.value = delay.min;
+            }
+            bulkInvalidateReview();
         }
         function resetBulkJobProgress() {
-            var wrap = document.getElementById('bulkJobProgress');
-            var fill = document.getElementById('bulkJobProgressFill');
-            var text = document.getElementById('bulkJobProgressText');
-            if (wrap) wrap.hidden = true;
-            if (fill) fill.style.width = '0%';
-            if (text) text.textContent = '';
+            bulkSetHidden('bulkJobProgress', true);
+            if (bulkEl('bulkJobProgressFill')) bulkEl('bulkJobProgressFill').style.width = '0%';
+            bulkText('bulkJobProgressText', '');
+            bulkSetHidden('bulkStopJob', true);
         }
         function renderBulkJobProgress(job) {
             if (!job) return;
-            var wrap = document.getElementById('bulkJobProgress');
-            var fill = document.getElementById('bulkJobProgressFill');
-            var text = document.getElementById('bulkJobProgressText');
-            if (wrap) wrap.hidden = false;
-            var total = job.total || 0;
-            var done = (job.sent || 0) + (job.failed || 0);
-            var pct = total ? Math.round((done / total) * 100) : 0;
-            if (fill) fill.style.width = pct + '%';
+            bulkCampaign.job = job;
+            bulkSetHidden('bulkJobProgress', false);
+            var total = job.total || 0, done = (job.sent || 0) + (job.failed || 0);
+            if (bulkEl('bulkJobProgressFill')) bulkEl('bulkJobProgressFill').style.width = (total ? Math.round(done / total * 100) : 0) + '%';
             var line = bulkFmt('bulk_job_progress', '{sent}/{total} · {failed}', { sent: job.sent || 0, total: total, failed: job.failed || 0 });
-            var skippedN = job.skipped && job.skipped.total ? job.skipped.total : 0;
-            if (skippedN) line += ' · ' + bulkFmt('bulk_job_skipped', '{n}', { n: skippedN });
-            if (text) text.textContent = line;
+            if (job.status === 'stopped') line += ' · ' + bulkFmt('bulk_stopped_count', '{n}', { n: job.stopped || 0 });
+            if (job.status === 'stopping') line += ' · ' + bulkFmt('bulk_stopping', 'Stopping…');
+            if (job.failureReason) line += ' · ' + job.failureReason;
+            bulkText('bulkJobProgressText', line);
+            bulkSetHidden('bulkStopJob', !['running', 'stopping'].includes(job.status));
+            bulkEl('bulkStopJob').disabled = job.status !== 'running';
         }
         function stopBulkJobPoll() {
-            if (window._bulkJobPollTimer) {
-                clearInterval(window._bulkJobPollTimer);
-                window._bulkJobPollTimer = null;
-            }
-        }
-        function finishBulkJob(job) {
-            stopBulkJobPoll();
-            window._bulkSendInFlight = false;
-            window._bulkActiveJobId = null;
-            setBulkSubmitState();
-            if (!job) return;
-            renderBulkJobProgress(job);
-            var msg = bulkFmt('bulk_job_done', '', { sent: job.sent || 0, failed: job.failed || 0 });
-            var skippedN = job.skipped && job.skipped.total ? job.skipped.total : 0;
-            if (skippedN) msg += ' ' + bulkFmt('bulk_job_skipped', '', { n: skippedN });
-            toast(msg, job.status === 'error' || (job.failed || 0) > 0);
-            if (typeof loadCustomers === 'function') loadCustomers();
+            if (window._bulkJobPollTimer) clearTimeout(window._bulkJobPollTimer);
+            window._bulkJobPollTimer = null;
         }
         function startBulkJobPoll(jobId) {
             stopBulkJobPoll();
             window._bulkActiveJobId = jobId;
             async function tick() {
-                var res = await apiFetch('/api/bulk/status/' + encodeURIComponent(jobId));
-                if (!res.ok || !res.data) return;
-                renderBulkJobProgress(res.data);
-                if (res.data.status === 'done' || res.data.status === 'error') finishBulkJob(res.data);
+                if (window._bulkActiveJobId !== jobId) return;
+                try {
+                    var res = await apiFetch('/api/bulk/campaign/status/' + encodeURIComponent(jobId));
+                    if (res.ok && res.data) {
+                        bulkError('');
+                        renderBulkJobProgress(res.data);
+                        if (['done', 'stopped'].includes(res.data.status)) {
+                            window._bulkActiveJobId = null;
+                            window._bulkSendInFlight = false;
+                            bulkCampaign.review = null;
+                            setBulkSubmitState();
+                            if (res.data.audience === 'customers' && typeof loadCustomers === 'function') loadCustomers();
+                            return;
+                        }
+                    } else {
+                        bulkError(bulkFmt('bulk_status_unavailable', 'Status unavailable'));
+                        if (res.needLogin || res.status === 404) return;
+                    }
+                } catch (_) { bulkError(bulkFmt('bulk_status_unavailable', 'Status unavailable')); }
+                if (window._bulkActiveJobId === jobId) window._bulkJobPollTimer = setTimeout(tick, 2500);
             }
             tick();
-            window._bulkJobPollTimer = setInterval(tick, 1500);
+        }
+        function bulkRenderStaff() {
+            var list = bulkEl('bulkStaffList'), cfg = bulkCampaign.config;
+            if (!list) return;
+            list.replaceChildren();
+            var q = String(bulkEl('bulkStaffSearch').value || '').trim().toLowerCase();
+            (cfg && cfg.staff || []).filter(function(row) { return !q || String(row.name || '').toLowerCase().includes(q); }).forEach(function(row) {
+                var label = document.createElement('label');
+                label.className = 'bulk-staff-row';
+                var cb = document.createElement('input');
+                cb.type = 'checkbox';
+                cb.dataset.bulkStaffId = row.id;
+                cb.dataset.noPhone = row.phone ? '0' : '1';
+                cb.disabled = !row.phone;
+                cb.checked = bulkCampaign.staffIds.includes(row.id);
+                var name = document.createElement('span'); name.textContent = row.name;
+                var phone = document.createElement('small'); phone.textContent = row.phone || bulkFmt('bulk_no_phone', 'No phone');
+                label.append(cb, name, phone); list.append(label);
+            });
+            setBulkSubmitState();
+        }
+        function bulkSetAudience() {
+            bulkCampaign.audience = bulkEl('bulkAudience').value === 'staff' ? 'staff' : 'customers';
+            bulkSetHidden('bulkStaffAudience', bulkCampaign.audience !== 'staff');
+            bulkSetHidden('bulkCustomerAudience', bulkCampaign.audience !== 'customers');
+            bulkRenderStaff();
+            bulkInvalidateReview();
         }
         function bindBulkSendModalChrome() {
-            var overlay = document.getElementById('modalBulkSend');
+            var overlay = bulkEl('modalBulkSend');
             if (!overlay || overlay._bulkChromeBound) return;
             overlay._bulkChromeBound = true;
-            overlay.addEventListener('click', function(e) {
-                if (e.target === overlay) closeBulkSendModal();
+            overlay.addEventListener('click', function(e) { if (e.target === overlay) closeBulkSendModal(); });
+            document.addEventListener('keydown', function(e) { if (e.key === 'Escape' && overlay.style.display === 'flex') closeBulkSendModal(); });
+            bulkEl('bulkAudience').addEventListener('change', bulkSetAudience);
+            ['bulkUseCloudTemplate', 'bulkUseGateway'].forEach(function(id) { bulkEl(id).addEventListener('change', syncBulkSendMode); });
+            ['bulkTemplateName', 'bulkTemplateLanguage', 'bulkTemplateParam', 'bulkMessageContent', 'bulkDelaySec', 'bulkGatewayConsent'].forEach(function(id) {
+                bulkEl(id).addEventListener('input', function() {
+                    bulkText('bulkCharCount', bulkEl('bulkMessageContent').value.length + ' / 4096');
+                    bulkInvalidateReview();
+                });
             });
-            document.addEventListener('keydown', function(e) {
-                if (e.key !== 'Escape') return;
-                if (overlay.style.display === 'flex') closeBulkSendModal();
+            bulkEl('bulkSelectVisible').addEventListener('click', bulkSelectFiltered);
+            bulkEl('bulkClearAudience').addEventListener('click', bulkClearSelection);
+            bulkEl('bulkStaffSearch').addEventListener('input', bulkRenderStaff);
+            bulkEl('bulkStaffList').addEventListener('change', function(e) {
+                var id = e.target.dataset.bulkStaffId;
+                if (!id) return;
+                var staff = new Set(bulkCampaign.staffIds);
+                if (e.target.checked) staff.add(id); else staff.delete(id);
+                bulkCampaign.staffIds = Array.from(staff);
+                bulkInvalidateReview();
             });
-            var useTpl = document.getElementById('bulkUseCloudTemplate');
-            if (useTpl) useTpl.addEventListener('change', syncBulkSendMode);
+            bulkEl('bulkSelectStaff').addEventListener('click', function() {
+                bulkCampaign.staffIds = (bulkCampaign.config.staff || []).filter(function(row) { return row.phone; }).map(function(row) { return row.id; });
+                bulkRenderStaff(); bulkInvalidateReview();
+            });
+            bulkEl('bulkClearStaff').addEventListener('click', function() { bulkCampaign.staffIds = []; bulkRenderStaff(); bulkInvalidateReview(); });
+            bulkEl('bulkVariables').addEventListener('click', function(e) {
+                var token = e.target.dataset.bulkVariable;
+                if (!token) return;
+                var field = bulkEl(bulkMode() === 'cloud' ? 'bulkTemplateParam' : 'bulkMessageContent');
+                if (field.value.length + token.length > field.maxLength) return;
+                field.setRangeText(token, field.selectionStart, field.selectionEnd, 'end');
+                field.focus(); field.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            bulkEl('bulkReviewBtn').addEventListener('click', reviewBulkCampaign);
+            bulkEl('bulkStopJob').addEventListener('click', async function() {
+                var id = window._bulkActiveJobId;
+                if (!id) return;
+                var res = await apiFetch('/api/bulk/campaign/stop/' + encodeURIComponent(id), { method: 'POST', body: '{}' });
+                if (res.ok) renderBulkJobProgress(res.data); else bulkError(res.data && res.data.error || t('err_generic'));
+            });
         }
-        function openBulkSendModal() {
+        async function openBulkSendModal() {
             if (typeof canAccessSection === 'function' ? !canAccessSection('bulk_messaging') : !((currentUser && currentUser.permissions && currentUser.permissions.bulk_messaging))) {
-                toast(t('no_access') || 'دسترسی ندارید', true);
-                return;
+                toast(t('no_access') || 'دسترسی ندارید', true); return;
             }
             bindBulkSendModalChrome();
-            var modal = document.getElementById('modalBulkSend');
-            if (modal) modal.style.display = 'flex';
-            if (!window._bulkSendInFlight) {
-                var msgEl = document.getElementById('bulkMessageContent');
-                var delayEl = document.getElementById('bulkDelaySec');
-                var paramEl = document.getElementById('bulkTemplateParam');
-                var useTpl = document.getElementById('bulkUseCloudTemplate');
-                if (msgEl) msgEl.value = '';
-                if (paramEl) paramEl.value = '';
-                if (delayEl) delayEl.value = 5;
-                if (useTpl) useTpl.checked = true;
-                resetBulkJobProgress();
-            }
-            syncBulkSendMode();
-            updateBulkSelectedCount();
-            apiFetch('/api/bulk/limits').then(function(res) {
-                if (res.ok && res.data && res.data.maxRecipients) window._bulkMaxRecipients = res.data.maxRecipients;
-            });
-            if (!window._bulkSendInFlight) {
-                apiFetch('/api/whatsapp/connection').then(function(res) {
-                    if (!res.ok || !res.data) return;
-                    var tplName = document.getElementById('bulkTemplateName');
-                    var tplLang = document.getElementById('bulkTemplateLanguage');
-                    if (tplName && res.data.cloudBulkTemplateName) tplName.value = res.data.cloudBulkTemplateName;
-                    if (tplLang && res.data.cloudBulkTemplateLanguage) tplLang.value = res.data.cloudBulkTemplateLanguage;
-                });
-            }
-            if ((window._bulkSelectedIds || []).length === 0) toast(bulkFmt('bulk_select_none', LANG === 'fa' ? 'ابتدا مشتریان را از لیست انتخاب کنید' : 'Select customers from the list first'), false);
+            if (bulkCampaign.pending && bulkEl('modalBulkSend').style.display === 'flex') return;
+            bulkEl('modalBulkSend').style.display = 'flex';
+            if (window._bulkSendInFlight) { setBulkSubmitState(); return; }
+            bulkCampaign.config = null;
+            bulkCampaign.staffIds = [];
+            bulkCampaign.pending = true;
+            bulkEl('bulkAudience').value = 'customers';
+            bulkEl('bulkMessageContent').value = '';
+            bulkEl('bulkTemplateParam').value = '';
+            bulkEl('bulkStaffSearch').value = '';
+            bulkEl('bulkGatewayConsent').checked = false;
+            bulkEl('bulkDelaySec').value = 5;
+            bulkEl('bulkUseCloudTemplate').checked = true;
+            bulkText('bulkCharCount', '0 / 4096');
+            bulkText('bulkCloudStatus', '—'); bulkText('bulkGatewayStatus', '—');
+            resetBulkJobProgress(); bulkSetAudience(); syncBulkSendMode();
+            try {
+                var res = await apiFetch('/api/bulk/campaign/config');
+                if (!res.ok || !res.data) throw new Error(res.data && res.data.error || t('err_generic'));
+                var cfg = bulkCampaign.config = res.data;
+                window._bulkMaxRecipients = cfg.maxRecipients || 100;
+                bulkEl('bulkAudience').querySelector('option[value="staff"]').disabled = !cfg.staffAllowed;
+                bulkEl('bulkTemplateName').value = cfg.templateName || '';
+                bulkEl('bulkTemplateLanguage').value = cfg.templateLanguage || 'fa';
+                bulkText('bulkCloudStatus', bulkFmt(cfg.cloudReady ? 'bulk_available' : 'bulk_unavailable', '—'));
+                bulkText('bulkGatewayStatus', cfg.gatewayReady ? cfg.gatewayNumber : bulkFmt('bulk_unavailable', 'Unavailable'));
+                // Cloud is preferred. If unavailable, show the Gateway warning, never auto-consent.
+                bulkEl('bulkUseCloudTemplate').checked = !!(cfg.cloudReady || !cfg.gatewayReady);
+                bulkEl('bulkUseGateway').checked = !cfg.cloudReady && cfg.gatewayReady;
+                bulkRenderStaff(); syncBulkSendMode();
+            } catch (err) { bulkError(err.message); }
+            finally { bulkCampaign.pending = false; setBulkSubmitState(); }
         }
-        function closeBulkSendModal() {
-            var modal = document.getElementById('modalBulkSend');
-            if (modal) modal.style.display = 'none';
+        function closeBulkSendModal() { var modal = bulkEl('modalBulkSend'); if (modal) modal.style.display = 'none'; }
+        async function reviewBulkCampaign() {
+            if (bulkCampaign.pending || window._bulkSendInFlight) return;
+            bulkInvalidateReview();
+            var epoch = bulkCampaign.epoch;
+            bulkCampaign.pending = true; setBulkSubmitState();
+            try {
+                var body = { audience: bulkCampaign.audience, recipientIds: bulkAudienceIds(), mode: bulkMode(),
+                    message: bulkEl('bulkMessageContent').value, templateName: bulkEl('bulkTemplateName').value,
+                    templateLanguage: bulkEl('bulkTemplateLanguage').value, templateParam: bulkEl('bulkTemplateParam').value,
+                    delaySec: Number(bulkEl('bulkDelaySec').value), gatewayConsent: bulkEl('bulkGatewayConsent').checked };
+                var res = await apiFetch('/api/bulk/campaign/preview', { method: 'POST', body: JSON.stringify(body) });
+                if (!res.ok || !res.data) throw new Error(res.data && res.data.error || t('err_generic'));
+                if (epoch !== bulkCampaign.epoch) return;
+                var review = bulkCampaign.review = res.data;
+                bulkText('bulkReviewEligible', String(review.total));
+                bulkText('bulkReviewSkipped', String(review.skipped.total));
+                bulkText('bulkReviewSender', review.sender);
+                bulkText('bulkReviewTime', bulkFmt('bulk_time_seconds', '{n} s', { n: review.estimatedSeconds }));
+                bulkText('bulkPreviewText', review.sample || '—');
+                var list = bulkEl('bulkReviewRecipients'); list.replaceChildren();
+                review.recipients.forEach(function(row) {
+                    var item = document.createElement('div'); item.className = 'bulk-recipient-row';
+                    var name = document.createElement('span'); name.textContent = row.name;
+                    var phone = document.createElement('small'); phone.textContent = row.phone;
+                    item.append(name, phone); list.append(item);
+                });
+                bulkText('bulkReviewSkippedDetail', bulkFmt('bulk_skipped_detail', '', { inactive: review.skipped.inactive, unavailable: review.skipped.unavailable, noPhone: review.skipped.noPhone, duplicate: review.skipped.duplicate }));
+                bulkSetHidden('bulkReviewEmpty', true); bulkSetHidden('bulkReviewContent', false);
+                if (window.innerWidth <= 720) bulkEl('bulkReviewContent').scrollIntoView({ block: 'nearest' });
+            } catch (err) { bulkError(err.message); }
+            finally { bulkCampaign.pending = false; setBulkSubmitState(); }
         }
         async function submitBulkSend() {
-            if (window._bulkSendInFlight) return;
-            const ids = (window._bulkSelectedIds || []).map(bulkId).filter(Boolean);
-            if (ids.length === 0) { toast(bulkFmt('bulk_err_select', ''), true); return; }
-            const max = getBulkMaxRecipients();
-            if (ids.length > max) { toast(bulkFmt('bulk_selected_capped', '', { n: ids.length, max: max }), true); return; }
-            const useCloudTemplate = !!(document.getElementById('bulkUseCloudTemplate') && document.getElementById('bulkUseCloudTemplate').checked);
-            const templateName = (document.getElementById('bulkTemplateName') && document.getElementById('bulkTemplateName').value || '').trim();
-            const templateLanguage = (document.getElementById('bulkTemplateLanguage') && document.getElementById('bulkTemplateLanguage').value || 'fa').trim();
-            const templateParam = (document.getElementById('bulkTemplateParam') && document.getElementById('bulkTemplateParam').value || '').trim();
-            const content = (document.getElementById('bulkMessageContent') && document.getElementById('bulkMessageContent').value || '').trim();
-            if (useCloudTemplate && !templateName) { toast(bulkFmt('bulk_err_template_name', ''), true); return; }
-            if (!useCloudTemplate && !content) { toast(bulkFmt('bulk_err_message', ''), true); return; }
-            if (!useCloudTemplate) {
-                var gwRisk = t('whatsapp_warn_number_risk') || (LANG === 'fa'
-                    ? 'ارسال انبوه روی Gateway غیررسمی می‌تواند شماره را مسدود کند. ادامه می‌دهید؟'
-                    : 'Bulk on the unofficial Gateway can ban the number. Continue?');
-                if (!confirm(gwRisk)) return;
-            }
-            if (!confirm(bulkFmt('bulk_confirm', '', { n: ids.length }))) return;
-            const delaySec = parseInt(document.getElementById('bulkDelaySec').value, 10) || 5;
-            const delayMs = Math.min(60, Math.max(2, delaySec)) * 1000;
-            const body = { customerIds: ids, delayMs: delayMs, useCloudTemplate: useCloudTemplate };
-            if (useCloudTemplate) {
-                body.templateName = templateName;
-                body.templateLanguage = templateLanguage;
-                if (templateParam) body.templateBodyParams = [templateParam];
-            } else {
-                body.message = content;
-            }
-            window._bulkSendInFlight = true;
-            setBulkSubmitState();
-            const res = await apiFetch('/api/bulk/send', { method: 'POST', body: JSON.stringify(body) });
-            if (res.needLogin) { window._bulkSendInFlight = false; setBulkSubmitState(); return; }
-            if (res.ok) {
-                toast((res.data && res.data.message) || bulkFmt('bulk_sending', ''), false);
-                if (res.data && res.data.skipped) renderBulkJobProgress({ total: res.data.total || ids.length, sent: 0, failed: 0, skipped: res.data.skipped });
-                if (res.data && res.data.jobId) startBulkJobPoll(res.data.jobId);
-                else { window._bulkSendInFlight = false; setBulkSubmitState(); }
-            } else {
-                window._bulkSendInFlight = false;
-                setBulkSubmitState();
-                toast((res.data && res.data.error) || t('err_generic'), true);
-            }
+            var review = bulkCampaign.review;
+            if (!review || bulkCampaign.pending || window._bulkSendInFlight) return;
+            var audience = bulkFmt(review.audience === 'staff' ? 'bulk_audience_staff' : 'bulk_audience_customers', review.audience);
+            if (!confirm(bulkFmt('bulk_final_confirm', '', { n: review.total, audience: audience, sender: review.sender }))) return;
+            bulkCampaign.pending = true; setBulkSubmitState();
+            try {
+                var res = await apiFetch('/api/bulk/campaign/send', { method: 'POST', body: JSON.stringify({ token: review.token }) });
+                if (!res.ok || !res.data || !res.data.id) throw new Error(res.data && res.data.error || t('err_generic'));
+                window._bulkSendInFlight = true;
+                bulkCampaign.review = null;
+                renderBulkJobProgress(res.data); startBulkJobPoll(res.data.id);
+            } catch (err) { bulkInvalidateReview(); bulkError(err.message); }
+            finally { bulkCampaign.pending = false; setBulkSubmitState(); }
         }
 
         window._importFileRows = null;
