@@ -1,0 +1,37 @@
+name: Kaya bulk release preflight (read only)
+on:
+  push:
+    branches: [codex/bulk-campaign-release-20261226]
+    paths: [.github/workflows/kaya-bulk-release-preflight.yml]
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Inspect existing deployment and primary gateway without modifications
+        uses: appleboy/ssh-action@v1.2.5
+        with:
+          host: 92.205.58.83
+          username: fxguard
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          timeout: 1m
+          command_timeout: 3m
+          script: |
+            set -eu
+            cd /var/www/kayaCRM-kaya
+            echo "Live commit: $(git rev-parse HEAD)"
+            pm2 jlist | node -e 'let s="";process.stdin.on("data",x=>s+=x);process.stdin.on("end",()=>{let a=JSON.parse(s);for(let n of ["crm-backend-kaya","crm-gateway-kaya","crm-backend-app"]){let p=a.find(x=>x.name===n);console.log(n,p?JSON.stringify({status:p.pm2_env.status,pid:p.pid,restarts:p.pm2_env.restart_time,cwd:p.pm2_env.pm_cwd}):"not found");}})'
+            curl -fsS --max-time 8 http://127.0.0.1:3202/api/ping >/dev/null
+            echo "Backend ping: healthy"
+            node -e 'const fs=require("fs");const d=require("./backend/node_modules/dotenv").parse(fs.readFileSync("gateway/.env"));fetch("http://127.0.0.1:3201/api/status",{headers:{"X-Gateway-Secret":d.GATEWAY_API_SECRET},signal:AbortSignal.timeout(8000)}).then(async r=>{if(!r.ok)throw Error("Gateway HTTP "+r.status);const x=await r.json();const suffix=String(x.number||"").replace(/\D/g,"").slice(-4);console.log(JSON.stringify({status:x.status,phase:x.phase,usable:x.usable,numberSuffix:suffix,redis:x.redis}));if(x.usable!==true||suffix!=="0880")process.exitCode=1;}).catch(()=>{console.error("Gateway check failed");process.exitCode=1;});'
+            BASE=700112447ee0250a80bb3b1f5879ae32aa8bff92
+            git cat-file -e "$BASE^{commit}"
+            for f in backend/package.json backend/public/css/dashboard.css backend/public/dashboard.html backend/public/js/dashboard.js backend/public/js/dashboard/src/chunk-03.js backend/public/js/i18n-en.js backend/public/js/i18n-fa.js backend/public/js/i18n-tr.js backend/public/login.html backend/public/partials/dashboard/html-part-06.html backend/routes/bulk.js; do
+              expected=$(git rev-parse "$BASE:$f")
+              current=$(git hash-object "$f")
+              if [ "$current" = "$expected" ]; then echo "MATCH $f"; else echo "DIVERGED $f (live=$current, base=$expected)"; fi
+            done
+            node -e 'console.log("Live build ID:",require("./backend/public/crm-build.json").id)'
+            if [ -e backend/routes/bulkCampaign.js ]; then echo 'Existing campaign route present'; else echo 'Campaign route not present'; fi
