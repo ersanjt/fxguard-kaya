@@ -11,7 +11,7 @@
     <meta name="apple-mobile-web-app-title" content="KAYA">
     <link rel="manifest" href="/manifest.json">
     <meta name="description" content="پورتال کارکنان کایا — ورود از سراسر دنیا، مدیریت مکالمات واتساپ و نظارت">
-    <meta name="crm-build" content="5658cc170050">
+    <meta name="crm-build" content="7007e3b884ff">
     <title>پورتال کارکنان کایا | KAYA</title>
     <link rel="icon" id="favicon" type="image/png" href="/brand/kaya-favicon-32.png?v=2">
     <link rel="apple-touch-icon" id="appleTouchIcon" href="/brand/kaya-apple-touch.png?v=2">
@@ -20,8 +20,8 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
     <noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Vazirmatn:wght@300;400;500;600;700&display=swap" rel="stylesheet"></noscript>
-    <link rel="stylesheet" href="/css/dashboard.css?v=5658cc170050">
-    <script src="/js/modules/dashboard-login-bootstrap.js?v=5658cc170050" charset="utf-8"></script>
+    <link rel="stylesheet" href="/css/dashboard.css?v=7007e3b884ff">
+    <script src="/js/modules/dashboard-login-bootstrap.js?v=7007e3b884ff" charset="utf-8"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 </head>
 <body>
@@ -4757,40 +4757,97 @@
     </div>
     <!-- مودال ارسال انبوه -->
     <div id="modalBulkSend" class="modal-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="bulkSendTitle">
-        <div class="modal-box bulk-send-modal" style="max-width:520px;">
-            <div class="modal-header"><h3 id="bulkSendTitle" data-i18n="bulk_send">ارسال انبوه</h3><button type="button" class="modal-close" onclick="closeBulkSendModal()" data-i18n-aria-label="btn_close" aria-label="بستن">&times;</button></div>
-            <div class="modal-body">
-                <p class="bulk-hint" data-i18n="bulk_send_hint">مشتریان را از همین فهرست انتخاب کنید یا «همه فیلترشده» را بزنید. سقف هر ارسال ۱۰۰ نفر است.</p>
-                <div class="bulk-select-actions">
-                    <button type="button" class="btn-secondary btn-sm" onclick="bulkSelectFiltered()" data-i18n="bulk_select_filtered">انتخاب همه فیلترشده</button>
-                    <button type="button" class="btn-secondary btn-sm" onclick="bulkClearSelection()" data-i18n="bulk_clear">پاک کردن انتخاب</button>
-                </div>
-                <span class="bulk-selected-count" id="bulkSelectedCount">۰ مشتری انتخاب شده</span>
-                <label class="bulk-check-label"><input type="checkbox" id="bulkUseCloudTemplate" checked> <span data-i18n="bulk_use_cloud_template">ارسال با قالب Meta (Cloud API — امن‌تر)</span></label>
-                <div id="bulkTemplateFields" class="bulk-template-fields">
-                    <p class="bulk-hint bulk-hint-sm" data-i18n="bulk_send_hint_template">قالب تأییدشدهٔ Meta ارسال می‌شود، نه متن آزاد. زبان باید دقیقاً با Business Manager یکی باشد.</p>
-                    <label data-i18n="whatsapp_cloud_bulk_template">نام قالب Meta</label>
-                    <input type="text" id="bulkTemplateName" class="whatsapp-input" placeholder="hello_world" dir="ltr" autocomplete="off">
-                    <label data-i18n="whatsapp_cloud_bulk_template_lang">زبان قالب</label>
-                    <input type="text" id="bulkTemplateLanguage" class="whatsapp-input" value="fa" dir="ltr" autocomplete="off">
-                    <p class="bulk-hint bulk-hint-sm" data-i18n="bulk_lang_hint">مثلاً fa یا en_US — باید با زبان قالب در Meta یکی باشد.</p>
-                    <label data-i18n="bulk_template_param">پارامتر قالب (اختیاری — {{1}})</label>
-                    <input type="text" id="bulkTemplateParam" class="whatsapp-input" data-i18n-ph="bulk_template_param_ph" placeholder="مقدار {{1}}">
-                    <p class="bulk-hint bulk-hint-sm" data-i18n="bulk_template_param_hint">فقط اگر قالب متغیر {{1}} دارد پر کنید؛ وگرنه خالی بگذارید. متغیرها: {name}, {phone}, {email}, {date}, {time}</p>
-                </div>
-                <div id="bulkFreeTextFields" class="bulk-freetext-fields" hidden>
-                    <p class="bulk-hint bulk-hint-sm" data-i18n="bulk_send_hint_text">این متن برای هر مشتری ارسال می‌شود. متغیرها: {name}, {phone}, {email}, {date}, {time}</p>
-                    <label for="bulkMessageContent" data-i18n="bulk_message">متن پیام</label>
-                    <textarea id="bulkMessageContent" rows="5" data-i18n-ph="bulk_message_ph" placeholder="سلام {name} عزیز، ..."></textarea>
-                </div>
-                <label for="bulkDelaySec" data-i18n="bulk_delay">تأخیر بین پیام‌ها (ثانیه)</label>
-                <input type="number" id="bulkDelaySec" min="2" max="60" value="5">
-                <div id="bulkJobProgress" class="bulk-job-progress" hidden>
-                    <div class="bulk-job-progress-track" aria-hidden="true"><span id="bulkJobProgressFill" class="bulk-job-progress-fill"></span></div>
-                    <p id="bulkJobProgressText" class="bulk-job-progress-text"></p>
-                </div>
+        <div class="modal-box bulk-send-modal">
+            <div class="modal-header bulk-header">
+                <div><h3 id="bulkSendTitle" data-i18n="bulk_send">ارسال انبوه</h3><p data-i18n="bulk_campaign_subtitle">گیرنده، کانال و پیام را قبل از ارسال بررسی کنید.</p></div>
+                <button type="button" class="modal-close" onclick="closeBulkSendModal()" data-i18n-aria-label="btn_close" aria-label="بستن">&times;</button>
             </div>
-            <button type="button" class="btn-primary" id="bulkSendSubmitBtn" onclick="submitBulkSend()" data-i18n="bulk_send_submit">شروع ارسال</button>
+            <div class="modal-body bulk-workspace">
+                <div class="bulk-compose">
+                    <section class="bulk-card">
+                        <div class="bulk-section-head"><h4 data-i18n="bulk_audience">گیرندگان</h4><span class="bulk-pill" id="bulkSelectedCount" aria-live="polite">۰</span></div>
+                        <label for="bulkAudience" class="bulk-label" data-i18n="bulk_audience_type">نوع گیرنده</label>
+                        <select id="bulkAudience"><option value="customers" data-i18n="bulk_audience_customers">مشتریان</option><option value="staff" data-i18n="bulk_audience_staff" disabled>کارکنان فعال</option></select>
+                        <div id="bulkCustomerAudience">
+                            <p class="bulk-hint" data-i18n="bulk_customer_scope">فقط مشتریان انتخاب‌شده از فهرست فعلی؛ کارکنان در این مسیر نیستند.</p>
+                            <div class="bulk-select-actions">
+                                <button type="button" class="btn-secondary btn-sm" id="bulkSelectVisible" data-i18n="bulk_select_visible">انتخاب فهرست نمایش‌داده‌شده</button>
+                                <button type="button" class="btn-secondary btn-sm" id="bulkClearAudience" data-i18n="bulk_clear">پاک کردن انتخاب</button>
+                            </div>
+                        </div>
+                        <div id="bulkStaffAudience" hidden>
+                            <p class="bulk-hint" data-i18n="bulk_staff_scope">فقط حساب‌های فعال دارای شماره ثبت‌شده؛ هیچ مشتری به فهرست اضافه نمی‌شود.</p>
+                            <input type="search" id="bulkStaffSearch" data-i18n-ph="bulk_staff_search" placeholder="جستجوی همکار" autocomplete="off">
+                            <div class="bulk-select-actions"><button type="button" class="btn-secondary btn-sm" id="bulkSelectStaff" data-i18n="bulk_staff_all">انتخاب کارکنان دارای شماره</button><button type="button" class="btn-secondary btn-sm" id="bulkClearStaff" data-i18n="bulk_clear">پاک کردن انتخاب</button></div>
+                            <div id="bulkStaffList" class="bulk-staff-list"></div>
+                        </div>
+                    </section>
+                    <section class="bulk-card">
+                        <h4 data-i18n="bulk_channel">کانال ارسال</h4>
+                        <div class="bulk-channel-options">
+                            <label class="bulk-channel-option"><input type="radio" name="bulkChannel" id="bulkUseCloudTemplate" value="cloud" checked><span><strong data-i18n="bulk_channel_cloud">Meta Cloud API</strong><small data-i18n="bulk_channel_template">قالب تأییدشده</small><small id="bulkCloudStatus" class="bulk-channel-status">—</small></span></label>
+                            <label class="bulk-channel-option"><input type="radio" name="bulkChannel" id="bulkUseGateway" value="gateway"><span><strong data-i18n="bulk_channel_gateway">Gateway (QR)</strong><small data-i18n="bulk_channel_text">متن آزاد، بدون Failover</small><small id="bulkGatewayStatus" class="bulk-channel-status">—</small></span></label>
+                        </div>
+                        <div id="bulkGatewayWarning" class="bulk-warning" hidden>
+                            <p data-i18n="bulk_gateway_warning">ارسال تکراری از Gateway غیررسمی خطر محدودیت دارد. ارسال حداکثر به ۲۰ نفر، با فاصله حداقل ۳۰ ثانیه و توقف پس از خطا انجام می‌شود.</p>
+                            <label class="bulk-check-label"><input type="checkbox" id="bulkGatewayConsent"><span data-i18n="bulk_gateway_consent">ریسک را می‌پذیرم و همین شماره فرستنده را تأیید می‌کنم.</span></label>
+                        </div>
+                    </section>
+                    <section class="bulk-card">
+                        <h4 data-i18n="bulk_message">متن پیام</h4>
+                        <div id="bulkTemplateFields" class="bulk-template-fields">
+                            <p class="bulk-hint" data-i18n="bulk_send_hint_template">قالب تأییدشدهٔ Meta ارسال می‌شود، نه متن آزاد.</p>
+                            <div class="bulk-field-grid">
+                                <div><label for="bulkTemplateName" data-i18n="whatsapp_cloud_bulk_template">نام قالب Meta</label><input type="text" id="bulkTemplateName" placeholder="hello_world" dir="ltr" autocomplete="off" maxlength="128"></div>
+                                <div><label for="bulkTemplateLanguage" data-i18n="whatsapp_cloud_bulk_template_lang">زبان قالب</label><input type="text" id="bulkTemplateLanguage" value="fa" dir="ltr" autocomplete="off" maxlength="12"></div>
+                            </div>
+                            <label for="bulkTemplateParam" data-i18n="bulk_template_param">پارامتر قالب (اختیاری — {{1}})</label>
+                            <input type="text" id="bulkTemplateParam" data-i18n-ph="bulk_template_param_ph" maxlength="1024" placeholder="مقدار {{1}}">
+                        </div>
+                        <div id="bulkFreeTextFields" class="bulk-freetext-fields" hidden>
+                            <label for="bulkMessageContent" data-i18n="bulk_message">متن پیام</label>
+                            <textarea id="bulkMessageContent" rows="5" maxlength="4096" data-i18n-ph="bulk_message_ph" placeholder="سلام {name} عزیز، ..."></textarea>
+                            <div class="bulk-composer-meta"><span id="bulkCharCount" aria-live="polite">0 / 4096</span><span data-i18n="bulk_variables">متغیرها</span></div>
+                        </div>
+                        <div class="bulk-variables" id="bulkVariables">
+                            <button type="button" data-bulk-variable="{name}">{name}</button><button type="button" data-bulk-variable="{phone}">{phone}</button><button type="button" data-bulk-variable="{email}">{email}</button><button type="button" data-bulk-variable="{date}">{date}</button><button type="button" data-bulk-variable="{time}">{time}</button>
+                        </div>
+                        <div class="bulk-delay-row"><label for="bulkDelaySec" data-i18n="bulk_delay">تأخیر بین پیام‌ها (ثانیه)</label><input type="number" id="bulkDelaySec" min="2" max="60" value="5"></div>
+                    </section>
+                </div>
+                <aside class="bulk-review">
+                    <section class="bulk-card bulk-review-card">
+                        <h4 data-i18n="bulk_review">بازبینی ارسال</h4>
+                        <div class="bulk-review-stats">
+                            <div><span data-i18n="bulk_selected_label">انتخاب‌شده</span><strong id="bulkReviewSelected">0</strong></div>
+                            <div><span data-i18n="bulk_eligible">مجاز</span><strong id="bulkReviewEligible">—</strong></div>
+                            <div><span data-i18n="bulk_skipped_label">ردشده</span><strong id="bulkReviewSkipped">—</strong></div>
+                        </div>
+                        <dl class="bulk-review-details">
+                            <div><dt data-i18n="bulk_sender">فرستنده</dt><dd id="bulkReviewSender">—</dd></div>
+                            <div><dt data-i18n="bulk_estimate">حداقل زمان انتظار</dt><dd id="bulkReviewTime">—</dd></div>
+                        </dl>
+                        <div id="bulkReviewEmpty" class="bulk-empty" data-i18n="bulk_review_empty">برای مشاهده فهرست معتبر و نمونه پیام، بازبینی را انجام دهید.</div>
+                        <div id="bulkReviewContent" hidden>
+                            <h5 data-i18n="bulk_preview">نمونه پیام / پارامتر</h5>
+                            <div id="bulkPreviewText" class="bulk-preview-message" dir="auto"></div>
+                            <h5 data-i18n="bulk_review_recipients">گیرندگان نهایی</h5><div id="bulkReviewRecipients" class="bulk-review-recipients"></div>
+                            <p id="bulkReviewSkippedDetail" class="bulk-hint"></p>
+                            <p class="bulk-hint" data-i18n="bulk_review_expiry">پیش‌نمایش ۵ دقیقه معتبر است. تغییر تنظیمات نیاز به بازبینی دوباره دارد.</p>
+                        </div>
+                        <p id="bulkCampaignError" class="bulk-error" role="alert" hidden></p>
+                        <div id="bulkJobProgress" class="bulk-job-progress" hidden>
+                            <div class="bulk-job-progress-track" aria-hidden="true"><span id="bulkJobProgressFill" class="bulk-job-progress-fill"></span></div>
+                            <p id="bulkJobProgressText" class="bulk-job-progress-text" role="status"></p>
+                            <button type="button" class="btn-secondary btn-sm" id="bulkStopJob" data-i18n="bulk_stop" hidden>توقف ارسال‌های باقی‌مانده</button>
+                        </div>
+                    </section>
+                </aside>
+            </div>
+            <div class="bulk-footer">
+                <button type="button" class="btn-secondary" onclick="closeBulkSendModal()" data-i18n="btn_close">بستن</button>
+                <div class="bulk-footer-actions"><button type="button" class="btn-secondary" id="bulkReviewBtn" data-i18n="bulk_review_action">بازبینی گیرندگان</button><button type="button" class="btn-primary" id="bulkSendSubmitBtn" onclick="submitBulkSend()" disabled data-i18n="bulk_send_submit">شروع ارسال</button></div>
+            </div>
         </div>
     </div>
     <!-- مودال اعطای دسترسی مشتری -->
@@ -4844,11 +4901,11 @@
         </div>
     </div>
     <script src="/socket.io/socket.io.js"></script>
-    <script src="/js/modules/constants.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/modules/utils.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/modules/api-client.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/modules/clinic-ui.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/i18n-fa.js?v=5658cc170050" charset="utf-8"></script>
+    <script src="/js/modules/constants.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/modules/utils.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/modules/api-client.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/modules/clinic-ui.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/i18n-fa.js?v=7007e3b884ff" charset="utf-8"></script>
     <div id="onboardingTourModal" class="modal-overlay onboarding-tour-overlay" style="display:none;" role="dialog" aria-modal="true" aria-labelledby="onboardingTourTitle">
         <div class="modal-box onboarding-tour-box" dir="auto">
             <div class="onboarding-tour-header">
@@ -4875,11 +4932,11 @@
         </div>
     </div>
 
-    <script src="/js/i18n-en.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/i18n-tr.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/i18n-engine.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/modules/dashboard-i18n.js?v=5658cc170050" charset="utf-8"></script>
-    <script src="/js/dashboard.js?v=5658cc170050" charset="utf-8"></script>
+    <script src="/js/i18n-en.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/i18n-tr.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/i18n-engine.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/modules/dashboard-i18n.js?v=7007e3b884ff" charset="utf-8"></script>
+    <script src="/js/dashboard.js?v=7007e3b884ff" charset="utf-8"></script>
     <script>
     (function () {
         if (typeof window.showPage === 'function') return;
