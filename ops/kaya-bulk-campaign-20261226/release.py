@@ -76,9 +76,32 @@ def prepare():
     copies=WORK/'backend/public/js/dashboard/src'
     for f in sorted(chunks.glob('chunk-*.js')): copy(f,copies/f.name)
     assert b''.join(f.read_bytes() for f in sorted(copies.glob('chunk-*.js'))) == (ROOT/GENERATED[0]).read_bytes(), 'live JS differs from its chunks'
+    merge_paths=[SOURCE[1],SOURCE[3]]
     for name in ['source.patch','html.patch']:
-        print(run(['git','apply','--check',str(STAGE/name)],cwd=WORK),flush=True)
-        run(['git','apply',str(STAGE/name)],cwd=WORK)
+        excludes=['--exclude='+f for f in merge_paths] if name=='source.patch' else []
+        print(run(['git','apply','--check',*excludes,str(STAGE/name)],cwd=WORK),flush=True)
+        run(['git','apply',*excludes,str(STAGE/name)],cwd=WORK)
+    for f in merge_paths:
+        repo=STAGE/'release-repo'; base='700112447ee0250a80bb3b1f5879ae32aa8bff92'; n=pathlib.Path(f).name
+        originals=STAGE/'merge-input'; originals.mkdir(exist_ok=True)
+        b=originals/(n+'.base'); t=originals/(n+'.feature')
+        b.write_bytes(subprocess.check_output(['git','-C',str(repo),'show',base+':'+f],timeout=90))
+        t.write_bytes(subprocess.check_output(['git','-C',str(repo),'show',COMMIT+':'+f],timeout=90))
+        result=subprocess.run(['git','merge-file','-p','-L','LIVE','-L','BASE','-L','FEATURE',str(WORK/f),str(b),str(t)],capture_output=True,timeout=45)
+        merged=result.stdout.decode('utf-8')
+        if result.returncode:
+            # Reviewed live conflict: old single-step button state versus the new review workflow.
+            assert f==SOURCE[1] and result.returncode==1, 'unreviewed merge conflict: '+f
+            pattern=r'^<<<<<<< LIVE\n([\s\S]*?)^=======\n([\s\S]*?)^>>>>>>> FEATURE\n'
+            blocks=list(re.finditer(pattern,merged,re.M)); assert len(blocks)==1,'unexpected conflict count'
+            old,new=blocks[0].groups()
+            assert "var submitBtn = document.getElementById('bulkSendSubmitBtn');" in old and 'submitBtn.title = n === 0' in old
+            assert "var submit = bulkEl('bulkSendSubmitBtn'), reviewBtn = bulkEl('bulkReviewBtn');" in new and 'submit.disabled = busy || !bulkCampaign.review;' in new
+            assert 'function setBulkSubmitState() {' in merged[max(0,blocks[0].start()-100):blocks[0].start()]
+            merged=merged[:blocks[0].start()]+new+merged[blocks[0].end():]
+        assert not re.search(r'^(<<<<<<< |=======\s*$|>>>>>>> )',merged,re.M), 'unresolved merge markers'
+        (WORK/f).write_text(merged,encoding='utf-8')
+        print('Merged live changes:', f,flush=True)
     (WORK/GENERATED[0]).write_bytes(b''.join(f.read_bytes() for f in sorted(copies.glob('chunk-*.js'))))
     old=json.loads((ROOT/GENERATED[3]).read_text())['id']
     new=hashlib.sha256((old+COMMIT+''.join(sha(WORK/f) for f in SOURCE)).encode()).hexdigest()[:12]
@@ -100,7 +123,8 @@ def prepare():
         shutil.copytree(ROOT/'backend'/name,iso/name,symlinks=False,ignore=shutil.ignore_patterns('.env','*.sqlite','*.db','*.sqlite-*','node_modules','*.pem','*.key'))
     for f in SOURCE[-2:]: copy(WORK/f,STAGE/'isolated'/f)
     copy(STAGE/'bulk-campaign.test.js',iso/'tests/bulk-campaign.test.js')
-    for p in [STAGE/'isolated',iso]: p.chmod(0o755)
+    for p in [STAGE/'isolated',iso,iso/'tests']: p.chmod(0o755)
+    for f in [iso/'tests/bulk-campaign.test.js',iso/'routes/bulkCampaign.js',iso/'routes/bulk.js']: f.chmod(0o644)
     # The existing runtime image supplies dependencies through its dependency path.
     cmd=['docker','run','--rm','--network','none','--entrypoint','node','-v',str(STAGE/'isolated')+':/app:ro','-v',str(ROOT/'backend/node_modules')+':/app/backend/node_modules:ro','-w','/app/backend',IMAGE,'tests/bulk-campaign.test.js']
     try:
