@@ -125,6 +125,8 @@ def prepare():
     copy(STAGE/'bulk-campaign.test.js',iso/'tests/bulk-campaign.test.js')
     for p in [STAGE/'isolated',iso,iso/'tests']: p.chmod(0o755)
     for f in [iso/'tests/bulk-campaign.test.js',iso/'routes/bulkCampaign.js',iso/'routes/bulk.js']: f.chmod(0o644)
+    (iso/'node_modules').mkdir(mode=0o755)
+    (iso/'node_modules').chmod(0o755)
     # The existing runtime image supplies dependencies through its dependency path.
     cmd=['docker','run','--rm','--network','none','--entrypoint','node','-v',str(STAGE/'isolated')+':/app:ro','-v',str(ROOT/'backend/node_modules')+':/app/backend/node_modules:ro','-w','/app/backend',IMAGE,'tests/bulk-campaign.test.js']
     try:
@@ -173,6 +175,7 @@ def publish():
     with sqlite3.connect('file:'+str(db)+'?mode=ro',uri=True,timeout=30) as live, sqlite3.connect(STAGE/'before.sqlite') as backup:
         live.backup(backup)
         assert backup.execute('PRAGMA quick_check').fetchone()[0]=='ok','DB backup failed quick_check'
+    live.close(); backup.close()
     (STAGE/'before.sqlite').chmod(0o600)
     assert versions()==p['base'] and config_hashes()==p['config'],'source changed during backup'
     gateway(); assert info(GW)==gw and info(REDIS)==redis
